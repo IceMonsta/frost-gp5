@@ -1,0 +1,63 @@
+name: Bug report
+description: Something on the pedal, in Frost Studio or while installing does not work as expected.
+labels: [bug, needs-repro]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Frost version
+      description: Global Settings > SYSTEM > VERSION on the pedal, or the .bin file name.
+      placeholder: 0.2.1
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where does it happen?
+      options:
+        - Sound or an effect on the pedal
+        - AMP model or cabinet IR
+        - Pedal screen, footswitches or saved presets
+        - Frost Studio (web editor)
+        - Installing or updating firmware
+        - MIDI or an external controller
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: setup
+    attributes:
+      label: Setup
+      description: OS and browser (for Frost Studio or installing), audio output (headphones, amp, USB audio), Bluetooth on or off.
+      placeholder: Windows 11, Chrome 159, headphones, Bluetooth off
+  - type: textarea
+    id: chain
+    attributes:
+      label: Effect chain
+      description: Every block in order with its type, or attach a preset export.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Load preset 05
+        2. Switch to preset 06 with the footswitch
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual result
+    validations:
+      required: true
+  - type: dropdown
+    id: restart
+    attributes:
+      label: Does a power cycle change it?
+      options: [Not tried, "No, it stays", "Yes, it goes away", It happens only after a restart]
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots, recordings or logs
+      description: Do not attach personal backups here; share them privately with a maintainer.

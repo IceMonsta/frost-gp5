@@ -1,0 +1,22 @@
+# Path labels for pull requests (actions/labeler v5). Labels must exist in the repository.
+area:effects:
+  - changed-files:
+      - any-glob-to-any-file: ['effects/**', 'engine/library.h', 'engine/load_budget.h', 'engine/control_catalog.h', 'effects/catalog.json']
+area:amp:
+  - changed-files:
+      - any-glob-to-any-file: ['effects/amp_heads/**', 'effects/bassamp/**', 'effects/fcm/**', 'effects/cabinet_ir/**', 'tools/fcm_*', 'tools/cab_ir.py', 'tools/convert_ir.py', 'tools/ir_normalize.py']
+area:controller:
+  - changed-files:
+      - any-glob-to-any-file: ['firmware/controller/**', 'presets/**']
+area:web:
+  - changed-files:
+      - any-glob-to-any-file: ['web/**', 'tests/js/**']
+area:install:
+  - changed-files:
+      - any-glob-to-any-file: ['web/flasher/**', 'web/firmware.js', 'web/firmware/**', 'tools/build.py', 'tools/prepare_gp5.py', 'tools/package_beta.py']
+area:docs:
+  - changed-files:
+      - any-glob-to-any-file: ['docs/**', 'README.md', 'CONTRIBUTING.md']
+dsp-budget:
+  - changed-files:
+      - any-glob-to-any-file: ['engine/load_budget.h', 'firmware/dsp/**', 'engine/overlay_far_on.h', 'engine/overlay_far_off.h']

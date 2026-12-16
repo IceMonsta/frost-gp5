@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Installation Guide
+    url: https://github.com/freelender/frost-gp5/blob/main/docs/Installation%20Guide.MD
+    about: Flashing from stock, drivers and recovery. Many install problems are answered here.
+  - name: User Guide
+    url: https://github.com/freelender/frost-gp5/blob/main/docs/User%20Guide.md
+    about: Controls, presets, effects and Frost Studio.

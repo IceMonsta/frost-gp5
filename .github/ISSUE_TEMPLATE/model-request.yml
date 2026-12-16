@@ -1,0 +1,24 @@
+name: Model request
+description: Ask for a converted amp or pedal capture to be added.
+labels: [model-request]
+body:
+  - type: input
+    id: gear
+    attributes:
+      label: Amp or pedal
+      placeholder: Ibanez Tube Screamer TS808, drive at noon
+    validations:
+      required: true
+  - type: input
+    id: capture
+    attributes:
+      label: Capture link
+      description: A public capture (for example on ToneHunt) and its license, if you know one.
+  - type: textarea
+    id: notes
+    attributes:
+      label: Settings and use
+      description: Gain range, whether you would use it with a cabinet IR, and the genre.
+  - type: markdown
+    attributes:
+      value: Converted models approximate their captures; Frost does not run native NAM. Several requests can share one issue.

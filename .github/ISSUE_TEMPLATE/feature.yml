@@ -1,0 +1,35 @@
+name: Feature or effect request
+description: A new effect, a change to an existing one, or a new pedal or Frost Studio feature.
+labels: [enhancement]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind of request
+      options:
+        - New effect
+        - Change to an existing effect
+        - AMP or cabinet
+        - Pedal controls, screen or presets
+        - Frost Studio (web)
+        - MIDI
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What would you like?
+      description: For an effect, name a reference pedal or plugin and the controls you would expect.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: How would you use it?
+      description: A song, a rig, a live situation. This helps us weigh it against the DSP budget.
+  - type: textarea
+    id: tradeoff
+    attributes:
+      label: Trade-offs you would accept
+      description: Each chain shares one DSP budget. Would you accept fewer blocks, mono only, or a lighter quality mode for this?
