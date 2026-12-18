@@ -1,6 +1,6 @@
 # Contributing to Frost
 
-Start with README.md and [Build Firmware](docs/Build%20Firmware.md), then
+Start with [README.md](README.md) and [Build Firmware](docs/Build%20Firmware.md), then
 follow the rules below.
 
 For a new effect, follow [Build an effect](docs/Build%20effect.MD).
