@@ -200,7 +200,8 @@ def main():
     link = gp5_link.open_link()
     time.sleep(.35)
     try:
-        pedal = Pedal(lambda payload: gp5_link.ask(link, payload))
+        # The pedal erases between its audio blocks, which takes seconds under full load.
+        pedal = Pedal(lambda payload: gp5_link.ask(link, payload, 10.0 if payload[1] == 0x07 else 1.0))
         pedal.check_firmware()
         if options.command == "list":
             values = pedal.values()

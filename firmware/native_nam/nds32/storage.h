@@ -48,5 +48,9 @@ const char *frost_store_name(unsigned kind, unsigned slot);
 unsigned frost_store_next(unsigned kind, unsigned slot, int direction);
 unsigned frost_store_read(unsigned kind, unsigned slot, void *data);   /* bytes, or 0 when damaged */
 int frost_settings_load(frost_settings_t *settings);
+/* Starts a save (0 = refused); frost_settings_tidy, called every main-loop pass, writes it in short pieces, as a write or
+ * an erase only gets the time between audio blocks. It also clears the log's other sector before it is needed.
+ * Returns 1 while busy, -1 once when a save did not read back. */
 int frost_settings_save(const frost_settings_t *settings);
+int frost_settings_tidy(void);
 #endif

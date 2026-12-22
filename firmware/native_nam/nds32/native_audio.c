@@ -14,6 +14,8 @@
 
 _Static_assert(GP5_SAMPLE_RATE == FROST_NATIVE_RATE && GP5_LINK_WORDS == FROST_NATIVE_WORDS,
                "Native audio profile uses the wrong clock or frame");
+_Static_assert(GP5_LINK_TOTAL == FROST_NATIVE_LINK && GP5_USB_PLAY_AT == FROST_NATIVE_PLAYBACK,
+               "USB audio is not where this profile leaves room for it");
 _Static_assert(sizeof(frost_native_cab) / sizeof(float) == FROST_NATIVE_CAB_TAPS,
                "Cabinet has the wrong tap count");
 
@@ -79,6 +81,9 @@ static void send_piece(int32_t *out)
 static void process_frame(const int32_t *in, int32_t *out)
 {
     static int32_t dry[A2R_BLOCK], model[A2R_BLOCK], wet[A2R_BLOCK];
+    /* First, whatever else the frame holds: the computer records what the DSP played, silence included. */
+    frost_native_unpack_record(in, wet);
+    gp5_usb_audio_record(wet, wet);
     uint32_t tag = (uint32_t)in[LW_TAG];
     unsigned now = stage, held = (uint32_t)in[0] == FROST_NATIVE_HELD;
     out[0] = 0;

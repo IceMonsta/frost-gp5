@@ -11,6 +11,11 @@
 enum {
     FROST_NATIVE_RATE = 48000,
     FROST_NATIVE_WORDS = 208,
+    /* USB audio's words behind them. To the DSP: the platform's 64 stereo frames of playback. From the DSP: the
+     * finished sound, which is the same on both sides, so two 16-bit samples a word. */
+    FROST_NATIVE_PLAYBACK = 200,
+    FROST_NATIVE_RECORD = 208,
+    FROST_NATIVE_LINK = 264,
     FROST_NATIVE_VECTOR_WORDS = 40,
     FROST_NATIVE_INPUT = 6,
     FROST_NATIVE_RESIDUAL = FROST_NATIVE_INPUT + FROST_NATIVE_VECTOR_WORDS,
@@ -39,7 +44,26 @@ _Static_assert(FROST_NATIVE_PARTIAL + FROST_NATIVE_VECTOR_WORDS <= FROST_NATIVE_
                "Native frame overflow");
 _Static_assert(FROST_TUNING_AT > LW_CAB && FROST_TUNING_AT + 1 + FROST_TUNING_WORDS <= FROST_NATIVE_WORDS,
                "Return frame overflow");
-_Static_assert(FROST_NATIVE_PIECE + FROST_NATIVE_PIECE_WORDS <= FROST_NATIVE_WORDS, "Load frame overflow");
+_Static_assert(FROST_NATIVE_PIECE + FROST_NATIVE_PIECE_WORDS <= FROST_NATIVE_PLAYBACK, "Load frame overflow");
+_Static_assert(FROST_TUNING_AT + 1 + FROST_TUNING_WORDS <= FROST_NATIVE_PLAYBACK, "Return frame reaches playback");
+_Static_assert(FROST_NATIVE_RECORD >= FROST_NATIVE_WORDS && FROST_NATIVE_RECORD + A2R_BLOCK / 2 <= FROST_NATIVE_LINK,
+               "Recording does not fit the link");
+
+static inline void frost_native_pack_record(const int32_t *sound, int32_t *wire)
+{
+    for (unsigned i = 0; i < A2R_BLOCK / 2; ++i)
+        wire[FROST_NATIVE_RECORD + i] = (int32_t)((uint32_t)sound[2 * i] >> 16 |
+                                                  ((uint32_t)sound[2 * i + 1] & 0xFFFF0000u));
+}
+
+static inline void frost_native_unpack_record(const int32_t *wire, int32_t *sound)
+{
+    for (unsigned i = 0; i < A2R_BLOCK / 2; ++i) {
+        uint32_t pair = (uint32_t)wire[FROST_NATIVE_RECORD + i];
+        sound[2 * i] = (int32_t)(pair << 16);
+        sound[2 * i + 1] = (int32_t)(pair & 0xFFFF0000u);
+    }
+}
 
 static inline int32_t frost_native_clip(int64_t sample)
 {

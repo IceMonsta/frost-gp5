@@ -41,7 +41,7 @@ function lost() {
 }
 $('connect').onclick = () => run(pedal ? 'Reading the pedal…' : 'Connecting…', async () => {
   if (!pedal) {
-    const link = await MidiPedal.connect(), found = new NativePedal(new PedalFiles(p => link.ask(p)));
+    const link = await MidiPedal.connect(), found = new NativePedal(new PedalFiles(p => link.ask(p, p[1] === 0x07 ? 10000 : 1500)));
     try { await found.check(); } catch (error) { link.close(); throw error; }
     midi = link; pedal = found; midi.onlost = lost;
     for (const item of queue) item.chosen = false;       // chosen before this pedal's files were known

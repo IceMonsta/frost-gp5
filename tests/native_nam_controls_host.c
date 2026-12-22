@@ -2,11 +2,17 @@
 #include <assert.h>
 #include <stdio.h>
 #include "gp5_firmware.h"
+#include "bt/ble.h"
 #include "nds32/native_audio.h"
 #include "nds32/settings.h"
 #include "nds32/storage.h"
 #include "kernel/a2r_blob.h"
 #include "audio.h"
+
+struct ble_state ble;
+volatile uint32_t gp5_flash_hold_worst = 640, gp5_flash_windows;
+static int advertising;
+void gp5_bt_set_enabled(int on) { advertising = on; }
 
 static uint32_t now, blocks;
 static unsigned heard_mask, heard_capture, heard_cab, busy, fault;
@@ -37,6 +43,12 @@ static void wait(unsigned ms)
         while (fw_draw(0) && now > 2000)
             ;
     }
+}
+
+static void midi(unsigned status, unsigned number, unsigned amount)
+{
+    uint8_t message[3] = {(uint8_t)status, (uint8_t)number, (uint8_t)amount};
+    fw_midi(message, 3);
 }
 
 static void shot(const char *directory, const char *name)
@@ -86,7 +98,7 @@ int main(int argc, char **argv)
     put(FROST_STORE_CAPTURE, 12, "WWWWWWWWWWWWWWWWWWWWWWWW");
     put(FROST_STORE_CAB, 1, "V30 close");
     fw_init();
-    assert(heard_mask == FROST_NATIVE_START && !heard_capture && !heard_cab);
+    assert(heard_mask == FROST_NATIVE_START && !heard_capture && !heard_cab && advertising);
     while (now < 3000)
         wait(10);
     shot(directory, "start");
@@ -233,6 +245,31 @@ int main(int argc, char **argv)
     assert(fw_param_set(0, 12) && fw_param_set(1, 0) && fw_param_set(2, FROST_NATIVE_ALL));
     wait(300);
     assert(heard_capture == 12 && !heard_cab && heard_mask == FROST_NATIVE_ALL);
+    /* MIDI: channel 1 only, blocks 1 to 9, and settings scaled when they pass 127. */
+    midi(0xB0, 9, 0);
+    midi(0xB0, 1, 63);
+    assert(heard_mask == (FROST_NATIVE_ALL & ~FROST_NATIVE_ECHO & ~FROST_NATIVE_GATE));
+    midi(0xB1, 9, 127);
+    midi(0x90, 9, 127);
+    midi(0xB0, 0, 127);
+    midi(0xB0, 100, 127);
+    assert(heard_mask == (FROST_NATIVE_ALL & ~FROST_NATIVE_ECHO & ~FROST_NATIVE_GATE));
+    midi(0xB0, 9, 64);
+    midi(0xB0, 1, 127);
+    assert(heard_mask == FROST_NATIVE_ALL);
+    midi(0xB0, 40, 33);
+    midi(0xB0, 41, 127);
+    assert(value(17) == 33 && value(18) == 100);
+    midi(0xB0, 90, 127);
+    assert(value(16 + FROST_SET_TIME) == frost_setting[FROST_SET_TIME].most);
+    midi(0xB0, 90, 0);
+    assert(value(16 + FROST_SET_TIME) == 0);
+    for (unsigned number = 0; number < 128; ++number)
+        if (number >= 50 && number < 70)     /* NAM and CAB have no settings */
+            midi(0xB0, number, 77);
+    ble.state = BLE_CONNECTED;
+    ble.midi_rx = 9;
+    assert(value(64) == BLE_CONNECTED && value(72) == 9 && value(76) == 2 && !fw_param_set(64, 0) && !fw_param_get(78, &none));
     memset(test_flash + FROST_STORE_BASE, 0xff, FROST_STORE_CABS - FROST_STORE_BASE);
     fw_storage_changed();
     wait(300);
@@ -243,5 +280,6 @@ int main(int argc, char **argv)
     shot(directory, "refused");
     assert(value(3) & 2);
     puts("controls               PARA picks files and turns settings, footswitch bypasses, choices are saved and restored");
+    puts("MIDI                   CC 1 to 9 switch blocks, CC 10 to 99 set their knobs, other messages do nothing");
     return 0;
 }

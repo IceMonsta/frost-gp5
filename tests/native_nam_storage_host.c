@@ -99,6 +99,17 @@ static void old_record(unsigned cell, uint32_t sequence, uint32_t mask, uint32_t
     memcpy(test_flash + FROST_STORE_SETTINGS + 32 * cell, record, 32);
 }
 
+/* A save with the main loop running until it is written. */
+static int save(const frost_settings_t *settings)
+{
+    int state;
+    if (!frost_settings_save(settings))
+        return 0;
+    while ((state = frost_settings_tidy()) > 0) {
+    }
+    return !state;
+}
+
 static void check_settings(void)
 {
     frost_settings_t now = {0}, last = {3, 0, 0, 0, {0}};
@@ -106,18 +117,43 @@ static void check_settings(void)
     test_flash_erases = 0;
     for (unsigned i = 0; i < 1000; ++i) {
         last = choices(i);
-        assert(frost_settings_save(&last) && frost_settings_load(&now) && same(&now, &last));
+        assert(save(&last) && frost_settings_load(&now) && same(&now, &last));
     }
     printf("saved choices          1000 saves, %u sector erases\n", test_flash_erases);
     assert(test_flash_erases <= 17);
+    /* With the main loop running, no save erases: the other sector is cleared before. Power fails now and then, and
+     * a save can come in the middle of clearing. */
+    unsigned waited = 0, restarts = 0;
+    test_flash_erases = 0;
+    for (unsigned i = 0; i < 5000; ++i) {
+        last = choices(i + 3);
+        unsigned before = test_flash_erases, passes = i % 5000 < 2500 ? 12 : i * 7 % 9;
+        assert(frost_settings_save(&last));
+        if (i % 13 == 0)                                 /* another change while this one is being written */
+            assert(frost_settings_save(&last));
+        waited += i < 2500 && test_flash_erases != before;
+        for (unsigned pass = 0; pass < passes; ++pass)
+            frost_settings_tidy();
+        if (i >= 2500 && i % 11 == 0) {                  /* the pedal starts again, perhaps with a half-erased sector */
+            frost_settings_t older = choices(i + 2);
+            test_flash_erasing = test_flash_writing = 0;
+            ++restarts;
+            assert(frost_settings_load(&now) && (same(&now, &last) || (passes < 7 && same(&now, &older))));
+        }
+    }
+    while (frost_settings_tidy() > 0) {
+    }
+    assert(!waited && frost_settings_load(&now) && same(&now, &last));
+    printf("clearing ahead         5000 saves, %u erases, no save waited, %u restarts\n", test_flash_erases, restarts);
     /* Power fails after every possible step of a save, through two full sectors. */
     unsigned cuts = 0;
     for (unsigned i = 0; i < 300; ++i) {
         frost_settings_t next = choices(i + 5), found;
         for (test_flash_power = 0;; ) {
             long step = test_flash_power;
-            int done = frost_settings_save(&next);
+            int done = save(&next);
             test_flash_power = -1;
+            test_flash_erasing = test_flash_writing = 0;
             assert(frost_settings_load(&found) && (same(&found, &last) || same(&found, &next)));
             if (done) {
                 assert(same(&found, &next));
@@ -138,7 +174,7 @@ static void check_settings(void)
                !now.count);
         for (unsigned i = 0; i < 3; ++i) {
             last = choices(filled + i);
-            assert(frost_settings_save(&last) && frost_settings_load(&now) && same(&now, &last));
+            assert(save(&last) && frost_settings_load(&now) && same(&now, &last));
         }
     }
     puts("older choices          read and continued from every place in their log");

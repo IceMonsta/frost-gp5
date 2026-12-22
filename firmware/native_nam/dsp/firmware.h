@@ -7,6 +7,8 @@
 
 _Static_assert(GP5_SAMPLE_RATE == FROST_NATIVE_RATE && GP5_LINK_WORDS == FROST_NATIVE_WORDS,
                "Native audio profile uses the wrong clock or frame");
+_Static_assert(GP5_LINK_TOTAL == FROST_NATIVE_LINK && GP5_USB_PLAY_AT == FROST_NATIVE_PLAYBACK,
+               "USB audio is not where this profile leaves room for it");
 
 static a2r_capture_t capture GP5_LARGE;
 static a2r_state_t first GP5_LARGE;
@@ -151,6 +153,7 @@ GP5_CODE_RAM static void frost_native_output(int32_t *left, int32_t *right)
     frost_effects_back(&post.effects, left, post.mask);
     for (unsigned i = 0; i < A2R_BLOCK; ++i)
         right[i] = left[i];
+    frost_native_pack_record(left, gp5_link_out());
 }
 
 static void fw_process(const int32_t *in, int32_t *left, int32_t *right)

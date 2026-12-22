@@ -3,6 +3,7 @@
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #ifdef FROST_TEST_DSP
@@ -25,7 +26,7 @@
 #define GP5_CYCLE_COUNT() 0u
 #include "audio.h"
 
-static int32_t link_in[FROST_NATIVE_WORDS], link_out[FROST_NATIVE_WORDS];
+static int32_t link_in[FROST_NATIVE_LINK], link_out[FROST_NATIVE_LINK];
 static const int32_t *gp5_link_in(void) { return link_in; }
 static int32_t *gp5_link_out(void) { return link_out; }
 static void gp5_reply(const uint8_t *reply, uint32_t size) { (void)reply; (void)size; }
@@ -73,18 +74,48 @@ void gp5_link_start(void (*callback)(const int32_t *, int32_t *))
 
 /* Four blocks from input to output, checked sample by sample in the first part. */
 static unsigned chain_blocks;
-static int32_t chain_input[FROST_NATIVE_WORDS], chain_replies[2][FROST_NATIVE_WORDS];
+static int32_t chain_input[FROST_NATIVE_LINK], chain_replies[2][FROST_NATIVE_LINK];
+
+/* What the computer records: every block the DSP played, one block later, whatever the frame around it was. */
+static int32_t recorded[A2R_BLOCK], heard[A2R_BLOCK];
+static unsigned records, loudest;
+void gp5_usb_audio_record(const int32_t *left, const int32_t *right)
+{
+    ++records;
+    for (unsigned i = 0; i < A2R_BLOCK; ++i) {
+        assert(left[i] == right[i]);
+        recorded[i] = left[i];
+    }
+}
+
+static void run_controller(const int32_t *in, int32_t *out, const int32_t *played)
+{
+    enum { MARK = 0x5A17C0DE };
+    unsigned before = records;
+    for (unsigned i = FROST_NATIVE_PLAYBACK; i < FROST_NATIVE_LINK; ++i)
+        out[i] = MARK;
+    controller(in, out);
+    for (unsigned i = FROST_NATIVE_PLAYBACK; i < FROST_NATIVE_LINK; ++i)
+        assert(out[i] == MARK);              /* the computer's playback goes there */
+    assert(records == before + 1);
+    for (unsigned i = 0; i < A2R_BLOCK; ++i) {
+        assert(recorded[i] == (heard[i] & (int32_t)0xFFFF0000));
+        unsigned size = (unsigned)abs(recorded[i] / 65536);
+        loudest = size > loudest ? size : loudest;
+    }
+    memcpy(heard, played, sizeof(heard));
+}
 
 static void chain_block(const int32_t *in, int32_t *out, int damaged)
 {
-    int32_t *returning = chain_replies[chain_blocks & 1u], refused[FROST_NATIVE_WORDS];
+    int32_t *returning = chain_replies[chain_blocks & 1u], refused[FROST_NATIVE_LINK];
     if (damaged) {
         memcpy(refused, returning, sizeof(refused));
         --refused[LW_RTAG];
         refused[LW_FLAGS] ^= FROST_NATIVE_ALL;
     }
     frost_test_dsp_block(in, out, chain_input, damaged ? refused : returning);
-    controller(chain_input, returning);
+    run_controller(chain_input, returning, out);
     ++chain_blocks;
 }
 
@@ -562,7 +593,7 @@ int main(int argc, char **argv)
         FROST_NATIVE_BOTH, FROST_NATIVE_MODEL, 0, FROST_NATIVE_CAB, FROST_NATIVE_BOTH,
     };
     const char *names[MODES] = {"NAM + cab", "NAM only", "both bypassed", "cab only", "NAM + cab restored"};
-    int32_t *input = chain_input, (*replies)[FROST_NATIVE_WORDS] = chain_replies, rejected[FROST_NATIVE_WORDS];
+    int32_t *input = chain_input, (*replies)[FROST_NATIVE_LINK] = chain_replies, rejected[FROST_NATIVE_LINK];
     double error[MODES] = {0}, energy[MODES] = {0};
     unsigned first_audible_block = 0;
     assert(!a2r_capture_parse(&capture, frost_native_model, sizeof(frost_native_model)));
@@ -573,7 +604,7 @@ int main(int argc, char **argv)
     for (unsigned i = 0; i < TOTAL; i += A2R_BLOCK) {
         unsigned block = i / A2R_BLOCK;
         unsigned mode = i / MODE_SAMPLES;
-        int32_t output[A2R_BLOCK], stale[FROST_NATIVE_WORDS];
+        int32_t output[A2R_BLOCK], stale[FROST_NATIVE_LINK];
         int32_t *returning = replies[block & 1u];
         if (i % MODE_SAMPLES == 0)
             frost_native_enable(modes[mode]);
@@ -609,7 +640,7 @@ int main(int argc, char **argv)
             assert(!rejected[0] && !frost_native_blocks());
             input[LW_SHIFTS] = shifts;
         }
-        controller(input, returning);
+        run_controller(input, returning, output);
         if (block) {
             assert((uint32_t)returning[LW_RTAG] == block && frost_native_blocks() == block);
             controller(input, rejected);
@@ -652,6 +683,8 @@ int main(int argc, char **argv)
     check_post_effects(argc > 1 ? argv[1] : 0);
     check_whole_chain();
     check_files();
+    assert(records > 1000 && loudest > 1000);
+    printf("USB recording          %u blocks, each the DSP's sound; the playback words are left alone\n", records);
     return 0;
 }
 

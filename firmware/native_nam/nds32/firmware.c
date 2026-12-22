@@ -1,5 +1,6 @@
 #include "gp5_firmware.h"
 #include "gp5_font.h"
+#include "bt/ble.h"
 #include "fonts/sans_12.h"
 #include "display_color.h"
 #include "boot_logo.h"
@@ -40,7 +41,10 @@ static frost_settings_t stored = {.mask = FROST_NATIVE_START};   /* what the nex
 
 enum { SELECT_MS = 250, SAVE_MS = 2000, FAST_MS = 50, FAST_STEPS = 5 };
 /* Values the computer can read and set with the platform's commands 7E 11 and 7E 10. */
-enum { VALUE_CAPTURE, VALUE_CAB, VALUE_STAGES, VALUE_STATE, VALUE_STORE, VALUES, VALUE_SETTINGS = 16 };
+enum { VALUE_CAPTURE, VALUE_CAB, VALUE_STAGES, VALUE_STATE, VALUE_STORE, VALUES, VALUE_SETTINGS = 16, VALUE_RADIO = 64 };
+
+/* The patched flash driver's longest hold of the interrupts (tools/build_native_nam.py) and its suspended slices. */
+extern volatile uint32_t gp5_flash_hold_worst, gp5_flash_windows;
 
 static void tune(void)
 {
@@ -61,6 +65,7 @@ void fw_init(void)
     tune();
     frost_native_enable(enabled);
     ready = (unsigned)frost_native_start(stored.capture, stored.cab);
+    gp5_bt_set_enabled(1);
 }
 
 /* A setting changed: heard at once, a file after a short rest of the knob, saved two seconds after the last change. */
@@ -94,15 +99,20 @@ static void turn_file(unsigned kind, unsigned bit, int detents)
     }
 }
 
+static void set_setting(unsigned setting, unsigned wanted)
+{
+    value[setting] = (uint8_t)wanted;
+    tune();
+    changed(0);
+}
+
 /* Single steps; a quickly turned knob moves further. */
 static void turn_setting(unsigned setting, int detents)
 {
     uint32_t now = gp5_ms();
     int next = value[setting] + detents * (now - last_turn < FAST_MS ? FAST_STEPS : 1);
     last_turn = now;
-    value[setting] = (uint8_t)(next < 0 ? 0 : next > frost_setting[setting].most ? frost_setting[setting].most : next);
-    tune();
-    changed(0);
+    set_setting(setting, next < 0 ? 0u : next > frost_setting[setting].most ? frost_setting[setting].most : (unsigned)next);
 }
 
 void fw_para_turn(int detents)
@@ -150,6 +160,27 @@ void fw_foot_down(void)
     changed(0);
 }
 
+/* USB or Bluetooth, channel 1, numbered as in regular Frost: CC 1 to 9 switch a block of the chain, CC 10 to 99 are
+ * 10 * block + setting. REV is the tenth block, so it has no numbers of its own there. */
+void fw_midi(const uint8_t *message, unsigned length)
+{
+    if (length != 3 || message[0] != 0xB0)
+        return;
+    unsigned number = message[1], amount = message[2] & 127u;
+    if (number >= 1 && number <= 9) {
+        unsigned bit = slots[number - 1].stage, wanted = amount >= 64 ? enabled | bit : enabled & ~bit;
+        if (wanted != enabled) {
+            enabled = wanted;
+            changed(0);
+        }
+    } else if (number >= 10 && number <= 99 && number % 10 < slots[number / 10 - 1].count) {
+        unsigned setting = slots[number / 10 - 1].first + number % 10, most = frost_setting[setting].most;
+        unsigned wanted = most > 127 ? (most * amount + 63) / 127 : amount > most ? most : amount;
+        if (wanted != value[setting])
+            set_setting(setting, wanted);
+    }
+}
+
 /* The computer wrote or erased files. */
 void fw_storage_changed(void)
 {
@@ -171,6 +202,15 @@ int fw_param_get(uint32_t id, uint32_t *answer)
         *answer = value[id - VALUE_SETTINGS];
         return 1;
     }
+    const uint32_t radio[] = {
+        ble.state, ble.events, ble.missed, ble.late, ble.errors, ble.connects, ble.disconnects, ble.interval,
+        ble.midi_rx, ble.port_drop, ble.stalls, ble.last_reason,
+        gp5_flash_hold_worst / GP5_CTL_MHZ, gp5_flash_windows,
+    };
+    if (id >= VALUE_RADIO && id < VALUE_RADIO + sizeof(radio) / sizeof(radio[0])) {
+        *answer = radio[id - VALUE_RADIO];
+        return 1;
+    }
     if (id >= VALUES)
         return 0;
     *answer = values[id];
@@ -182,9 +222,7 @@ int fw_param_set(uint32_t id, uint32_t wanted)
     if (id >= VALUE_SETTINGS && id < VALUE_SETTINGS + FROST_SETTINGS) {
         if (wanted > frost_setting[id - VALUE_SETTINGS].most)
             return 0;
-        value[id - VALUE_SETTINGS] = (uint8_t)wanted;
-        tune();
-        changed(0);
+        set_setting(id - VALUE_SETTINGS, wanted);
         return 1;
     }
     if (id == VALUE_CAPTURE || id == VALUE_CAB) {
@@ -215,7 +253,10 @@ void fw_tick(void)
         shown_state = state;
         render_needed = 1;
     }
-    if (save_pending && !(state & 1u) && !select_pending && (int32_t)(now - save_at) >= 0) {
+    int writing = frost_settings_tidy();
+    if (writing < 0)
+        stored.mask = ~0u;                               /* not saved: the next change saves again */
+    if (save_pending && writing <= 0 && !(state & 1u) && !select_pending && (int32_t)(now - save_at) >= 0) {
         frost_settings_t settings = {enabled, choice[FROST_STORE_CAPTURE], choice[FROST_STORE_CAB], FROST_SETTINGS, {0}};
         unsigned same = settings.mask == stored.mask && settings.capture == stored.capture && settings.cab == stored.cab;
         for (unsigned i = 0; i < FROST_SETTINGS; ++i) {

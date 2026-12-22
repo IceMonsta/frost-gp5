@@ -230,6 +230,15 @@ last read. A new effect takes the next free bit in `firmware/native_nam/stages.h
 saved choices store these bits. New settings go at the end of the list in
 `firmware/native_nam/nds32/settings.h`, because saved choices keep that order.
 
+The image is a 48 kHz, 16-bit stereo USB audio device: the computer records the
+finished sound and plays into the outputs. Playback takes words 200 to 263 of the
+link's return. The recording takes 32 words behind the 208-word frame, because
+both sides of the output are equal, so an exchange is 264 words long. The pedal
+also advertises Bluetooth MIDI as "Frost", with regular Frost's radio changes from
+`tools/media_compat.py`. On MIDI channel 1, over USB or Bluetooth, CC 1 to 9
+switch a block of the chain and CC 10 to 99 set a knob: 10 times the block plus
+the setting, counted from 0. REV has no CC yet.
+
 Use a NAM-Loader `.a2r` export and a 512-tap, 48 kHz `CAB1` file from the
 pinned NAM-Loader conversion tools. Keep the generated assets outside Frost.
 
@@ -242,9 +251,8 @@ python3 -B tools/build_native_nam.py \
 The tool verifies the host audio route and tagged link using a native C
 compiler, then builds and checks both target images. It writes the experimental
 `GP-5_Frost_Native_NAM_48k.bin` and build evidence to the work directory.
-The profile has USB MIDI for diagnostics and is separate from the USB audio
-and BLE MIDI release build. Device timing and sound require a separate pedal
-trial.
+The profile is separate from the release build. Device timing and sound require
+a separate pedal trial.
 
 `tools/native_nam_files.py` manages 30 captures and 20 cabs over USB. It needs
 `mido`, `python-rtmidi` and the pinned platform's `tools` directory on

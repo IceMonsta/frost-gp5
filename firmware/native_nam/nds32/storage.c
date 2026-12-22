@@ -115,11 +115,17 @@ unsigned frost_store_read(unsigned kind, unsigned slot, void *data)
 
 /* Choices: a log over two sectors, in cells of 32 bytes. A record takes two cells; those of the first firmware with
  * storage took one and held no effect settings. A sector is erased only when the other one is full. */
-enum { CELLS = FROST_STORE_SECTOR / 32, CELL_WORDS = 8, RECORD_WORDS = 16, VALUES_AT = 6 };
+enum { CELLS = FROST_STORE_SECTOR / 32, CELL_WORDS = 8, RECORD_WORDS = 16, VALUES_AT = 6, TIDY_CELLS = 16 };
 #define OLD_RECORD_MAGIC 0x31534E46u         /* "FNS1" */
 #define RECORD_MAGIC 0x32534E46u             /* "FNS2" */
 
 _Static_assert(VALUES_AT + FROST_STORED_VALUES / 4 < RECORD_WORDS && FROST_STORED_VALUES % 4 == 0, "Record size");
+
+/* Sector addresses, 0 = none: to be cleared, being cleared, and cleared since the start. Only a sector cleared since the
+ * start is used without another erase: after a power cut, a half-erased sector can look empty. */
+static uint32_t due, clearing, cleared;
+static uint32_t writing[RECORD_WORDS];                  /* the record being written */
+static unsigned write_cell, written, part;               /* its place, the bytes done and those under way (0 = none) */
 
 static uint32_t cell_address(unsigned cell)
 {
@@ -157,6 +163,7 @@ static unsigned newest_record(uint32_t *record, unsigned *at)
 int frost_settings_load(frost_settings_t *settings)
 {
     uint32_t record[RECORD_WORDS] = {0};
+    due = clearing = cleared = part = 0;
     unsigned at, cells = newest_record(record, &at);
     if (!cells)
         return 0;
@@ -178,10 +185,59 @@ static int blank(unsigned cell)
     return 1;
 }
 
+/* Starts the next part, up to the end of a flash page. -1 = refused. */
+static int write_part(void)
+{
+    uint32_t address = cell_address(write_cell) + written;
+    part = sizeof(writing) - written;
+    if (part > 256 - address % 256)
+        part = 256 - address % 256;
+    if (gp5_flash_program_begin(address, writing + written / 4, part, 100) >= 0)
+        return 1;
+    part = 0;
+    return -1;
+}
+
+int frost_settings_tidy(void)
+{
+    if (part) {
+        if (gp5_flash_service(100))
+            return 1;
+        written += part;
+        part = 0;
+        if (written < sizeof(writing))
+            return write_part();
+        uint32_t check[RECORD_WORDS];
+        if (!read_record(write_cell, check) || check[1] != writing[1])
+            return -1;
+        unsigned sector = write_cell / CELLS;
+        uint32_t other = cell_address((sector ^ 1u) * CELLS);
+        if (write_cell + TIDY_CELLS >= (sector + 1) * CELLS && cleared != other)
+            due = other;
+        return 0;
+    }
+    if (due) {
+        int left = gp5_flash_erase_begin(due, 100);
+        if (left > 0)
+            clearing = due;
+        else if (!left)
+            cleared = due;
+        due = 0;
+    } else if (clearing && !gp5_flash_service(100)) {
+        cleared = clearing;
+        clearing = 0;
+    }
+    return clearing != 0;
+}
+
 int frost_settings_save(const frost_settings_t *settings)
 {
-    uint32_t last[RECORD_WORDS] = {0}, record[RECORD_WORDS] = {0}, check[RECORD_WORDS];
+    while (part || clearing)
+        frost_settings_tidy();
+    uint32_t last[RECORD_WORDS] = {0}, *record = writing;
     unsigned at = 0, cells = newest_record(last, &at), sector = at / CELLS, next = at + cells;
+    for (unsigned word = 0; word < RECORD_WORDS; ++word)
+        record[word] = 0;
     record[0] = RECORD_MAGIC;
     record[1] = last[1] + 1;
     record[2] = settings->mask;
@@ -190,17 +246,19 @@ int frost_settings_save(const frost_settings_t *settings)
     record[5] = settings->count;
     for (unsigned i = 0; i < FROST_STORED_VALUES; ++i)
         record[VALUES_AT + i / 4] |= (uint32_t)settings->value[i] << 8 * (i % 4);
-    record[RECORD_WORDS - 1] = a2r_crc32((const uint8_t *)record, sizeof(record) - 4);
+    record[RECORD_WORDS - 1] = a2r_crc32((const uint8_t *)record, sizeof(writing) - 4);
     /* Skip records a power cut left half written. */
     while (next + 2 <= (sector + 1) * CELLS && !blank(next))
         ++next;
     if (next + 2 > (sector + 1) * CELLS) {
         sector ^= cells != 0;
         next = sector * CELLS;
-        if (gp5_flash_erase(cell_address(next)))
+        due = 0;
+        if (cleared != cell_address(next) && gp5_flash_erase(cell_address(next)))
             return 0;
+        cleared = 0;
     }
-    if (gp5_flash_program(cell_address(next), record, sizeof(record)) || !read_record(next, check))
-        return 0;
-    return check[1] == record[1];
+    write_cell = next;
+    written = 0;
+    return write_part() > 0;
 }

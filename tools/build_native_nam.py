@@ -14,6 +14,7 @@ from pathlib import Path
 from build_native_nam_baseline import (
     NAM_LOADER_COMMIT, ROOT, git, require, run, stage_reference, tool_output,
 )
+from media_compat import adapt as adapt_media
 from native_nam_files import header as file_header
 from version import build_version
 
@@ -60,19 +61,66 @@ def adapt_panel_and_storage(platform):
         "#define WRITABLE      GP5_FLASH_AREA                  /* files A, store, files B: 0x13F000 .. 0x16FFFF */\n"
         "#define WRITABLE_SIZE GP5_FLASH_AREA_SIZE\n",
         f"#define WRITABLE      0x{base:06X}u\n#define WRITABLE_SIZE 0x{end - base:X}u\n")
-    # An erase or program holds the audio link's interrupt for up to 142 us when it starts just before one. The handler
-    # uses 88% of a block, so it then missed frames for up to 30 ms. Started right after the handler, the first slice
-    # fits before the next interrupt, and the driver itself gives way from there on.
-    source = replace_once(source, "int gp5_flash_erase_begin(uint32_t addr, uint32_t budget_us)\n",
-        "extern volatile uint32_t gp5_link_blocks;\n"
-        "static void after_link(void)                             /* until the link's handler has just run; at most 3 ms */\n"
-        "{\n"
-        "    uint32_t block = gp5_link_blocks, t = now(), n = 0;\n"
-        "    while (gp5_link_blocks == block && now() - t < US(3000) && ++n < US(3000)) {}\n"
-        "}\n"
-        "int gp5_flash_erase_begin(uint32_t addr, uint32_t budget_us)\n")
-    source = replace_once(source, "    if (flash_op_ptr(OP_ERASE,", "    after_link();\n    if (flash_op_ptr(OP_ERASE,")
-    source = replace_once(source, "        flash_op_ptr(OP_PROGRAM,", "        after_link();\n        flash_op_ptr(OP_PROGRAM,")
+    # An erase or program holds every interrupt while the flash is busy. The audio handler uses up to 93% of a block with
+    # USB audio, and the link loses frames once its interrupt comes a tenth of a block late, so each piece of flash work
+    # starts right after the handler and ends before the next interrupt. When even the shortest piece may not fit, the
+    # block after it stays free, so that a small delay cannot add to the next. A write takes the flash some 4 ms however
+    # few bytes it has, so a page goes at once and is suspended like an erase.
+    source = replace_once(source, "RAMFUNC int busy(void)", """extern volatile uint32_t gp5_link_blocks, gp5_link_t_in, gp5_link_t_out;
+volatile uint32_t gp5_flash_hold_worst;                  /* the longest an operation kept interrupts off, cycles */
+static uint32_t turn;                                    /* the block that had the last piece */
+#define BLOCK_CYCLES (GP5_CTL_MHZ * 1000000u / GP5_SAMPLE_RATE * 64u)
+#define SHORTEST     US(SLICE_MIN_US + SUSPEND_US + 30u)
+RAMFUNC_INLINE void wait_turn(void)                      /* interrupts are on; at most 8 ms, should the link stand still */
+{
+    uint32_t t = now(), n = 0, seen = gp5_link_blocks;
+    while (now() - t < US(8000) && ++n < US(8000)) {
+        uint32_t block = gp5_link_blocks;
+        if (block == seen) continue;
+        seen = block;
+        if (block - turn >= (gp5_link_t_out - gp5_link_t_in + SHORTEST < BLOCK_CYCLES ? 1u : 2u) && now() - gp5_link_t_out < US(15)) break;
+    }
+    turn = gp5_link_blocks;
+}
+RAMFUNC int busy(void)""")
+    source = replace_once(source, "if (e >= US(SLICE_MIN_US) && (e >= US(SLICE_MAX_US) || tw)) break;",
+                          "if (e >= US(SLICE_MIN_US) && (tw || now() - gp5_link_t_in + US(SUSPEND_US + 30u) >= BLOCK_CYCLES))"
+                          " break;")
+    source = replace_once(source, "    uint32_t ts = now(), tw = 0; ", "    uint32_t ts = now(), th = t0, tw = 0; ")
+    source = replace_once(source, "        if (now() - t0 >= budget) return 1; ",
+                          "        if (now() - th > gp5_flash_hold_worst) gp5_flash_hold_worst = now() - th;\n"
+                          "        if (now() - t0 >= budget) return 1; ")
+    source = replace_once(source, "            __nds32__setgie_dis(); __nds32__dsb();\n            tw = 0;\n        }\n",
+                          "            wait_turn();\n            __nds32__setgie_dis(); __nds32__dsb();\n            tw = 0;\n        }\n"
+                          "        th = now();\n")
+    source = replace_once(source, "    if (tw && now() - tw > gp5_flash_wait_worst) gp5_flash_wait_worst = now() - tw;   /* (it runs",
+                          "    if (now() - th > gp5_flash_hold_worst) gp5_flash_hold_worst = now() - th;\n"
+                          "    if (tw && now() - tw > gp5_flash_wait_worst) gp5_flash_wait_worst = now() - tw;   /* (it runs")
+    source = replace_once(source, "    if (flash_op_ptr(OP_ERASE,", "    wait_turn();\n    if (flash_op_ptr(OP_ERASE,")
+    source = replace_once(source, "    flash_op_ptr(OP_RESUME, 0, 0, 0, 0, 0xFFFFFFFFu);",
+                          "    wait_turn();\n    flash_op_ptr(OP_RESUME, 0, 0, 0, 0, 0xFFFFFFFFu);")
+    source = replace_once(source, "    if (flash_op_ptr(OP_RESUME,", "    wait_turn();\n    if (flash_op_ptr(OP_RESUME,")
+    source = replace_once(source, "        if (n > len) n = len;\n        flash_op_ptr(OP_PROGRAM,",
+                          "        if (n > len) n = len;\n        wait_turn();\n        flash_op_ptr(OP_PROGRAM,")
+    source = replace_once(source, "flash_op_ptr(OP_PROGRAM, addr, src, n, 0, 0);", "flash_op_ptr(OP_PROGRAM, addr, src, n, 0, 0xFFFFFFFFu);")
+    source = replace_once(source, "        run(0xFFFFFFFFu, psw & 1u, t0);\n", "        left = run(budget, psw & 1u, t0);\n")
+    # A write in the background, as gp5_flash_erase_begin: len bytes inside one page, src in RAM.
+    source = replace_once(source, "int gp5_flash_program(uint32_t addr,", """int gp5_flash_program_begin(uint32_t addr, const uint32_t *src, unsigned len, uint32_t budget_us)
+{
+    if (!len || (len & 3u) || (addr & 3u) || !in_store(addr, len) ||
+        (addr & (GP5_FLASH_PAGE - 1u)) + len > GP5_FLASH_PAGE) return -1;
+    finish();
+    wait_turn();
+    if (flash_op_ptr(OP_PROGRAM, addr, src, len, 0, US(budget_us))) { pending = addr & ~(GP5_FLASH_SECTOR - 1u); return 1; }
+    forget_cached(addr, len);
+    return 0;
+}
+
+int gp5_flash_program(uint32_t addr,""")
+    header = controller / "hal/flash.h"
+    header.write_text(replace_once(header.read_text(), "int gp5_flash_program(uint32_t addr,",
+        "int gp5_flash_program_begin(uint32_t addr, const uint32_t *src, unsigned len, uint32_t budget_us);\n"
+        "int gp5_flash_program(uint32_t addr,"))
     flash.write_text(source)
 
     font = controller / "text.c"
@@ -82,6 +130,16 @@ def adapt_panel_and_storage(platform):
                           "*r = (p >> 11) & 31u; *g = (p >> 5) & 63u; *b = p & 31u;")
     source = replace_once(source, "The panel takes blue-green-red 5-6-5", "The Frost panel uses red-green-blue 5-6-5")
     font.write_text(source)
+
+
+def adapt_bluetooth(platform):
+    """Regular Frost's Bluetooth name, factory radio trim, short connection interval and clean reconnects, and its
+    SysEx parser per port, which also keeps firmware updates to USB. Both builds pin the same OpenGP5 commit."""
+    controller = platform / "platform/nds32"
+    for name in ("bt/ble.c", "bt/ble.h", "bt/gp5_bt.c", "proto.c"):
+        path = controller / name
+        path.write_text(adapt_media(name, path.read_text()))
+    shutil.copyfile(ROOT / "firmware/controller/media_bluetooth.inc", controller / "bt/media_bluetooth.inc")
 
 
 def adapt_kernel(profile):
@@ -139,6 +197,7 @@ def main():
     tools = options.toolchains.resolve()
     reference, platform, platform_commit = stage_reference(work, tools)
     adapt_panel_and_storage(platform)
+    adapt_bluetooth(platform)
 
     profile = work / "frost-native"
     shutil.copytree(ROOT / "firmware/native_nam", profile)
@@ -160,10 +219,14 @@ def main():
         "id": "frost-native",
         "name": "Frost Native NAM 48 kHz",
         "version": build_version(),
-        "description": "Experimental GP-5 analog route with native A2-Lite, a 512-tap cabinet and six effects at 48 kHz.",
+        "description": "Experimental GP-5 analog route with native A2-Lite, a 512-tap cabinet, eight effects, "
+                       "USB audio and Bluetooth MIDI at 48 kHz.",
         "platform": "1.2",
         "audio": {"sample_rate": 48000, "link_words": 208, "link_early": True, "commands_in_ram": True},
-        "usb_audio": False,
+        # The DSP finishes the sound but both sides are equal, so 32 words of our own carry it instead of the platform's
+        # 64, which would not fit the link. The controller hands it to USB.
+        "usb_audio": {"record_from": "control"},
+        "bluetooth": True,
         "control": {"mhz": 320},
     }
     (profile / "firmware.json").write_text(json.dumps(manifest, indent=2) + "\n")
@@ -176,7 +239,8 @@ def main():
     host_source = ROOT / "tests/native_nam_profile_host.c"
     dsp_host = work / "native-dsp-host.o"
     cc = (os.environ.get("CC", "cc"), "-std=gnu11", "-O2", "-ffp-contract=off",
-        "-DGP5_SAMPLE_RATE=48000u", "-DGP5_LINK_WORDS=208u", "-I", profile, "-I", platform_nds,
+        "-DGP5_SAMPLE_RATE=48000u", "-DGP5_LINK_WORDS=208u", "-DGP5_CTL_MHZ=320u",
+        "-DGP5_LINK_TOTAL=264u", "-DGP5_USB_PLAY_AT=200u", "-DGP5_USB_AUDIO", "-DGP5_USB_RECORD_CONTROL", "-I", profile, "-I", platform_nds,
     )
     run(*cc, "-DFROST_TEST_DSP", "-c", host_source, "-o", dsp_host, cwd=work)
     run(*cc, host_source, dsp_host, profile / "nds32/native_audio.c", "-DFROST_FLASH_AT=frost_test_flash_at",
@@ -230,7 +294,8 @@ def main():
           "frost_drive_block", "frost_eq_block", "frost_chorus_block", "frost_post_delay_block",
           "frost_post_reverb_block"}),
         (controller, "nds32le-elf", tools / "andes/v3s/nds32le-elf-mculib-v3s/bin",
-         {"a2r_run", "frost_native_start", "process_frame", "fw_draw", "cab", "frost_store_scan", "gp5_flash_program"}),
+         {"a2r_run", "frost_native_start", "process_frame", "fw_draw", "cab", "frost_store_scan", "gp5_flash_program",
+          "usb_audio_link_block", "gp5_usb_audio_record", "gp5_bt_set_enabled", "fw_midi"}),
     ):
         symbols = tool_output(bin_dir / f"{prefix}-nm", "--defined-only", elf)
         names = {line.split()[-1] for line in symbols.splitlines() if line.strip()}
@@ -247,6 +312,7 @@ def main():
     tracked_inputs = sorted(path for path in (ROOT / "firmware/native_nam").rglob("*") if path.is_file())
     tracked_inputs.extend(ROOT / path for path in (
         "firmware/controller/boot_logo.h", "firmware/controller/display_color.h",
+        "firmware/controller/media_bluetooth.inc", "tools/media_compat.py",
         "firmware/version.h", "tests/native_nam_profile_host.c", "tests/native_nam_post_effects_host.c",
         "tests/native_nam_insert_effects_host.c", "tests/native_nam_storage_host.c",
         "tests/native_nam_settings_host.c", "tests/native_nam_controls_host.c", "tests/native_nam_flash_host.h", "tools/build_native_nam.py",
