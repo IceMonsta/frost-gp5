@@ -4,6 +4,8 @@ Frost's hardware adapter follows [OpenGP5](https://github.com/OpenGP5/OpenGP5) i
 
 Native NAM research kernels, archived separately from the product source, were locally implemented during research using NAM-to-Zoom and NeuralAmpModelerCore as references. Official NAM Core/Eigen/AudioDSPTools are not linked or vendored into this standalone host/embedded build. The broader research workspace retains its source pins and independent reference tests.
 
+The optional 48 kHz native profile builds the MIT-licensed [OpenGP5 NAM-Loader](https://github.com/OpenGP5/NAM-Loader) A2-Lite kernel, block packing and cabinet convolver from the revision pinned in `tools/build_native_nam_baseline.py`. The source and its license are staged outside Frost. The firmware builder retains the NAM-Loader notice beside the resulting image.
+
 Integer arithmetic in the separately archived native quantized research derives from the Thomas Hammer MIT nam-core 0.15.6 reference inspected during research, with locally authored M4 kernels, delay retiming and rate conversion. It is not the original Zoom kernel. The original JavaScript bundle, converters/calibration and private generated capture banks are not distributed in this snapshot. The MIT notices below apply to those adaptations.
 
 The default hardware diagnostic uses a locally generated synthetic FIR, not a cabinet capture. No trained NAM weights, stock firmware or user IR assets are bundled. Historical migration records are retained outside the product source tree.
@@ -28,6 +30,8 @@ Release firmware images embed one cabinet impulse response as the built-in cabin
 MIT License
 
 Copyright (c) 2026 the OpenGP5 contributors
+
+Copyright (c) 2026 the NAM Loader contributors
 
 Copyright (c) 2026 Aleksandar Vukasinovic
 

@@ -54,7 +54,9 @@ in GLOBAL SETTINGS → SYSTEM → VERSION; release notes come with each release.
   **NAMs & IRs** library with import, rename and download, preset management
   and patch loading, backups and USB firmware installation.
 
-Frost plays converted capture approximations; it does **not** run native NAM.
+The released Frost build plays converted capture approximations. A separate
+[experimental build](docs/Build%20Firmware.md#experimental-frost-native-nam-image)
+runs a native A2-Lite capture, a cabinet IR, delay and reverb at 48 kHz.
 Heavy chains can exceed the DSP budget. Preset changes do not provide
 effect-tail spillover. Recall fades through a silent gap; changed custom IRs
 still take time to load. Storage writes can briefly interrupt audio.

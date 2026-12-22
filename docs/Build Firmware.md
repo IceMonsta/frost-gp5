@@ -165,6 +165,56 @@ Use a fresh archive destination for each run. Set `CC` to your compiler path
 if automatic discovery fails. On Windows, native Python can use Clang from
 Visual Studio's LLVM tools for these checks.
 
+### Native NAM reference build
+
+The experimental 48 kHz baseline builds the pinned OpenGP5 NAM-Loader for
+the GP-5. It uses NAM-Loader's own controls and capture/cabinet storage. Use
+it to compare native A2-Lite and controller cabinet processing while developing
+the Frost profile. The regular Frost build still uses converted FCM models.
+
+From the Frost repository in Linux or WSL, with the toolchains from section 4:
+
+```sh
+python3 -B tools/build_native_nam_baseline.py \
+  --work "$FROST_WORK/native-nam-reference" --toolchains "$FROST_WORK/toolchains"
+```
+
+Use a fresh work directory. The tool checks the GP-5 container and retains the
+image, both ELFs, section listings and build identity in that directory. This
+command does not access a pedal.
+
+### Experimental Frost native NAM image
+
+The four-block analog profile runs a built-in A2-Lite capture, a 512-tap
+controller cabinet, a mono delay and REVERB STD at 48 kHz. It sends model input, residuals and
+partial output in a 208-word early SPI frame with 20-bit block packing. Turn
+PARA to select NAM, CAB, DLY or REV, press to edit its on/off value, and use
+the footswitch to bypass the selected block. NAM and CAB start on, DLY and REV
+start off. The profile loads both assets from the image and keeps bypass
+settings in RAM.
+
+The delay and reverb run on the DSP after the audio returns from the controller.
+They follow DIGI (E.LEVEL 50, F.BACK 30, TIME 320 ms) and REVERB STD (DECAY 0.90,
+DAMP 0.5, MIX 0.40), retuned for 48 kHz, with fixed settings. A bypassed effect
+fades out, clears its tail and stops using DSP time. DSP command `0x7F71` reports
+their worst cycle counts since the last read.
+
+Use a NAM-Loader `.a2r` export and a 512-tap, 48 kHz `CAB1` file from the
+pinned NAM-Loader conversion tools. Keep the generated assets outside Frost.
+
+```sh
+python3 -B tools/build_native_nam.py \
+  --work "$FROST_WORK/frost-native-48k" --toolchains "$FROST_WORK/toolchains" \
+  --capture "$FROST_WORK/capture.a2r" --cab "$FROST_WORK/cab-512-48k.cab"
+```
+
+The tool verifies the host audio route and tagged link using a native C
+compiler, then builds and checks both target images. It writes the experimental
+`GP-5_Frost_Native_NAM_48k.bin` and build evidence to the work directory.
+The profile has USB MIDI for diagnostics and is separate from the USB audio
+and BLE MIDI release build. Device timing and sound require a separate pedal
+trial.
+
 ## 6. Build the release firmware with USB audio and BLE MIDI
 
 This profile uses the pedal input and enables audio output. It includes the
