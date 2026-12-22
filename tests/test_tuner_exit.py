@@ -38,6 +38,24 @@ class TunerExit(unittest.TestCase):
     def tuner(self,op):
         """The controller's START / STOP straight to the DSP, so nothing runs between the command and the check."""
         self.assertEqual(self.c.ge_wire(TUNER_COMMAND,bytes([0x4b,0x7f,16,0])+struct.pack('<III',1,0x5151,op),16),1)
+    # --- editing while the tuner is open
+    def test_effects_change_and_move_while_tuning(self):
+        """The website may change or move effects with the tuner open. The chain stands still then, so the route's
+        fade never finished and every later edit was refused as busy until the tuner closed."""
+        c=self.c;out=ct.create_string_buffer(64)
+        self.put(4,EQ);self.select(0);c.ge_foot_hold();c.ge_pump(60)
+        for type in (DELAY,SHIMMER,EQ):                                                 # one after another
+            self.assertEqual(c.ge_type_change(4,type),1,type);self.settle()
+            self.assertEqual((c.ge_actual_type(4),c.ge_transition()),(type,0))
+        order=[c.ge_order(i) for i in range(9)];order[0],order[1]=order[1],order[0]
+        self.assertEqual(c.ge_host(bytes([0x7e,0x1f,*order]),11,out),3);self.assertEqual(out.raw[2],1);self.settle()
+        self.assertEqual([c.ge_actual_order(i) for i in range(9)],order)
+        self.assertEqual(c.ge_enable(4,0),1);self.settle();self.assertEqual(c.ge_actual_enabled(4),0)
+        self.assertEqual((c.ge_view(),c.ge_tuner(3)),(TUNER,1))                         # still tuning, still muted
+        self.assertEqual(c.ge_out_peak(50),0)
+        c.ge_foot();c.ge_pump(60);self.settle()
+        self.assertEqual((c.ge_view(),c.ge_tuner(3),c.ge_transition(),c.ge_faults()),(CHAIN,0,0,0))
+        self.assertEqual(c.ge_actual_type(4),EQ)
     # --- DSP: what the chain plays after the tuner
     def test_the_tuners_buffer_is_cleared(self):
         """The ring the tuner wrote into is all zeros once it closes (what the chain then plays with real
