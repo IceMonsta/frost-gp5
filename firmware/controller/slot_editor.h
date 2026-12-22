@@ -102,13 +102,21 @@ enum { SE_AUDIO=32, SE_DISPLAY, SE_SYSTEM, SE_EQ, SE_TAP, SE_FOOT };
 static const uint8_t settings_menus[SM_MENUS][9]={
     {SE_AUDIO,SE_DISPLAY,SE_FOOT,SE_TAP,SE_SYSTEM,SET_BACK,255,255,255},
 #ifdef FROST_USB_AUDIO
+#ifndef FROST_NATIVE_48K
     {SET_IN_GAIN,SET_OUT_LEVEL,SET_OUT_MODE,SET_CAB,SE_EQ,SET_DIRECT_MONITOR,SET_USB_REC,SET_INSTRUMENT,SET_BACK},
+#else
+    {SET_IN_GAIN,SET_OUT_LEVEL,SET_OUT_MODE,SET_CAB,SE_EQ,SET_DIRECT_MONITOR,SET_INSTRUMENT,SET_BACK,255},
+#endif
 #else
     {SET_IN_GAIN,SET_OUT_LEVEL,SET_OUT_MODE,SET_CAB,SE_EQ,SET_INSTRUMENT,SET_BACK,255,255},
 #endif
     {SET_HOME,SET_CHAIN,SET_LIST,SET_BRIGHT,SET_BACK,255,255,255,255},
 #ifdef FROST_USB_AUDIO
+#ifndef FROST_NATIVE_48K
     {SET_FIRMWARE,SET_VERSION,SET_BLUETOOTH,SET_RESET,SET_FACTORY,SET_BACK,255,255,255},
+#else
+    {SET_FIRMWARE,SET_VERSION,SET_BLUETOOTH,SET_RESET,SET_BACK,255,255,255,255},
+#endif
 #else
     {SET_FIRMWARE,SET_VERSION,SET_RESET,SET_FACTORY,SET_BACK,255,255,255,255},
 #endif
@@ -119,6 +127,9 @@ static const uint8_t settings_menus[SM_MENUS][9]={
 static unsigned settings_submenu(unsigned entry){return entry==SE_EQ?SM_EQ:entry==SE_TAP?SM_TAP:entry==SE_FOOT?SM_FOOT:SM_AUDIO+entry-SE_AUDIO;}
 static unsigned settings_menu_entry(unsigned menu){return menu==SM_EQ?SE_EQ:menu==SM_TAP?SE_TAP:menu==SM_FOOT?SE_FOOT:SE_AUDIO+menu-SM_AUDIO;}
 static unsigned settings_menu,settings_pos;
+#ifdef FROST_NATIVE_48K
+static unsigned boot_nam_on;
+#endif
 static unsigned factory_stage,settings_row,settings_dirty,settings_confirm,para_down,para_long,current_preset,last_preset_dirty,boot_load_done;
 /* The website's looper (CC 42 on channel 16, midi_control.h): while the page keeps sending it, the footswitch light
  * shows the looper instead of the effect. 0 off, 1 loop mode (nothing recording), 2 recording, 3 overdubbing,
@@ -189,6 +200,10 @@ static uint32_t boot_mark;
 #endif
 static unsigned picker_count(unsigned category)
 {return (unsigned)(frost_picker_start[category+1]-frost_picker_start[category]);}
+#ifdef FROST_NATIVE_48K
+static unsigned picker_near(unsigned category,int by)
+{unsigned n=FROST_CATEGORIES+1u;do category=(unsigned)((int)category+by+(int)n)%n;while(category<FROST_CATEGORIES && !picker_count(category));return category;}
+#endif
 static unsigned picker_type(unsigned category,unsigned index)
 {return frost_picker_types[frost_picker_start[category]+index];}
 /* Model-specific footswitch modes are explicit parameters of the selected
@@ -231,12 +246,21 @@ enum { ROW_PARAM, ROW_CAB, ROW_TYPE, ROW_POSITION, ROW_REMOVE, ROW_BACK, ROW_PRE
 #define PRESET_ROWS (FROST_PRESETS+2u)
 static unsigned preset_row_pos(unsigned c){return c==PRESET_ROW_SAVE?0u:c>=FROST_PRESETS?FROST_PRESETS+1u:c+1u;}
 static unsigned preset_row_at(unsigned pos){return pos==0u?PRESET_ROW_SAVE:pos>FROST_PRESETS?FROST_PRESETS:pos-1u;}
+#ifndef FROST_NATIVE_48K
 static unsigned row_has_cab(void){return editor.types[selected]==FROST_IR;}
+#else
+static unsigned row_has_cab(void){return editor.types[selected]==FROST_IR || editor.types[selected]==FROST_FCM;}
+#endif
 static unsigned row_has_remove(void){return editor.types[selected]!=FROST_EMPTY;}
 static unsigned row_total(const FrostControlEffect *e){return e->count+2u+row_has_cab()+3u*row_has_remove();}   /* POSITION, BACK (+ CAB, + REMOVE, CTL and ON/OFF) */
 static unsigned row_kind(const FrostControlEffect *e,unsigned row,unsigned *p)
 {
+#ifndef FROST_NATIVE_48K
     if(row_has_cab()){if(!row)return ROW_CAB;--row;}   /* the cabinet: its IR selector first, then its knobs */
+#else
+    if(editor.types[selected]==FROST_FCM){if(row==1u)return ROW_CAB;if(row)--row;}   /* NAM: MODEL, CAB, GAIN, LEVEL */
+    else if(row_has_cab()){if(!row)return ROW_CAB;--row;}   /* the cabinet: its IR selector first, then its knobs */
+#endif
     if(row<e->count){if(p)*p=row;return ROW_PARAM;}   /* the knobs, then POSITION, REMOVE, CTL, ON/OFF, BACK */
     row-=e->count;
     /* no TYPE row (the effect's block before the rows picks it), no PRESETS row */
@@ -251,7 +275,11 @@ static const char *editor_message(void)
     if(factory_error)return "FACTORY SETUP FAILED";
 #endif
     if(capture_client.state)return "SAVING / WAIT";
+#ifndef FROST_NATIVE_48K
     if(capture_client.error)return "SAVE FAILED";
+#else
+    if(capture_client.error)return "SAVING IS OFF";
+#endif
     if(preset_client.state)return "LOADING / WAIT";
     if(preset_client.error==2)return "CHAIN TOO BIG";
     if(preset_client.error==3)return "DSP LIMIT";
@@ -442,6 +470,17 @@ static int stored_name(unsigned kind,unsigned index,char out[11])
 static unsigned pick_name(unsigned kind,unsigned row,char out[11])
 {
     const char *t;unsigned i,have;
+#ifdef FROST_NATIVE_48K
+    if(kind!=1u){   /* native files: NAM models (0 = built in) and the NAM block's cabs (kind 2: none, built in, stored) */
+        unsigned files=kind==0u?FROST_STORE_CAPTURE:FROST_STORE_CAB,n=kind==0u?row:row-1u;
+        if(kind==2u && !row){t="NONE";have=1u;}
+        else if(!n){t="BUILT-IN";have=1u;}
+        else{have=frost_store_crc(files,n)!=0u;t=have?frost_store_name(files,n):"EMPTY";}
+        for(i=0;t[i] && i<10u;++i)out[i]=name_clean(t[i]);
+        while(i && out[i-1u]==' ')--i;
+        out[i]=0;return have;
+    }
+#endif
     if(kind==1u && row==0u){t="NONE";have=1u;}
     else{have=(unsigned)stored_name(kind,kind?row-1u:row,out);if(have)return 1u;t=kind==0u && row==0u?"DEFAULT":"EMPTY";}
     for(i=0;t[i];++i)out[i]=t[i];out[i]=0;return have;
@@ -454,7 +493,12 @@ static unsigned pick_row(unsigned kind,unsigned row,char out[24])
     for(i=0;name[i];++i)out[n++]=name[i];
     out[n]=0;return have;
 }
+#ifndef FROST_NATIVE_48K
 static unsigned list_total(void){return view==NAM_LIST?FROST_FCM_MODELS+1u:FROST_IR_SLOTS+2u;}   /* + BACK */
+#else
+static unsigned list_kind(void){return view==NAM_LIST?0u:editor.types[selected]==FROST_FCM?2u:1u;}
+static unsigned list_total(void){return list_kind()==0u?FROST_CAPTURE_SLOTS+2u:list_kind()==2u?FROST_CAB_SLOTS+3u:FROST_IR_SLOTS+2u;}   /* + BACK */
+#endif
 static void list_open(unsigned kind,unsigned row){view=kind?IR_LIST:NAM_LIST;list_pos=row;list_notice=0;}
 /* Heavy letters for STOMP: the font at `scale` with every dot one pixel wider and taller, so the strokes are thick. */
 static void text_heavy_adv(int x,int y,const char *str,uint16_t color,int scale,int adv)
@@ -788,7 +832,11 @@ static void render_loop(void)
 static void render_popup(void)
 {
     if(loop_shown()){render_loop();return;}
+#ifndef FROST_NATIVE_48K
     const char *title=popup_kind==1?"CHAIN TOO BIG":popup_kind==3?"MEMORY IN USE":"DSP LIMIT",*hint="REMOVE AN EFFECT";
+#else
+    const char *title=popup_kind==1?"CHAIN TOO BIG":popup_kind==3?"MEMORY IN USE":popup_kind==4?"ONLY ONE":"DSP LIMIT",*hint=popup_kind==4?"ONE NAM OR ONE IR":"REMOVE AN EFFECT";
+#endif
     char shares[24];
     if(popup_kind==3){   /* "SHARES WITH SHIMMER": the block that holds the memory (short name, at most 9 letters) */
         const FrostControlEffect *d=frost_control_find(editor.clash);const char *t="SHARES WITH ",*nm=d?d->short_name:"";
@@ -868,7 +916,11 @@ static void render(void)
         static const char *const pick_tags[FROST_CATEGORIES]={"OD","DST","DLY","REV","MOD","EQ","CAB","AMP","PIT"};
         unsigned n=FROST_CATEGORIES+1u,k;
         for(k=0;k<3u;++k){
+#ifndef FROST_NATIVE_48K
             unsigned c=(pick_category+n+k-1u)%n,back=c==FROST_CATEGORIES;int x=big_xs[k];
+#else
+            unsigned c=k==1u?pick_category:picker_near(pick_category,k?1:-1),back=c==FROST_CATEGORIES;int x=big_xs[k];
+#endif
             if(k==1u)big_ring(x,back?FOCUS:category_focus(c));
             if(back)big_word(x,"BACK",BG,WIRE,INK);else big_word(x,pick_tags[c],category_color(c),category_color(c),category_ink(c));
         }
@@ -886,9 +938,17 @@ static void render(void)
         }
         if(message){rect(0,0,160,11,BG);text(80-(int)(length(message)*6u-1u)/2,2,message,LIST_ALERT);}
     }else if(view==NAM_LIST || view==IR_LIST){
+#ifndef FROST_NATIVE_48K
         unsigned kind=view==IR_LIST,total=list_total(),first=list_pos>=3u?list_pos-2u:0u;
+#else
+        unsigned kind=list_kind(),total=list_total(),first=list_pos>=3u?list_pos-2u:0u;
+#endif
         unsigned cur=kind?ir_cabs[selected]:(unsigned)editor_integer(&editor,selected,0);char label[24];
+#ifndef FROST_NATIVE_48K
         list_title(kind?"CAB IR":"NAM MODELS",message?message:list_notice);
+#else
+        list_title(kind==2u?"NAM CABS":kind?"CAB IR":"NAM MODELS",message?message:list_notice);
+#endif
         for(i=first;i<total && i<first+3u;++i){
             if(i+1u==total)list_row(i-first,"BACK",INK,i==list_pos,0);
             else{unsigned have=pick_row(kind,i,label);list_row(i-first,label,have?INK:WIRE,i==list_pos,i==cur);}
@@ -986,7 +1046,11 @@ static void render(void)
                 }else if(rk==ROW_REMOVE){draw_dy=-2;icon_trash(cx,48,turning?COLOR(255,69,69):color);draw_dy=0;}   /* asking: red, SURE over it */
                 else if(rk==ROW_CTL){unsigned on=turning?choice:(ctl_mask>>selected)&1u;switch_draw(cx,2u,on,color,BG);word=on?"ON":"OFF";}
                 else if(rk==ROW_ACTIVE){unsigned on=editor.desired_enabled[selected];switch_draw(cx,2u,on,color,BG);word=on?"ON":"OFF";}   /* a press switches the block */
+#ifndef FROST_NATIVE_48K
                 else if(rk==ROW_CAB){draw_dy=-8;icon_ir(cx,color);draw_dy=0;(void)pick_name(1u,ir_cabs[selected],shown);word=shown;wc=sel?color:INK;}
+#else
+                else if(rk==ROW_CAB){draw_dy=-8;icon_ir(cx,color);draw_dy=0;(void)pick_name(editor.types[selected]==FROST_FCM?2u:1u,ir_cabs[selected],shown);word=shown;wc=sel?color:INK;}
+#endif
                 else {draw_dy=-6;icon_back(cx,50,22,INK);draw_dy=0;}   /* a circle as big as the knobs, where they are */
                 if(word[0])menu_word(cx,66,word,wc,46);
                 continue;
@@ -1023,7 +1087,11 @@ void fw_init(void)
     settings_menu=settings_pos=0;settings_row=settings_dirty=settings_confirm=para_down=para_long=last_preset_dirty=boot_load_done=0;current_preset=globals.last_preset;
     ab_preset=globals.ab_preset;ctl_mask=recall_ctl_mask=ctl_pending=0;{unsigned i;for(i=0;i<FROST_SLOT_COUNT;++i)ctl_types[i]=FROST_EMPTY;}
 #if FROST_SLOT_COUNT>6u
+#ifndef FROST_NATIVE_48K
     store_migrate_done=store_migrate_group=0;   /* check the storage upgrade at every start */
+#else
+    store_migrate_done=1;store_migrate_group=0;   /* check the storage upgrade at every start */
+#endif
 #endif
     para_down_ms=last_input_ms=gp5_ms();recall_pending=editor_transport_status=0;
     tuner_client_init(&tuner_client,gp5_ms());foot_down=foot_long=foot_pending=tuner_ref_dirty=tuner_ref_unlocked=0;foot_down_ms=gp5_ms();tuner_home=CHAIN;
@@ -1035,7 +1103,11 @@ void fw_init(void)
     fcm_client_init(&fcm_client,gp5_ms());
     generation=1;draw_generation=0;band=80;last_para=gp5_ms()-50u;foot_raw=foot_state=0;foot_edge_ms=foot_raw_ms=gp5_ms()-50u;popup_kind=0;popup_seen=editor.refusals;popup_until=0;tap_mode=tap_count=tap_pending=0;tap_mark=0;{unsigned k;for(k=0;k<FROST_SLOT_COUNT;++k){tap_beat[k]=0;tap_value[k]=0;tap_phase[k]=0;}}
 #ifdef FROST_IR_LINK
+#ifndef FROST_NATIVE_48K
     if(!irl.started)irl_start();
+#else
+    if(!irl.started){nam_start();irl_start();}
+#endif
 #endif
 #ifdef FROST_DSP_USAGE
     frost_dsp_usage_init(&dsp_usage,gp5_ms());dsp_usage_dirty=0;dsp_usage_band=16;
@@ -1219,6 +1291,7 @@ static unsigned last_preset_seen=255u;
 /* Main loop only. The IRQ owns irl_in: a torn read misjudges one look. */
 static unsigned last_preset_loud(void)
 {
+#ifndef FROST_NATIVE_48K
     uint32_t streams=irl.streams;unsigned j,n;
     if(!irl.started)return 0;
     for(j=0;j<FROST_IRL_STREAMS;++j)if(streams&(1u<<j))
@@ -1227,6 +1300,9 @@ static unsigned last_preset_loud(void)
             if(v>FROST_LAST_PRESET_QUIET_Q23 || v<-FROST_LAST_PRESET_QUIET_Q23)return 1;
         }
     return 0;
+#else
+    return irl.started && irl.loud;
+#endif
 }
 #else
 static unsigned last_preset_loud(void){return 0;}
@@ -1799,7 +1875,11 @@ void fw_para_push(void)
         else if(fw_flash_save(preset_choice)){view=home_view();}
     }else if(view==PRESET_NAME)name_press();
     else if(view==NAM_LIST || view==IR_LIST){
+#ifndef FROST_NATIVE_48K
         unsigned kind=view==IR_LIST;char label[24];list_notice=0;
+#else
+        unsigned kind=list_kind();char label[24];list_notice=0;
+#endif
         if(list_pos+1u==list_total())view=PARAMETERS;                      /* BACK */
         else if(!pick_row(kind,list_pos,label))list_notice="EMPTY SLOT";    /* nothing stored there: refused */
         else{
@@ -1819,6 +1899,10 @@ void fw_para_push(void)
                 uint8_t types[FROST_SLOT_COUNT],order[FROST_SLOT_COUNT];unsigned i;
                 for(i=0;i<FROST_SLOT_COUNT;++i){types[i]=editor.types[i];order[i]=editor.order[i];}
                 types[selected]=(uint8_t)picker_type(pick_category,pick_model);
+#ifdef FROST_NATIVE_48K
+                {unsigned cabs=0;for(i=0;i<FROST_SLOT_COUNT;++i)cabs+=types[i]==FROST_FCM || types[i]==FROST_IR;
+                 if(cabs>1u){popup_kind=4;popup_until=gp5_ms()+FROST_POPUP_MS;++generation;view=PARAMETERS;return;}}   /* the controller runs one cab */
+#endif
                 if(editor_queue_route(&editor,types,order,editor.pre)){
                     changed=1;
                     arm_new_effect(selected,types[selected]);
@@ -1839,7 +1923,11 @@ void fw_para_push(void)
         else if(kind==ROW_ACTIVE){if(editor_editable(&editor) && editor_queue_enable(&editor,selected,!editor.desired_enabled[selected]))changed=1;}   /* a press switches the block */
         else if(kind==ROW_CTL){ctl_sync();choice=(ctl_mask>>selected)&1u;view=VALUE;}
         else if(kind==ROW_CAB)list_open(1u,ir_cabs[selected]<=FROST_IR_SLOTS?ir_cabs[selected]:0u);
+#ifndef FROST_NATIVE_48K
         else if(kind==ROW_PARAM && editor.types[selected]==FROST_FCM && pk==0u){if(editor_editable(&editor)){int v=editor_integer(&editor,selected,0);list_open(0u,v<0?0u:(unsigned)v>=FROST_FCM_MODELS?FROST_FCM_MODELS-1u:(unsigned)v);}}
+#else
+        else if(kind==ROW_PARAM && editor.types[selected]==FROST_FCM && pk==0u){if(editor_editable(&editor)){int v=editor_integer(&editor,selected,0);list_open(0u,v<0?0u:(unsigned)v>FROST_CAPTURE_SLOTS?FROST_CAPTURE_SLOTS:(unsigned)v);}}
+#endif
         else if(kind==ROW_PRESETS){view=PRESETS;preset_choice=current_preset<FROST_PRESETS?current_preset:0u;}
         else if(kind==ROW_REMOVE){if(editor_editable(&editor))view=VALUE;}  /* asks first: CONFIRM? */
         else if(editor_editable(&editor)){
@@ -1898,7 +1986,11 @@ void fw_para_turn(int detents)
     else if(view==PRESET_CONFIRM)preset_action=(unsigned)(((int)preset_action+detents%4+4)%4);
     else if(view==PRESET_NAME){name_notice=0;name_pick=(unsigned)(((int)name_pick+detents%(int)NAME_ITEMS+(int)NAME_ITEMS)%(int)NAME_ITEMS);}
     else if(view==NAM_LIST || view==IR_LIST){int count=(int)list_total();list_notice=0;list_pos=(unsigned)(((int)list_pos+detents%count+count)%count);}
+#ifndef FROST_NATIVE_48K
     else if(view==TYPE_CATEGORY){int count=FROST_CATEGORIES+1;pick_category=(unsigned)(((int)pick_category+detents%count+count)%count);}
+#else
+    else if(view==TYPE_CATEGORY){int k=detents<0?-detents:detents;for(k%=FROST_CATEGORIES+1;k>0;--k)pick_category=picker_near(pick_category,detents<0?-1:1);}
+#endif
     else if(view==TYPE_MODEL){int count=(int)picker_count(pick_category)+1;pick_model=(unsigned)(((int)pick_model+detents%count+count)%count);}
     else if(view==PARAMETERS){   /* the title bar, then the rows, round again */
         int count=(int)row_total(e)+1,pos=param_head?0:(int)parameter+1;pos=(pos+detents%count+count)%count;
@@ -1978,10 +2070,19 @@ int fw_draw(unsigned knob,int force)
 #ifdef FROST_EMPTY_BOOT_CHAIN
             /* 2026-11-18 (user): without a saved preset to recall, start with an
              * empty chain (all six slots empty) instead of the built-in demo chain. */
+#ifndef FROST_NATIVE_48K
             else{uint8_t types[FROST_SLOT_COUNT],order[FROST_SLOT_COUNT];unsigned i;for(i=0;i<FROST_SLOT_COUNT;++i){types[i]=(uint8_t)FROST_EMPTY;order[i]=(uint8_t)i;}
                 if(editor_queue_route(&editor,types,order,editor.pre))++generation;}
+#else
+            else{uint8_t types[FROST_SLOT_COUNT],order[FROST_SLOT_COUNT];unsigned i;for(i=0;i<FROST_SLOT_COUNT;++i){types[i]=(uint8_t)(i?FROST_EMPTY:FROST_FCM);order[i]=(uint8_t)i;}
+                if(editor_queue_route(&editor,types,order,editor.pre)){boot_nam_on=1;++generation;}}
+#endif
 #endif
         }
+#ifdef FROST_NATIVE_48K
+        /* A new block starts off; the NAM of the starting chain is switched on once it is there. */
+        if(boot_nam_on && editor.types[0]==FROST_FCM && editor_editable(&editor) && editor_queue_enable(&editor,0,1u)){boot_nam_on=0;changed=1;++generation;}
+#endif
         last_preset_service(now);
     }
 #ifdef FROST_DSP_USAGE

@@ -56,7 +56,11 @@ int frost_chain_configure(FrostChain *s,const unsigned *types,unsigned count)
     if(s->started || s->transition || count>FROST_SLOTS || (count && !types))return 0;
     for(i=0;i<count;++i){
         if(types[i]!=FROST_EMPTY && !frost_effect_find(types[i]))return 0;
+#ifndef FROST_NATIVE_48K
         if(types[i]==FROST_IR && ++irs>FROST_IR_WORKSPACES)return 0;
+#else
+        if((types[i]==FROST_IR || types[i]==FROST_FCM) && ++irs>1u)return 0;   /* the controller runs one cab */
+#endif
         if(frost_type_is_delay(types[i]) && (!frost_chain_delay_available(s,types[i]) || ++delays>FROST_DELAY_WORKSPACES))return 0;
         if(frost_type_is_modulation(types[i]) && (!s->modulation_pool || ++mods>FROST_MOD_WORKSPACES))return 0;
         if(frost_type_is_reverb(types[i]) && (!s->reverb_workspace || ++reverbs>FROST_REVERB_WORKSPACES))return 0;
@@ -140,7 +144,11 @@ FROST_COLD int frost_chain_request_route(FrostChain *s,const unsigned *types,con
     if(s->transition || !types || !order || pre_count>FROST_SLOTS)return 0;
     for(i=0;i<FROST_SLOTS;++i){
         if(types[i]!=FROST_EMPTY && !frost_effect_find(types[i]))return 0;
+#ifndef FROST_NATIVE_48K
         if(types[i]==FROST_IR && ++irs>FROST_IR_WORKSPACES)return 0;
+#else
+        if((types[i]==FROST_IR || types[i]==FROST_FCM) && ++irs>1u)return 0;   /* the controller runs one cab */
+#endif
         if(frost_type_is_delay(types[i]) && (!frost_chain_delay_available(s,types[i]) || ++delays>FROST_DELAY_WORKSPACES))return 0;
         if(frost_type_is_modulation(types[i]) && (!s->modulation_pool || ++mods>FROST_MOD_WORKSPACES))return 0;
         if(frost_type_is_reverb(types[i]) && (!s->reverb_workspace || ++reverbs>FROST_REVERB_WORKSPACES))return 0;

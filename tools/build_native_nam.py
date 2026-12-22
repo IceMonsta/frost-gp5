@@ -141,7 +141,11 @@ def adapt_bluetooth(platform):
         path = controller / name
         path.write_text(adapt_media(name, path.read_text()))
     shutil.copyfile(ROOT / "firmware/controller/media_bluetooth.inc", controller / "bt/media_bluetooth.inc")
+    shorten_request_wait(controller, controller / "bt/media_bluetooth.inc")
 
+
+def shorten_request_wait(controller, switch):
+    """controller: the platform's nds32 folder; switch: its copy of media_bluetooth.inc."""
     # The driver holds up the sound for up to 300 us until the payload of a connection request arrives. Requests to
     # other devices never get one, and three in a row lost blocks on the pedal. Wait 20 us at most, then look again
     # from the radio's timer: the sound goes on, and a late payload still connects. Bad packets and headers left from
@@ -201,7 +205,6 @@ static void rx_service(void) """)
 
 void gp5_bt_irq(void) """)
     driver.write_text(source)
-    switch = controller / "bt/media_bluetooth.inc"
     switch.write_text(replace_once(switch.read_text(), "core_setup();adv_setup();cn.rxi=0;",
                                    "core_setup();adv_setup();cn.rxi=0;frost_ble_later=0;"))
     header = controller / "bt/ble.h"
@@ -219,12 +222,12 @@ HOT_CODE = (
 )
 
 
-def adapt_hot_code(platform):
+def adapt_hot_code(platform, code=HOT_CODE, callers="audio_link.c|spis.c|gp5_tuner.c"):
     """Run the controller's audio from RAM, in one piece. In flash it shared cache lines with itself and with the
     screen code, so its cost moved by 2% of a block whenever unrelated code moved it."""
     controller = platform / "platform/nds32"
     layout = controller / "start/app.ld"
-    sections = "".join(f"        *(.text.{name})\n" for name in HOT_CODE)
+    sections = "".join(f"        *(.text.{name})\n" for name in code)
     layout.write_text(replace_once(layout.read_text(), "    .text : {\n",
         "    .hot : {\n        . = ALIGN(32);\n        __hot_start = .;\n" + sections +
         "        . = ALIGN(32);\n        __hot_end = .;\n    } > RAM AT > APP\n"
@@ -247,18 +250,18 @@ def adapt_hot_code(platform):
     # Calls between RAM and flash need the long form. Shared instructions (EX9, IFC) would be fetched from flash.
     build = controller / "build.sh"
     source = replace_once(build.read_text(), "  nds32le-elf-gcc $CF $X -I",
-        '  case "$b" in audio_link.c|spis.c|gp5_tuner.c) X=-mcmodel=large ;; esac\n  nds32le-elf-gcc $CF $X -I')
+        f'  case "$b" in {callers}) X=-mcmodel=large ;; esac\n  nds32le-elf-gcc $CF $X -I')
     build.write_text(replace_once(source, "nds32le-elf-gcc -Os -nostartfiles",
                                   "nds32le-elf-gcc -Os -mno-ex9 -mno-ifc -nostartfiles"))
 
 
-def check_hot_code(symbols, disassembly):
-    """Every function of HOT_CODE is in RAM, and none fetches shared instructions from flash."""
+def check_hot_code(symbols, disassembly, code=HOT_CODE):
+    """Every function of code is in RAM, and none fetches shared instructions from flash."""
     placed = {name: int(address, 16) for address, _, name in (line.split()[-3:] for line in symbols.splitlines()
               if len(line.split()) == 3)}
     start, end = placed["__hot_start"], placed["__hot_end"]
     inside = {name for name, address in placed.items() if start <= address < end and not name.startswith("__hot")}
-    missing = [name for name in HOT_CODE if not any(fnmatch.fnmatchcase(found, name) for found in inside)]
+    missing = [name for name in code if not any(fnmatch.fnmatchcase(found, name) for found in inside)]
     require(not missing, f"Audio code left in flash: {missing}")
     require("ex9.it" not in disassembly and "ifcall" not in disassembly, "Audio code shares instructions with flash.")
     return end - start

@@ -73,7 +73,11 @@ static int globals_valid(const FrostGlobals *g)
         g->brightness<=100 && g->brightness%10u==0 && g->home<HOMES && g->foot_hold<=1u && (g->last_preset<FROST_PRESETS || g->last_preset==255) && g->tuner_ref>=425u && g->tuner_ref<=450u && g->tap_note<=2u && g->tempo_light<=1u && g->tap_tempo<=1u && g->tap_target<=1u && g->footswitch_ctl<=FOOT_AB && g->direct_monitor<=1u && g->bluetooth<=1u && g->led_on<FROST_LED_ON_CHOICES && g->led_off<FROST_LED_OFF_CHOICES && g->chain_size<=2u && g->list_mode<LISTS && (g->ab_preset<FROST_PRESETS || g->ab_preset==255) && g->bass_input<=1u;}
 /* record: 'FG' 1 0 | in_gain(i8) out_level out_mode cab brightness home last_preset 0 | ... | led_on+1 @24 led_off+1 @25 chain_size+1 @26 list_mode+1 @27 usb_rec+1 @28 A/B @29 A/B pair+1 @30 instrument+1 @31 | 0... | crc32 @60 */
 static unsigned globals_instrument_kept;   /* the record holds INSTRUMENT (byte 31): an older one needs a save even when the choice is the same */
+#ifndef FROST_NATIVE_48K
 static void globals_load(void)
+#else
+static void globals_read(void)
+#endif
 {
     char name[8];uint32_t d;FrostGlobals g;
     globals_defaults(&globals);globals_instrument_kept=0;
@@ -104,9 +108,18 @@ static void globals_load(void)
     if(g.home==HOME_PRESET || g.home==HOME_SETLIST){g.list_mode=g.home==HOME_SETLIST?LIST_SETLIST:LIST_PRESETS;g.home=HOME_CHAIN;}   /* older homes: the chain with that LIST */
     if(globals_valid(&g)){globals=g;globals_instrument_kept=FROST_FILE_AT(d)[31]!=0u;}
 }
+#ifdef FROST_NATIVE_48K
+static void globals_load(void)
+{   /* the stored settings, without what needs presets or a second recording channel */
+    globals_read();globals.list_mode=LIST_PRESETS;globals.home=HOME_CHAIN;globals.last_preset=255;globals.ab_preset=255;globals.usb_rec=0;globals.factory_state=1;
+}
+#endif
 /* 1 = written (or nothing to do). */
 static int globals_save(uint32_t now)
 {
+#ifdef FROST_NATIVE_48K
+    if(now==now)return 1;                   /* settings last until the power goes: nothing is written in this build */
+#endif
     char name[8];unsigned i,bytes=FROST_GLB_BYTES;uint32_t old;
     if(files_host_written && (uint32_t)(now-files_host_write_ms)<FROST_STORE_GUARD_MS)return 0;
     old=store_group(FROST_GLB_FIRM,"glb-0",FROST_GLOBAL_GROUP_BYTES);

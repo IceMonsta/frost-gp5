@@ -19,16 +19,34 @@
  * A host build (FROST_IRL_HOST) replaces the registers with a simulated slave. */
 #include <stdint.h>
 #include "firmware/protocol/ir_link_wire.h"
+#ifndef FROST_NATIVE_48K
 #include "ir_conv.h"
+#else
+#include <stddef.h>
+#undef FROST_IRL_WORDS
+#undef FROST_IRL_BYTES
+#undef FROST_IRL_W_TAG
+#define FROST_IRL_WORDS 264u
+#define FROST_IRL_BYTES (4u+FROST_IRL_WORDS*4u+FROST_IRL_PAD)
+#define FROST_IRL_W_TAG 65u
+#endif
 #define IRL_BUFW (((FROST_IRL_BYTES+31u)/32u)*8u+8u)   /* whole cache lines + search slack */
 #ifndef FROST_IRL_PRIORITY
+#ifndef FROST_NATIVE_48K
 #define FROST_IRL_PRIORITY 2u   /* 0 = highest .. 3 = lowest; see the order in irl_start() */
+#else
+#define FROST_IRL_PRIORITY 3u   /* 0 = highest .. 3 = lowest; see the order in irl_start() */
+#endif
 #endif
 typedef struct {
+#ifndef FROST_NATIVE_48K
     IrcStream s[FROST_IRL_STREAMS];
     uint32_t load[FROST_IRL_STREAMS][FROST_IRL_TAPS/2u];   /* sideband assembly */
     uint32_t load_mask[FROST_IRL_STREAMS],load_ver[FROST_IRL_STREAMS];
     uint32_t ready;                                         /* FROST_IRL_READY format */
+#else
+    volatile uint32_t loud;
+#endif
     volatile uint32_t blocks,refused,lost,cycles,worst,remote,streams,failed,started,dsp;
     volatile uint32_t notdone,waiting_max,disables;   /* 31y11 diagnostics (7E 13) */   /* dsp: DSP link cycles (window max) */
     unsigned cur,waiting;
@@ -51,7 +69,15 @@ static void irl_spis_init(void){irl_host_armed=0;
 irl_spis_clear_errors();
 #endif
 }
+#ifndef FROST_NATIVE_48K
 static void irl_spis_start(const void *tx,void *rx,uint32_t n){(void)tx;(void)rx;(void)n;irl_host_armed=1;}
+#else
+static void irl_spis_start(const void *tx,void *rx,uint32_t n){(void)tx;(void)rx;(void)n;irl_host_armed=1;
+#ifdef TS_ARM
+TS_ARM(tx,n);
+#endif
+}
+#endif
 static int irl_spis_done(void){return 1;}
 static void irl_spis_release(void){irl_host_armed=0;}
 #define IRL_LINES_INVAL(p) ((void)(p))
@@ -150,9 +176,13 @@ static const int32_t *irl_find(const int32_t *raw)
         if(r[o]==(uint8_t)FROST_IRL_SYNC_D && r[o+1]==(uint8_t)(FROST_IRL_SYNC_D>>8) &&
            r[o+2]==(uint8_t)(FROST_IRL_SYNC_D>>16) && r[o+3]==(uint8_t)(FROST_IRL_SYNC_D>>24))break;
     if(o>FROST_IRL_PAD)return 0;
+#ifdef FROST_NATIVE_48K
+    if(!(o&3u))return raw+o/4u+1u;
+#endif
     for(i=0;i<FROST_IRL_WORDS*4u;++i)d[i]=r[o+4u+i];
     return irl_in;
 }
+#ifndef FROST_NATIVE_48K
 /* One sideband chunk: assemble; a complete version becomes the active set. */
 static void irl_sideband(const int32_t *in)
 {
@@ -172,6 +202,7 @@ static void irl_sideband(const int32_t *in)
 #ifdef FROST_CONTROLLER_DELAY
 #include "delay_link.h"
 #endif
+#endif
 /* rx: the frame just received; tx: the frame for the next exchange (already
  * armed: everything but the tag may go out stale, the tag goes last). */
 #ifdef FROST_USB_AUDIO
@@ -179,6 +210,7 @@ static void irl_sideband(const int32_t *in)
 extern volatile uint8_t dsp_ctl_direct_off;
 extern volatile uint32_t gp5_link_t_in,gp5_link_t_out;
 #endif
+#ifndef FROST_NATIVE_48K
 static void irl_work(const int32_t *rx,int32_t *tx)
 {
     uint32_t t0=IRL_CYCLES(),t,j,mask,n;const int32_t *in=irl_find(rx);int32_t *out=tx+1;
@@ -223,6 +255,9 @@ static void irl_work(const int32_t *rx,int32_t *tx)
     IRL_LINES_WB(&out[FROST_IRL_W_TAG],4u);
     ++irl.blocks;
 }
+#else
+#include "nam_audio.h"
+#endif
 /* The exchange is complete: re-arm at once with the other pair, then fill it. */
 void gp5_link_irq(void);
 void gp5_link_irq(void)
@@ -246,25 +281,43 @@ void gp5_link_irq(void)
         return;
     }
     irl.waiting=0;irl.cur=n;
+#ifndef FROST_NATIVE_48K
     irl_tx[n][0]=(int32_t)FROST_IRL_SYNC_N;irl_tx[n][1+FROST_IRL_W_TAG]=-1;
     IRL_LINES_WB(irl_tx[n],FROST_IRL_BYTES);
+#else
+    /* The NAM takes most of a block and an exchange most of the rest, so the reply goes into the pair just freed and
+     * out one exchange later; writing it into the armed one was too late from the first block with sound (2026-12-22). */
+#endif
     irl_spis_start(irl_tx[n],irl_rx[n],FROST_IRL_BYTES);
     IRL_LINES_INVAL(irl_rx[k]);
+#ifndef FROST_NATIVE_48K
     irl_work(irl_rx[k],irl_tx[n]);
+#else
+    irl_tx[k][0]=(int32_t)FROST_IRL_SYNC_N;
+    irl_work(irl_rx[k],irl_tx[k]);
+#endif
 #ifdef FROST_USB_AUDIO
     gp5_link_t_out=IRL_CYCLES();
 #endif
 }
 static void irl_start(void)
 {
+#ifndef FROST_NATIVE_48K
     unsigned i,j;
+#else
+    unsigned i;
+#endif
 #ifdef FROST_CONTROLLER_DELAY
     irl_delay_generation=UINT32_MAX;
 #endif
     for(i=0;i<IRL_BUFW;++i){irl_rx[0][i]=irl_rx[1][i]=0;irl_tx[0][i]=irl_tx[1][i]=0;}
     irl_tx[0][0]=irl_tx[1][0]=(int32_t)FROST_IRL_SYNC_N;irl_tx[0][1+FROST_IRL_W_TAG]=irl_tx[1][1+FROST_IRL_W_TAG]=-1;
+#ifndef FROST_NATIVE_48K
     for(j=0;j<FROST_IRL_STREAMS;++j){irc_clear(&irl.s[j]);irl.load_mask[j]=0;irl.load_ver[j]=0x100u;for(i=0;i<FROST_IRL_TAPS/2u;++i)irl.s[j].q[i]=0;}
     irl.ready=0;irl.blocks=irl.refused=irl.lost=irl.cycles=irl.worst=irl.remote=irl.streams=irl.failed=0;irl.cur=0;irl.waiting=0;
+#else
+    irl.blocks=irl.refused=irl.lost=irl.cycles=irl.worst=irl.remote=irl.streams=irl.failed=0;irl.cur=0;irl.waiting=0;
+#endif
 #ifndef FROST_IRL_HOST
     __nds32__mtsr(1u,NDS32_SR_PFM_CTL);__nds32__isb();      /* performance counter 0 counts cycles */
     IRL_LINES(irl_rx[0],sizeof irl_rx,NDS32_CCTL_L1D_VA_WBINVAL);IRL_LINES_WB(irl_tx[0],sizeof irl_tx);
@@ -275,7 +328,11 @@ static void irl_start(void)
     /* After the platform's own set-up (gp5_bt_start, dsp_link_init run before fw_init). */
     gp5_irq_priority(GP5_IRQ_UART0,1u);
 #ifdef FROST_USB_AUDIO
+#ifndef FROST_NATIVE_48K
     gp5_irq_priority(18,3u);gp5_irq_priority(19,3u);   /* Bluetooth (bt/ble.c sets 2) */
+#else
+    gp5_irq_priority(18,2u);gp5_irq_priority(19,2u);   /* Bluetooth (bt/ble.c sets 2) */
+#endif
 #endif
     gp5_irq_priority(IRL_IRQ,FROST_IRL_PRIORITY);
 #endif

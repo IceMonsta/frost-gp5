@@ -12,7 +12,11 @@
  * a caller buffer (the delay workspace: the tuner mutes the output; the delay
  * history is reset on exit). No allocation. */
 #include <stdint.h>
+#ifndef FROST_NATIVE_48K
 #define FROST_TUNER_RATE 22050.0f
+#else
+#define FROST_TUNER_RATE 24000.0f
+#endif
 #define FROST_TUNER_W 1024u                 /* fine window, 22.05 kHz */
 #define FROST_TUNER_N 1846u                 /* captured samples per reading */
 #define FROST_TUNER_CW 256u                 /* coarse window, 5.51 kHz */

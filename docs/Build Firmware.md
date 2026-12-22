@@ -284,6 +284,32 @@ Frost and Valeton presets stay as they are. Each slot has two copies, and a new
 file replaces the older one. Sound may drop out during a write. Installing
 Valeton's firmware overwrites these files.
 
+### Experimental Frost with native NAM
+
+This build is regular Frost at 48 kHz, with its screens and nine slots, and
+native A2-Lite in place of the converted NAM block. A chain takes one NAM or one
+IR block. The NAM block plays the built-in capture and cab, or those stored by
+`tools/native_nam_files.py` while the image above was installed. The picker holds
+the effects retuned for 48 kHz: SCREAM, DELAY, SPACE, MONO REVERB, CHORUS,
+ENVWAH, SQUASH, GATE and EQ. The pedal refuses chains over the DSP limit; about
+four light effects fit next to the NAM. New blocks start off, as in regular Frost.
+
+The image writes nothing to the pedal's storage. Presets are off, and changes and
+settings last until the power goes. The website editor is not adapted to it.
+
+```sh
+python3 -B tools/build_native_frost.py \
+  --work "$FROST_WORK/frost-merged-48k" --toolchains "$FROST_WORK/toolchains" \
+  --platform "$FROST_WORK/OpenGP5" --media-platform "$FROST_WORK/OpenGP5Media" \
+  --capture "$FROST_WORK/capture.a2r" --cab "$FROST_WORK/cab-512-48k.cab"
+```
+
+It needs Clang and takes the same capture and cab files as the image above. The
+tool runs both processors' link code and the screens on the computer, then writes
+`GP-5_Frost_Merged_48k.bin` to the work directory. It never accesses a pedal.
+Differences from regular Frost are behind `FROST_NATIVE_48K`; whole files that
+replace regular ones are in `firmware/native_frost/`. Regular builds use neither.
+
 ## 6. Build the release firmware with USB audio and BLE MIDI
 
 This profile uses the pedal input and enables audio output. It includes the

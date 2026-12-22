@@ -4,7 +4,11 @@
  * model library. Fixed 44.1 kHz. No libm calls: cheap polynomial/rational
  * approximations keep coefficient updates affordable inside sample loops. */
 #include <stdint.h>
+#ifndef FROST_NATIVE_48K
 #define FROST_FS 44100.0f
+#else
+#define FROST_FS 48000.0f
+#endif
 #define FROST_PI 3.14159265f
 static inline float frost_clampf(float x,float lo,float hi){return x<lo?lo:x>hi?hi:x;}
 /* 2^x for x in [-60,60]; relative error about 1e-4 (0.001 dB). */

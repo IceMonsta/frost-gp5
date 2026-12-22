@@ -27,6 +27,7 @@
  * firmware copies the tables to RAM at boot for route/preset admission; DSP
  * code flash has no room.
  * Include from exactly one translation unit (firmware/protocol/slots.c). */
+#ifndef FROST_NATIVE_48K
 /* Base: whole-block cost with every slot empty. 9-slot step 5 (2026-11-30):
  * measured 18,583 max / 15,473 mean on the pedal (load meter, idle, no
  * commands); was an estimate of 20,000. */
@@ -451,6 +452,12 @@ static const uint32_t frost_load_lofi_quality[2] FROST_XDATA={22200,23900};
  * HQ 76,101, rounded up. NOT pedal-measured. */
 /* 2026-12-22 pedal (main, silent, SELECT 16, slot alone): STD 32,076, HQ 51,230, both under the costs kept here. */
 static const uint32_t frost_load_clearcoat_quality[2] FROST_XDATA={34100,52400};
+#else
+#include "firmware/native_frost/dsp/load_costs.h"
+#ifndef FROST_LOAD_BUDGET_CYCLES
+#define FROST_LOAD_BUDGET_CYCLES FROST_LOAD_BUDGET_DEFAULT
+#endif
+#endif
 /* GRAIN by QUALITY 0 = ECO (22,050 Hz), 1 = HQ (44,100 Hz) shares DUALECHO's two numbers (STD 22,100, HQ 23,000):
  * the LARGE estimator code (frost_load_mode_cost) is at its pinned size, and a table of its own, or a RAM copy
  * of one (the RAM tail ends at the pinned frost_ovl_pool2), moved pinned addresses. NOT measured: the static
@@ -466,8 +473,10 @@ static const uint32_t frost_load_clearcoat_quality[2] FROST_XDATA={34100,52400};
  *    a 6TH UP 10 semitones, costing the octave (102,600 -> 116,700).
  * WHAMMY at a fifth up and below shares 71,800: DETUNE (69,400) can be used with any INTERVAL.
  * Beside the lookup that reads them (RAM in the release profile), so there is no copy to fill at start-up. */
+#ifndef FROST_NATIVE_48K
 static const uint16_t frost_load_whammy_interval[7] FROST_GAP_DATA_OR(FROST_XDATA)={718,718,718,718,942,1250,718};
 static const uint16_t frost_load_harmny_voice[6] FROST_GAP_DATA_OR(FROST_XDATA)={924,1038,1167,1167,841,841};
+#endif
 #define FROST_LOAD_MODE_UNKNOWN 255u
 /* The two lookups below run on the command path only. In the GP-5 firmware they sit in the cold tail after .text
  * (.frost_quick_cold), out of line: in LARGE (.lcode) a twelfth QUALITY effect (GRAIN) made GCC 14.2 outline
@@ -480,7 +489,11 @@ static const uint16_t frost_load_harmny_voice[6] FROST_GAP_DATA_OR(FROST_XDATA)=
 /* The parameter whose value changes a block's cost: SPACE MODE (3), NAM
  * QUALITY (6), SHIMMER QUALITY (6), REVERB QUALITY (3), REVERSE QUALITY (4), TAPE QUALITY (7), VERBITY2 QUALITY (5), LOFI QUALITY (6), CLEARCOAT QUALITY (3), DUALECHO QUALITY (7), GRAIN QUALITY (7), WHAMMY INTERVAL (0), HARMNY VOICE (2). */
 FROST_LOAD_LOOKUP static inline unsigned frost_load_mode_param(unsigned type)
+#ifndef FROST_NATIVE_48K
 { return type==FROST_RV6||type==FROST_REVERB?3u:type==FROST_FCM || type==FROST_SHIMMER?6u:type==FROST_REVERSE?4u:type==FROST_VERBITY2?5u:type==FROST_LOFI?6u:type==FROST_CLEARCOAT?3u:type==FROST_TAPE || type==FROST_DUALECHO || type==FROST_GRAIN?7u:type==FROST_WHAMMY?0u:type==FROST_HARMNY?2u:FROST_LOAD_MODE_UNKNOWN; }
+#else
+{ return type==FROST_RV6||type==FROST_REVERB?3u:type==FROST_SHIMMER?6u:type==FROST_REVERSE?4u:type==FROST_VERBITY2?5u:type==FROST_LOFI?6u:type==FROST_CLEARCOAT?3u:type==FROST_TAPE || type==FROST_DUALECHO || type==FROST_GRAIN?7u:type==FROST_WHAMMY?0u:type==FROST_HARMNY?2u:FROST_LOAD_MODE_UNKNOWN; }
+#endif
 /* How many values that parameter has. */
 static inline unsigned frost_load_modes(unsigned type)
 { return type==FROST_RV6?4u:type==FROST_WHAMMY?7u:type==FROST_HARMNY?6u:2u; }

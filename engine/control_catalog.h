@@ -41,6 +41,7 @@ static inline const FrostControlEffect *frost_control_find(unsigned type)
 {return type<FROST_EFFECTS?&frost_control_effects[type]:type==FROST_EMPTY?&frost_empty_control:0;}
 /* Category-then-model picker order. Original generic types stay selectable
  * (listed last in their category) so existing presets/routes keep working. */
+#ifndef FROST_NATIVE_48K
 static const unsigned char frost_picker_types[]={
     FROST_TS,FROST_BD2,FROST_KLON,FROST_BLUESBREAKER,FROST_OCD,FROST_SD1,FROST_TIMMY,FROST_OVERDRIVE,FROST_TREBLE_BOOST,FROST_TAPESAT,FROST_BASSDRV,
     FROST_DS1,FROST_RAT,FROST_DISTPLUS,FROST_MT2,FROST_HM2,FROST_VINTAGE_FUZZ,FROST_MUFF,FROST_FZ2,FROST_CRUSHER,FROST_CLIPPER,FROST_OCTAVIA,FROST_FRACTURE,
@@ -52,6 +53,11 @@ static const unsigned char frost_picker_types[]={
     FROST_DELUXE,FROST_TWIN,FROST_AC30,FROST_JC120,FROST_JCM800,FROST_RECTIFIER,FROST_5150,FROST_SL100,FROST_BASSAMP,FROST_FCM,
     FROST_DROP,FROST_POG,FROST_BASS,FROST_SUBOCT,FROST_FREQOUT,FROST_NASTY,FROST_SYNTH,FROST_WHAMMY,FROST_HARMNY};
 static const unsigned char frost_picker_start[FROST_CATEGORIES+1]={0,11,23,32,43,72,87,97,107,116};
+#else
+static const unsigned char frost_picker_types[]={   /* 48 kHz native NAM build: the retuned effects only */
+    FROST_TS,FROST_DELAY,FROST_RV6,FROST_REVERB,FROST_CHORUS,FROST_AUTOWAH,FROST_DYNACOMP,FROST_GATE,FROST_EQ,FROST_IR,FROST_EMPTY,FROST_FCM};
+static const unsigned char frost_picker_start[FROST_CATEGORIES+1]={0,1,1,2,4,6,7,11,12,12};
+#endif
 static const char *const frost_category_names[FROST_CATEGORIES]={
     "OVERDRIVE","DISTORTION","DELAY","REVERB","MODULATION","DYNAMICS / EQ","UTILITY / CAB","AMP / CAPTURE","PITCH"};
 /* RGB888 of the generated website catalog: the same colours as the pedal's screen (frost_screen_rgb in

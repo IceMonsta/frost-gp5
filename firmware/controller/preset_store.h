@@ -103,6 +103,9 @@ static int store_write_group(uint32_t firm,const char *name,unsigned bytes)
 static uint32_t store_preset(unsigned i)
 {
     char name[8];uint32_t d,r;
+#ifdef FROST_NATIVE_48K
+    return 0;                               /* presets are off in this build */
+#endif
     if(i>=FROST_PRESETS)return 0;
     store_group_name(name,'p','s',FROST_PST_LETTER,i/FROST_PST_SLOTS);
     if(!(d=store_group(FROST_PST_FIRM,name,FROST_PST_SLOTS*FROST_PST_BYTES)))return 0;

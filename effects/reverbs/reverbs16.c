@@ -33,10 +33,17 @@ const Rv6Mode16 rv6_modes16[FROST_RV6_MODES]={
 #endif
 typedef struct { unsigned short fdn[4],ap[4]; float tone,rt; } Rv6Half16;   /* tone: TONE cutoff factor, rt: decay-time factor at the half rate */
 const Rv6Half16 rv6_half16[FROST_RV6_MODES]={
+#ifndef FROST_NATIVE_48K
     {{149,199,251,293},{59,79,0,0},1.0f,1.0f},
     {{503,577,647,683},{73,107,0,0},1.0f,1.0f},
     {{331,389,443,509},{43,61,83,107},FROST_RV6_PLATE_HALF_TONE,1.04f},   /* rt: half rate decays lows ~8% faster, mids right; 1.04 splits it */
     {{503,577,647,683},{73,107,0,0},1.0f,1.0f}};
+#else
+    {{163,223,271,317},{61,83,0,0},1.0f,1.0f},
+    {{547,631,701,743},{79,113,0,0},1.0f,1.0f},
+    {{359,421,479,557},{47,67,89,113},FROST_RV6_PLATE_HALF_TONE,1.04f},   /* rt: half rate decays lows ~8% faster, mids right; 1.04 splits it */
+    {{547,631,701,743},{79,113,0,0},1.0f,1.0f}};
+#endif
 unsigned frost_16_rv6_mode_samples(unsigned mode)
 {
     unsigned i,n=0;if(mode>=FROST_RV6_MODES)return 0;
@@ -253,7 +260,11 @@ FROST_HOT FROST_LARGE_ONLY FROST_NOFMA FROST_CORE FROST_NOINLINE FROST_COLD void
     /* Every mode runs its wet network at half rate. */
     c=&rv6_modes16[mode];hv=&rv6_half16[mode];fdn=hv->fdn;apl=hv->ap;
     if(p[2]!=m->z[8]){float rt=c->rt_min*frost_exp2(c->rt_log2*p[2]*0.01f)*hv->rt;m->z[8]=p[2];
+#ifndef FROST_NATIVE_48K
         for(i=0;i<4;++i)m->z[4+i]=frost_exp2(-9.9657843f*(float)fdn[i]/(22050.0f*rt));}
+#else
+        for(i=0;i<4;++i)m->z[4+i]=frost_exp2(-9.9657843f*(float)fdn[i]/(24000.0f*rt));}
+#endif
     tone=p[1]*0.01f;a=frost_onepole(frost_clampf(1500.0f*frost_exp2(3.0f*tone)*c->tone*hv->tone,500.0f,15000.0f));
     a=1.0f-(1.0f-a)*(1.0f-a);   /* two full-rate steps per half-rate sample */
     for(i=0;i<4;++i){offs[i]=off;len[i]=fdn[i];off+=c->fdn[i];}

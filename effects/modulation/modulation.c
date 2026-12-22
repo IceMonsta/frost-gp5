@@ -14,7 +14,11 @@ FROST_HOT FROST_LARGE_ONLY float frost_modulation_sample(FrostModulation *s,floa
      * Rate Hz [.05,5], depth [0,1]. Chorus p2=mix[0,1], flanger p2=regen[-.9,.9]. */
     float triangle=s->phase<0.5f?4.0f*s->phase-1.0f:3.0f-4.0f*s->phase;
     float lfo=triangle*(1.5f-0.5f*triangle*triangle);
+#ifndef FROST_NATIVE_48K
     float desired=(flanger?3.0f+2.5f*p[1]*lfo:15.0f+10.0f*p[1]*lfo)*44.1f;
+#else
+    float desired=(flanger?3.0f+2.5f*p[1]*lfo:13.95f+10.0f*p[1]*lfo)*48.0f;
+#endif
     float fraction,near,far,echo,write,mix=flanger?0.5f:p[2];unsigned distance;
     if(s->distance==0.0f)s->distance=desired;
     else if(desired>s->distance+0.5f)s->distance+=0.5f;
@@ -28,7 +32,11 @@ FROST_HOT FROST_LARGE_ONLY float frost_modulation_sample(FrostModulation *s,floa
     s->line.samples[s->position]=write;
     if(++s->position==FROST_MOD_SAMPLES)s->position=0;
     if(s->valid<FROST_MOD_SAMPLES)++s->valid;
+#ifndef FROST_NATIVE_48K
     s->phase+=p[0]*(1.0f/44100.0f);if(s->phase>=1.0f)s->phase-=1.0f;
+#else
+    s->phase+=p[0]*(1.0f/48000.0f);if(s->phase>=1.0f)s->phase-=1.0f;
+#endif
     return input+mix*(echo-input);
 }
 /* 9-slot work: a settled block in one call, with the ring position, LFO phase and
@@ -41,7 +49,11 @@ FROST_HOT FROST_LARGE_ONLY void frost_modulation_block(FrostModulation *s,const 
     for(i=0;i<n;++i){
         float input=x[i],triangle=phase<0.5f?4.0f*phase-1.0f:3.0f-4.0f*phase;
         float lfo=triangle*(1.5f-0.5f*triangle*triangle);
+#ifndef FROST_NATIVE_48K
         float desired=(flanger?3.0f+2.5f*depth*lfo:15.0f+10.0f*depth*lfo)*44.1f;
+#else
+        float desired=(flanger?3.0f+2.5f*depth*lfo:13.95f+10.0f*depth*lfo)*48.0f;
+#endif
         float fraction,near,far,echo,write;unsigned distance,k;
         if(dist==0.0f)dist=desired;
         else if(desired>dist+0.5f)dist+=0.5f;
@@ -56,7 +68,11 @@ FROST_HOT FROST_LARGE_ONLY void frost_modulation_block(FrostModulation *s,const 
         line[position]=write;
         if(++position==FROST_MOD_SAMPLES)position=0;
         if(valid<FROST_MOD_SAMPLES)++valid;
+#ifndef FROST_NATIVE_48K
         phase+=p0*(1.0f/44100.0f);if(phase>=1.0f)phase-=1.0f;
+#else
+        phase+=p0*(1.0f/48000.0f);if(phase>=1.0f)phase-=1.0f;
+#endif
         y[i]=input+mix*(echo-input);
     }
     s->phase=phase;s->distance=dist;s->position=position;s->valid=valid;
