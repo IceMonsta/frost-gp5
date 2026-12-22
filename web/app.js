@@ -280,6 +280,11 @@ async function connect(link) {
   try {
     const pedal = await (ble ? BlePedal : MidiPedal).connect(), files = new PedalFiles(p => pedal.ask(p));
     const who = await files.who();
+    if (who?.firmware === 'frost-native') {
+      pedal.close(); state.mode = 'off'; status('error', 'Native NAM firmware');
+      notice('This pedal runs the experimental native NAM firmware. Its captures and cabinets have their own page: open native.html on this site.', { title: 'This pedal has its own page' });
+      return;
+    }
     if (!who || who.firmware !== 'frost') {
       pedal.close(); state.mode = 'off';
       status('error', who ? 'Frost not installed' : 'Frost not detected');

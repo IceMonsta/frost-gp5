@@ -5,6 +5,8 @@
 #include "kernel/a2r.h"
 #include "pack20.h"
 #include "split.h"
+#include "stages.h"
+#include "tuning.h"
 
 enum {
     FROST_NATIVE_RATE = 48000,
@@ -16,23 +18,28 @@ enum {
     FROST_NATIVE_CAB_TAPS = 512,
     /* OpenGP5's three-block return plus one to queue the DSP's result for the early exchange. */
     FROST_NATIVE_DELAY = 4,
-    FROST_NATIVE_MODEL = 1,
-    FROST_NATIVE_CAB = 2,
-    FROST_NATIVE_BOTH = 3,                   /* the controller's two stages */
-    FROST_NATIVE_ECHO = 4,                   /* the DSP's two, sent back in the return's LW_FLAGS word */
-    FROST_NATIVE_REVERB = 8,
-    FROST_NATIVE_ALL = 15,
-    /* Delay and reverb are off at boot. All four stages on peaked at 87.9% DSP on the pedal. */
-    FROST_NATIVE_START = FROST_NATIVE_BOTH,
+    FROST_NATIVE_LAYERS = 23,
+    FROST_NATIVE_PIECE = 5,                  /* first capture word in a load frame */
+    FROST_NATIVE_PIECE_WORDS = 192,
+    FROST_NATIVE_CAPTURE_WORDS = 1152,
+    /* Blocks a new capture runs unheard: its receptive field of 6,346 samples, then the cabinet's 512. */
+    FROST_NATIVE_WARM = 108,
     FROST_NATIVE_UNITY = 65536
 };
 
 #define FROST_NATIVE_SEND UINT32_C(0x334E5246)
 #define FROST_NATIVE_RETURN UINT32_C(0x344E5246)
+/* Controller to DSP instead of a return: no sound yet. [1] word offset, [2] words (0 = just wait), [3] words in all,
+ * [4] capture checksum, then the words. The DSP answers a stored piece with a frame that has no model output. */
+#define FROST_NATIVE_LOAD UINT32_C(0x354E5246)
+#define FROST_NATIVE_HELD UINT32_C(0x364E5246)
 
 _Static_assert(A2R_BLOCK == 64 && A2R_C == 3, "Unexpected native model block shape");
 _Static_assert(FROST_NATIVE_PARTIAL + FROST_NATIVE_VECTOR_WORDS <= FROST_NATIVE_WORDS,
                "Native frame overflow");
+_Static_assert(FROST_TUNING_AT > LW_CAB && FROST_TUNING_AT + 1 + FROST_TUNING_WORDS <= FROST_NATIVE_WORDS,
+               "Return frame overflow");
+_Static_assert(FROST_NATIVE_PIECE + FROST_NATIVE_PIECE_WORDS <= FROST_NATIVE_WORDS, "Load frame overflow");
 
 static inline int32_t frost_native_clip(int64_t sample)
 {

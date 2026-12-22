@@ -62,9 +62,9 @@ export function readWav(bytes, maxSeconds = 10, what = 'IR') {
   }
   return { rate, x };
 }
-export function resample(x, rate) {
-  if (rate === 44100) return Float64Array.from(x);
-  const ratio = 44100 / rate, cut = Math.min(1, ratio) * .95, half = 32 / cut, y = new Float64Array(Math.ceil(x.length * ratio));
+export function resample(x, rate, to = 44100) {
+  if (rate === to) return Float64Array.from(x);
+  const ratio = to / rate, cut = Math.min(1, ratio) * .95, half = 32 / cut, y = new Float64Array(Math.ceil(x.length * ratio));
   for (let i = 0; i < y.length; i++) {
     const t = i / ratio;
     for (let k = Math.max(0, Math.floor(t-half)); k <= Math.min(x.length-1, Math.ceil(t+half)); k++) {

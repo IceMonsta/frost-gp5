@@ -185,19 +185,50 @@ command does not access a pedal.
 
 ### Experimental Frost native NAM image
 
-The four-block analog profile runs a built-in A2-Lite capture, a 512-tap
-controller cabinet, a mono delay and REVERB STD at 48 kHz. It sends model input, residuals and
-partial output in a 208-word early SPI frame with 20-bit block packing. Turn
-PARA to select NAM, CAB, DLY or REV, press to edit its on/off value, and use
-the footswitch to bypass the selected block. NAM and CAB start on, DLY and REV
-start off. The profile loads both assets from the image and keeps bypass
-settings in RAM.
+The four-block analog profile runs ten mono blocks at 48 kHz: NG, WAH, CMP, DRV,
+NAM, CAB, EQ, CHO, DLY and REV, in that order. NAM is an A2-Lite capture and CAB a
+512-tap controller cabinet. It sends model input, residuals and partial output in
+a 208-word early SPI frame with 20-bit block packing. Turn PARA to select a block,
+press to open it, and use the footswitch to bypass the selected block. NAM and
+CAB turn through OFF, the built-in file and your stored files by name. An effect
+opens a page: turn to a setting, press to change it, press again when done, and
+leave with BACK or by holding PARA. A quickly turned knob moves five steps at a
+time. A block that is on has a bar under its name. Files, on/off values and
+settings are saved two seconds after the last change. Before that first save, NAM
+and CAB start on and the effects off.
 
-The delay and reverb run on the DSP after the audio returns from the controller.
-They follow DIGI (E.LEVEL 50, F.BACK 30, TIME 320 ms) and REVERB STD (DECAY 0.90,
-DAMP 0.5, MIX 0.40), retuned for 48 kHz, with fixed settings. A bypassed effect
-fades out, clears its tail and stops using DSP time. DSP command `0x7F71` reports
-their worst cycle counts since the last read.
+The DSP runs the first two of the 23 model layers and the controller the rest.
+A new capture is checked, sent to the DSP over the audio link and heard after
+about 0.2 seconds of silence. Damaged files and models of another shape are
+refused, and the sound before them plays on.
+
+The effects run on the DSP and are retuned for 48 kHz. The first four process the
+input before the model; the others follow the cabinet.
+
+| Block | Frost effect | Settings and defaults |
+| --- | --- | --- |
+| NG | GATE | THRESH -80 to -20 dB of full scale (-60) |
+| WAH | ENVWAH, MODE UP, MIX 100 | SENS, MANUAL 0 to 100 (50, 25), DECAY 10 to 1000 ms (250) |
+| CMP | SQUASH | SENS, OUTPUT 0 to 100 (50) |
+| DRV | SCREAM, MODEL CLASSIC | DRIVE, TONE, LEVEL 0 to 100 (50) |
+| EQ | EQ | LOW, MID, HIGH -12 to +12 dB (-2, +3, +2) |
+| CHO | CHORUS | RATE 0.05 to 5 Hz (0.80), DEPTH 0 to 100 (50), MIX 0 to 100 (30) |
+| DLY | DIGI | TIME 15 to 800 ms (320), F.BACK 0 to 100 (30), E.LEVEL 0 to 100 (50) |
+| REV | REVERB STD | DECAY 0 to 95 (90), DAMP 0 to 100 (50), MIX 0 to 100 (40) |
+
+The controller turns settings into DSP coefficients (`nds32/settings.c`) and sends
+them with a hash in every return frame, so a damaged frame cannot leave old
+settings behind. The DSP glides to new values over about 0.2 seconds. Computers can
+read and set them with platform commands `7E 11` and `7E 10` from value 16.
+
+WAH with SENS 0 stays at the MANUAL position.
+
+A bypassed effect fades out, clears its state and stops using DSP time. DSP
+commands `0x7F71` (delay, reverb, everything after the cabinet) and `0x7F73` (gate,
+drive, EQ, chorus, wah, compressor, everything before the model) report worst cycle counts since the
+last read. A new effect takes the next free bit in `firmware/native_nam/stages.h`;
+saved choices store these bits. New settings go at the end of the list in
+`firmware/native_nam/nds32/settings.h`, because saved choices keep that order.
 
 Use a NAM-Loader `.a2r` export and a 512-tap, 48 kHz `CAB1` file from the
 pinned NAM-Loader conversion tools. Keep the generated assets outside Frost.
@@ -214,6 +245,27 @@ compiler, then builds and checks both target images. It writes the experimental
 The profile has USB MIDI for diagnostics and is separate from the USB audio
 and BLE MIDI release build. Device timing and sound require a separate pedal
 trial.
+
+`tools/native_nam_files.py` manages 30 captures and 20 cabs over USB. It needs
+`mido`, `python-rtmidi` and the pinned platform's `tools` directory on
+`PYTHONPATH`. With `--nam-loader` it also converts A2 `.nam` files and `.wav`
+cabinets, which needs `numpy` and `soundfile`, and `scipy` for a `.wav` that is
+not at 48 kHz:
+
+```sh
+python tools/native_nam_files.py list
+python tools/native_nam_files.py add nam 1 "$FROST_WORK/my-amp.nam" --nam-loader "$FROST_WORK/frost-native-48k/nam-loader"
+python tools/native_nam_files.py select nam 1
+```
+
+The website's `native.html` does the same in Chrome or Edge without extra tools.
+See [Website Guide](Website%20Guide.md#experimental-native-nam-page).
+
+Files live at `0x060000-0x101FFF` in the controller flash, which regular Frost
+does not use. The flash driver of this image refuses every other address, so
+Frost and Valeton presets stay as they are. Each slot has two copies, and a new
+file replaces the older one. Sound may drop out during a write. Installing
+Valeton's firmware overwrites these files.
 
 ## 6. Build the release firmware with USB audio and BLE MIDI
 

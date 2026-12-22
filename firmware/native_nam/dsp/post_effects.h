@@ -1,10 +1,11 @@
 /* Delay and reverb after the tagged audio return, for the 48 kHz native profile.
  *
- * Both follow Frost's stock effects with fixed settings: DIGI (effects/delays) and REVERB with QUALITY STD
+ * Both follow Frost's stock effects: DIGI (effects/delays) and REVERB with QUALITY STD
  * (effects/reverb/reverb16.c). They keep the stock half-rate echo and tank paths and filters.
  * Three things differ. The tables below are retuned so that times, corner frequencies and decay per second match
- * the 44.1 kHz effects. The loops run stage by stage over a whole block. The rings hold floats: this profile has the
- * memory to spare, and the format conversions cost cycles. The stock REVERB STD needs more cycles than the NAM leaves. tests/native_nam_post_effects_host.c compares both with the stock kernels. */
+ * the 44.1 kHz effects. The loops run stage by stage over a whole block. The reverb's lines hold floats: this profile
+ * has the memory to spare, and the format conversions cost cycles. The stock REVERB STD needs more cycles than the NAM leaves.
+ * tests/native_nam_post_effects_host.c compares both with the stock kernels. */
 #ifndef FROST_NATIVE_POST_EFFECTS_H
 #define FROST_NATIVE_POST_EFFECTS_H
 
@@ -12,6 +13,7 @@
 #include "effects/common/frost_dsp.h"
 #include "effects/reverb/reverb.h"
 #include "effects/reverb/voicing.h"
+#include "../tuning.h"
 
 typedef uint32_t __attribute__((may_alias)) frost_post_word_t;
 
@@ -21,11 +23,8 @@ typedef uint32_t __attribute__((may_alias)) frost_post_word_t;
  * build's symbol check and the emulator. */
 #if defined(__arm__) && defined(GP5_FIRMWARE)
 #define FROST_POST_CODE GP5_CODE_RAM __attribute__((noipa, optimize("O2", "no-tree-loop-distribute-patterns", "fp-contract=off")))
-/* Beside the code: a table left in flash costs a cache line fill or two in every block. */
-#define FROST_POST_TABLE __attribute__((section(".code_ram.tables")))
 #else
 #define FROST_POST_CODE
-#define FROST_POST_TABLE
 #endif
 #if defined(__GNUC__) && !defined(__clang__)
 #define FROST_POST_UNROLL _Pragma("GCC unroll 4")
@@ -38,12 +37,11 @@ enum {
     FROST_POST_HALF = FROST_POST_FRAMES / 2,
     FROST_POST_FADE_BLOCKS = 4,              /* 256 samples, like the NAM and cab bypass */
     FROST_POST_CLEAR_WORDS = 512,            /* per block, while an effect is silent */
-    FROST_POST_DELAY_WORDS = 7680,           /* 320 ms at 24 kHz */
     FROST_POST_TANK_WORDS = 547 + 631 + 701 + 743 + 79 + 113
 };
 
 typedef struct {
-    unsigned length;                         /* echo time in half-rate samples */
+    unsigned length;                         /* echo time in half-rate samples, at least one block */
     float tone, feedback, level;
 } frost_post_delay_voice_t;
 
@@ -54,15 +52,15 @@ typedef struct {
 } frost_post_reverb_voice_t;
 
 /* DIGI defaults: E.LEVEL 50, F.BACK 30, TIME 320 ms. The loop low-pass pole is the stock pole^(22050/24000). */
-static const frost_post_delay_voice_t frost_post_delay_voice FROST_POST_TABLE = {
-    FROST_POST_DELAY_WORDS, 0.71950634f, 0.291f, 0.6f,
+static const frost_post_delay_voice_t frost_post_delay_voice = {
+    7680u, 0.71950634f, 0.291f, 0.6f,
 };
 
 /* REVERB STD with DECAY 0.90, DAMP 0.5, MIX 0.40. The stock defaults (0.75, 0.25) leave the tail 27 dB under the dry
  * sound, too quiet to judge on the pedal; the settings do not change the DSP cost. Lines are the nearest primes to the stock lengths in
  * seconds. Poles are the stock poles^(22050/24000). gain = 0.90^(line * 44100 / (24000 * 1218.5)), the stock
  * decay per second. The tap modulation keeps its 0.6 Hz rate and its width in seconds. */
-static const frost_post_reverb_voice_t frost_post_reverb_voice FROST_POST_TABLE = {
+static const frost_post_reverb_voice_t frost_post_reverb_voice = {
     {547u, 631u, 701u, 743u}, {79u, 113u},
     0.045463851f, 0.74536124f, 0.052411897f,
     {0.91676010f, 0.90460608f, 0.89460091f, 0.88865101f},
@@ -70,8 +68,8 @@ static const frost_post_reverb_voice_t frost_post_reverb_voice FROST_POST_TABLE 
 };
 
 typedef struct {
-    float ring[FROST_POST_DELAY_WORDS];
-    unsigned position;
+    int16_t ring[FROST_DELAY_LONGEST];
+    unsigned position, length;               /* length: the echo time now playing, 0 = none yet */
     float tone[2], previous, history[3];
 } frost_post_delay_t;
 
@@ -90,7 +88,7 @@ typedef struct {
     float audio[FROST_POST_FRAMES];
     float feed[FROST_POST_HALF], taps[FROST_POST_HALF][4];
     frost_post_gate_t delay_gate, reverb_gate;
-    uint32_t delay_cycles, reverb_cycles, total_cycles;   /* worst block since the last read */
+    uint32_t delay_cycles, reverb_cycles, total_cycles;   /* worst block since the last read; total: all after the cab */
     frost_post_delay_t delay;
     frost_post_reverb_t reverb;
 } frost_post_t;
@@ -103,11 +101,42 @@ FROST_POST_INLINE float frost_post_settle(float state)
     return state < 1e-12f && state > -1e-12f ? 0.0f : state;
 }
 
-/* level: the bypass fade, 0 to 1, changing by step per sample. It scales what enters the effect as well as its wet
- * output. Without that, an effect switched on during a note would repeat the hard start of its input as a click. */
-FROST_POST_INLINE void frost_post_delay_run(const frost_post_delay_voice_t *v, float *ring, frost_post_delay_t *s,
-                                            float *audio, float level, float step)
+/* The ring keeps 16 bits like the stock delay, from -2 to 2. Rounding is towards zero, so an echo always dies out. */
+#define FROST_POST_RING_SCALE 16384.0f
+FROST_POST_INLINE int16_t frost_post_ring_store(float sample)
 {
+#if defined(__arm__) && defined(GP5_FIRMWARE)
+    int32_t result;
+    __asm__("vcvt.s32.f32 %0, %0, #14\n\tvmov %1, %0\n\tssat %1, #16, %1" : "+t"(sample), "=r"(result));
+    return (int16_t)result;
+#else
+    sample *= FROST_POST_RING_SCALE;
+    return (int16_t)(sample >= 32767.0f ? 32767 : sample <= -32768.0f ? -32768 : (int32_t)sample);
+#endif
+}
+
+FROST_POST_INLINE void frost_post_ring_read(const int16_t *ring, unsigned position, unsigned length, float *tap)
+{
+    unsigned at = position >= length ? position - length : position + FROST_DELAY_LONGEST - length;
+    unsigned left = FROST_POST_HALF;
+    while (left) {
+        unsigned run = FROST_DELAY_LONGEST - at < left ? FROST_DELAY_LONGEST - at : left;
+        const int16_t *slot = ring + at;
+        left -= run;
+        at = 0;
+        do {
+            *tap++ = (float)*slot++ * (1.0f / FROST_POST_RING_SCALE);
+        } while (--run);
+    }
+}
+
+/* level: the bypass fade, 0 to 1, changing by step per sample. It scales what enters the effect as well as its wet
+ * output. Without that, an effect switched on during a note would repeat the hard start of its input as a click.
+ * A new echo time takes over from the old one within a block. taps and old: scratch. */
+FROST_POST_INLINE void frost_post_delay_run(const frost_post_delay_voice_t *v, frost_post_delay_t *s, float *audio,
+                                            float *taps, float *old, float level, float step)
+{
+    int16_t *ring = s->ring;
     unsigned position = s->position;
     float tone0 = s->tone[0], tone1 = s->tone[1], previous = s->previous;
     float h0 = s->history[0], h1 = s->history[1], h2 = s->history[2];
@@ -115,13 +144,20 @@ FROST_POST_INLINE void frost_post_delay_run(const frost_post_delay_voice_t *v, f
     const float rise = 2.0f * step;
     level *= v->level;
     step *= v->level;
+    frost_post_ring_read(ring, position, v->length, taps);
+    if (s->length && s->length != v->length) {
+        frost_post_ring_read(ring, position, s->length, old);
+        for (unsigned k = 0; k < FROST_POST_HALF; ++k)
+            taps[k] = old[k] + (float)(k + 1) * (1.0f / FROST_POST_HALF) * (taps[k] - old[k]);
+    }
+    s->length = v->length;
     for (unsigned k = 0; k < FROST_POST_HALF; ++k, audio += 2, gain += rise) {
         float even = audio[0], odd = audio[1];
         float input = gain * (0.25f * previous + 0.5f * even + 0.25f * odd);
-        float echo = frost_lp(&tone1, frost_lp(&tone0, ring[position], v->tone), v->tone);
+        float echo = frost_lp(&tone1, frost_lp(&tone0, taps[k], v->tone), v->tone);
         previous = odd;
-        ring[position] = input + v->feedback * echo;
-        if (++position == v->length)
+        ring[position] = frost_post_ring_store(input + v->feedback * echo);
+        if (++position == FROST_DELAY_LONGEST)
             position = 0;
         level += step;
         audio[0] = even + level * h1;
@@ -173,15 +209,19 @@ FROST_POST_INLINE void frost_post_read(const float *line, unsigned length, unsig
     }
 }
 
-/* An interpolated tap whose delay moves by slope per sample. Each run ends where the line wraps or the delay passes a
+/* count taps, stride words apart, whose delay moves by slope per sample. Each run ends where the line wraps or the delay passes a
  * whole sample, so inside a run the older neighbour is just the previous sample. */
 FROST_POST_INLINE void frost_post_read_moving(const float *line, unsigned length, unsigned position, float delay,
-                                              float slope, float *tap)
+                                              float slope, float *tap, unsigned count, unsigned stride)
 {
-    for (unsigned k = 0; k < FROST_POST_HALF;) {
-        int whole = (int)delay, index = (int)(position + k) - whole;
-        float fraction = delay - (float)whole, end, older;
-        unsigned run = FROST_POST_HALF - k;
+    /* The fraction is carried on its own: next to a whole number of samples a slow slope would be lost in delay, and
+     * every sample would start a new run. */
+    int whole = (int)delay;
+    float fraction = delay - (float)whole;
+    for (unsigned k = 0; k < count;) {
+        int index = (int)(position + k) - whole;
+        float end, older;
+        unsigned run = count - k;
         if (index < 0)
             index += (int)length;
         if (length - (unsigned)index < run)
@@ -193,7 +233,6 @@ FROST_POST_INLINE void frost_post_read_moving(const float *line, unsigned length
                 run = cross;
         }
         k += run;
-        delay += slope * (float)run;
         older = line[index ? index - 1 : (int)length - 1];
         const float *slot = line + index;
         do {
@@ -201,8 +240,15 @@ FROST_POST_INLINE void frost_post_read_moving(const float *line, unsigned length
             *tap = newer + fraction * (older - newer);
             older = newer;
             fraction += slope;
-            tap += 4;
+            tap += stride;
         } while (--run);
+        if (fraction < 0.0f) {
+            fraction += 1.0f;
+            --whole;
+        } else if (fraction >= 1.0f) {
+            fraction -= 1.0f;
+            ++whole;
+        }
     }
 }
 
@@ -249,8 +295,10 @@ FROST_POST_INLINE void frost_post_reverb_run(const frost_post_reverb_voice_t *v,
         }
         s->phase = phase;
         to = (frost_post_shape(phase) * v->depth - from) * (1.0f / (float)FROST_POST_HALF);
-        frost_post_read_moving(line0, v->line[0], s->position[0], (float)v->line[0] - v->centre + from, to, taps[0]);
-        frost_post_read_moving(line2, v->line[2], s->position[2], (float)v->line[2] - v->centre - from, -to, taps[0] + 2);
+        frost_post_read_moving(line0, v->line[0], s->position[0], (float)v->line[0] - v->centre + from, to, taps[0],
+                               FROST_POST_HALF, 4);
+        frost_post_read_moving(line2, v->line[2], s->position[2], (float)v->line[2] - v->centre - from, -to, taps[0] + 2,
+                               FROST_POST_HALF, 4);
     }
     frost_post_read(line1, v->line[1], s->position[1], taps[0] + 1);
     frost_post_read(line3, v->line[3], s->position[3], taps[0] + 3);
@@ -311,14 +359,16 @@ FROST_POST_INLINE void frost_post_reverb_run(const frost_post_reverb_voice_t *v,
     }
 }
 
-FROST_POST_CODE static void frost_post_delay_block(frost_post_t *post, float level, float step)
+FROST_POST_CODE static void frost_post_delay_block(frost_post_t *post, const frost_post_delay_voice_t *voice,
+                                                   float level, float step)
 {
-    frost_post_delay_run(&frost_post_delay_voice, post->delay.ring, &post->delay, post->audio, level, step);
+    frost_post_delay_run(voice, &post->delay, post->audio, post->feed, post->taps[0], level, step);
 }
 
-FROST_POST_CODE static void frost_post_reverb_block(frost_post_t *post, float level, float step)
+FROST_POST_CODE static void frost_post_reverb_block(frost_post_t *post, const frost_post_reverb_voice_t *voice,
+                                                    float level, float step)
 {
-    frost_post_reverb_run(&frost_post_reverb_voice, post->reverb.ring, &post->reverb, post->audio, post->feed,
+    frost_post_reverb_run(voice, post->reverb.ring, &post->reverb, post->audio, post->feed,
                           post->taps, level, step);
 }
 
@@ -360,45 +410,6 @@ FROST_POST_INLINE int32_t frost_post_to_q31(float sample)
         return INT32_MIN;
     return (int32_t)(sample * 2147483648.0f);
 #endif
-}
-
-/* One block in place. With both effects stopped the samples are untouched, bit for bit. */
-#if defined(__arm__) && defined(GP5_FIRMWARE)
-__attribute__((long_call))                   /* from flash, without a linker stub on yet another cache line */
-#endif
-FROST_POST_CODE static void frost_post_process(frost_post_t *post, int32_t *samples, unsigned delay_on, unsigned reverb_on)
-{
-    float delay_level = 0.0f, delay_step = 0.0f, reverb_level = 0.0f, reverb_step = 0.0f;
-    uint32_t start = GP5_CYCLE_COUNT(), now;
-    int delay = frost_post_gate(&post->delay_gate, delay_on, &post->delay, sizeof(post->delay),
-                                &delay_level, &delay_step);
-    int reverb = frost_post_gate(&post->reverb_gate, reverb_on, &post->reverb, sizeof(post->reverb),
-                                 &reverb_level, &reverb_step);
-    if (delay || reverb) {
-        FROST_POST_UNROLL
-        for (unsigned i = 0; i < FROST_POST_FRAMES; ++i)
-            post->audio[i] = (float)samples[i] * (1.0f / 2147483648.0f);
-        if (delay) {
-            uint32_t from = GP5_CYCLE_COUNT();
-            frost_post_delay_block(post, delay_level, delay_step);
-            now = GP5_CYCLE_COUNT() - from;
-            if (now > post->delay_cycles)
-                post->delay_cycles = now;
-        }
-        if (reverb) {
-            uint32_t from = GP5_CYCLE_COUNT();
-            frost_post_reverb_block(post, reverb_level, reverb_step);
-            now = GP5_CYCLE_COUNT() - from;
-            if (now > post->reverb_cycles)
-                post->reverb_cycles = now;
-        }
-        FROST_POST_UNROLL
-        for (unsigned i = 0; i < FROST_POST_FRAMES; ++i)
-            samples[i] = frost_post_to_q31(post->audio[i]);
-    }
-    now = GP5_CYCLE_COUNT() - start;
-    if (now > post->total_cycles)
-        post->total_cycles = now;
 }
 
 #endif

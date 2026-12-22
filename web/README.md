@@ -16,6 +16,7 @@ does not provide a supported Web MIDI connection.
 | setlist.js, setlist_view.js | Song library, performance order and browser drafts |
 | ir.js | WAV cabinet import and conversion |
 | convert_worker.js, converter/ | Browser-local capture conversion |
+| native.html, native/ | Captures and cabinets for the experimental native NAM firmware |
 | firmware.js, flasher/ | Image recognition and USB firmware installation |
 | sim.js | Demo pedal; no real device writes |
 | looper_*.js, metronome*.js, tempo.js, tuner_view.js | Looper, Drums page (click and loops), one shared tempo and the tuner |

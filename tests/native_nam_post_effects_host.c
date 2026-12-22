@@ -10,7 +10,7 @@
 #include "effects/delays/delays.c"
 
 #define GP5_CYCLE_COUNT() 0u
-#include "firmware/native_nam/dsp/post_effects.h"
+#include "firmware/native_nam/dsp/effects.h"
 
 const unsigned *frost_ring_owner;
 
@@ -19,7 +19,8 @@ enum { STOCK_RATE = 44100, NATIVE_RATE = 48000, SECONDS = 3, LENGTH = SECONDS * 
 static float input[LENGTH], stock[LENGTH], native[LENGTH];
 static FrostDelay stock_ring;
 static FrostReverb16 stock_tank;
-static frost_post_t post;
+static frost_effects_t fx;
+#define post fx.post
 
 /* 60 ms of 80 partials spread over 200 Hz to 6 kHz: the same broadband sound at either rate. */
 static void burst(unsigned rate)
@@ -65,7 +66,7 @@ static void run_native(unsigned reverb, const frost_post_delay_voice_t *delay, c
     memcpy(native, input, sizeof(native));
     for (unsigned i = 0; i + 64 <= LENGTH; i += 64) {
         if (!reverb)
-            frost_post_delay_run(delay, post.delay.ring, &post.delay, native + i, 1.0f, 0.0f);
+            frost_post_delay_run(delay, &post.delay, native + i, post.feed, post.taps[0], 1.0f, 0.0f);
         else
             frost_post_reverb_run(tank, post.reverb.ring, &post.reverb, native + i, post.feed, post.taps, 1.0f, 0.0f);
     }
@@ -119,7 +120,7 @@ int main(void)
     run_native(0, &digi, 0);
     difference = difference_db();
     printf("delay kernel, stock tables     %.1f dB from DIGI\n", difference);
-    assert(difference < -65.0);              /* DIGI keeps its repeats in 16 bits */
+    assert(difference < -60.0);              /* both keep their repeats in 16 bits, rounded differently */
     run_stock(1, 1.0f);
     run_native(1, 0, &std);
     difference = difference_db();
@@ -171,8 +172,8 @@ int main(void)
             post.audio[i] = block >= 3000 ? 0.0f : block < 1500 ? ((block * 64 + i) / 73 & 1 ? 1.0f : -1.0f)
                                                                : (random >> 31 ? 1.0f : -1.0f);
         }
-        frost_post_delay_block(&post, 1.0f, 0.0f);
-        frost_post_reverb_block(&post, 1.0f, 0.0f);
+        frost_post_delay_block(&post, &frost_post_delay_voice, 1.0f, 0.0f);
+        frost_post_reverb_block(&post, &frost_post_reverb_voice, 1.0f, 0.0f);
         last = 0;
         for (unsigned i = 0; i < 64; ++i) {
             assert(isfinite(post.audio[i]));
@@ -186,7 +187,8 @@ int main(void)
 
     /* The gate: fade in, fade out, untouched when stopped, and empty when switched on again. */
     int32_t samples[64];
-    memset(&post, 0, sizeof(post));
+    memset(&fx, 0, sizeof(fx));
+    frost_effects_start(&fx);
     unsigned audible = 0;
     for (unsigned block = 0; block < 1200; ++block) {
         unsigned on = block < 400 || block >= 600;
@@ -194,7 +196,7 @@ int main(void)
             samples[i] = block < 500 ? (int32_t)(5e8 * sin(0.05 * (block * 64 + i))) : 0;
         int32_t before[64];
         memcpy(before, samples, sizeof(before));
-        frost_post_process(&post, samples, on, on);
+        frost_effects_back(&fx, samples, on ? FROST_NATIVE_ECHO | FROST_NATIVE_REVERB : 0);
         if (block >= 404 && block < 600)
             assert(!memcmp(before, samples, sizeof(before)));
         if (block >= 600)

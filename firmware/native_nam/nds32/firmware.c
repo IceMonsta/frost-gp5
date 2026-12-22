@@ -4,36 +4,119 @@
 #include "display_color.h"
 #include "boot_logo.h"
 #include "../audio.h"
+#include "native_audio.h"
+#include "settings.h"
+#include "storage.h"
 
-int frost_native_start(void);
-void frost_native_enable(unsigned mask);
-uint32_t frost_native_blocks(void);
-
-/* Chain order. A slot's index is its bit in the FROST_NATIVE_* mask. */
-enum { SLOTS = 4 };
-static const char *const slot_names[SLOTS] = {"NAM", "CAB", "DLY", "REV"};
-static const char *const slot_hints[SLOTS] = {
-    "NAM A2   PARA: EDIT", "CAB IR   PARA: EDIT", "DELAY   PARA: EDIT", "REVERB   PARA: EDIT",
+/* The blocks in the order the sound passes them. NAM and CAB have a file, the effects a page of settings. */
+enum { SLOTS = 10, SLOT_NAM = 4, ROW = 5 };
+static const struct {
+    const char *name, *title;
+    uint16_t stage;
+    uint8_t file, first, count;
+} slots[SLOTS] = {
+    {"NG", "NOISE GATE", FROST_NATIVE_GATE, FROST_STORE_KINDS, FROST_SET_THRESHOLD, 1},
+    {"WAH", "AUTO WAH", FROST_NATIVE_WAH, FROST_STORE_KINDS, FROST_SET_WAH_SENS, 3},
+    {"CMP", "SQUASH COMP", FROST_NATIVE_COMP, FROST_STORE_KINDS, FROST_SET_COMP_SENS, 2},
+    {"DRV", "SCREAM", FROST_NATIVE_DRIVE, FROST_STORE_KINDS, FROST_SET_DRIVE, 3},
+    {"NAM", 0, FROST_NATIVE_MODEL, FROST_STORE_CAPTURE, 0, 0},
+    {"CAB", 0, FROST_NATIVE_CAB, FROST_STORE_CAB, 0, 0},
+    {"EQ", "3-BAND EQ", FROST_NATIVE_EQ, FROST_STORE_KINDS, FROST_SET_LOW, 3},
+    {"CHO", "CHORUS", FROST_NATIVE_CHORUS, FROST_STORE_KINDS, FROST_SET_RATE, 3},
+    {"DLY", "DELAY", FROST_NATIVE_ECHO, FROST_STORE_KINDS, FROST_SET_TIME, 3},
+    {"REV", "REVERB", FROST_NATIVE_REVERB, FROST_STORE_KINDS, FROST_SET_DECAY, 3},
 };
 
 static uint16_t screen[GP5_SCREEN_W * GP5_SCREEN_H];
-static unsigned selected, editing, enabled = FROST_NATIVE_START, render_needed = 1;
+static unsigned selected = SLOT_NAM, page, row, editing, enabled = FROST_NATIVE_START, render_needed = 1;
 static unsigned band, boot_complete, ready, link_active;
 static uint32_t boot_until, last_block, last_live;
+static unsigned choice[FROST_STORE_KINDS];   /* file slots of NAM and CAB, 0 = built in */
+static unsigned select_pending, save_pending, shown_state;
+static uint32_t select_at, save_at;
+static uint8_t value[FROST_STORED_VALUES];   /* effect settings, see settings.h */
+static uint32_t last_turn;
+static frost_settings_t stored = {.mask = FROST_NATIVE_START};   /* what the next start would use */
+
+enum { SELECT_MS = 250, SAVE_MS = 2000, FAST_MS = 50, FAST_STEPS = 5 };
+/* Values the computer can read and set with the platform's commands 7E 11 and 7E 10. */
+enum { VALUE_CAPTURE, VALUE_CAB, VALUE_STAGES, VALUE_STATE, VALUE_STORE, VALUES, VALUE_SETTINGS = 16 };
+
+static void tune(void)
+{
+    frost_tuning_t tuning;
+    frost_tuning_make(value, &tuning);
+    frost_native_tune(&tuning);
+}
 
 void fw_init(void)
 {
-    ready = frost_native_start();
+    frost_store_scan();
+    frost_settings_load(&stored);
+    enabled = stored.mask & FROST_NATIVE_ALL;
+    choice[FROST_STORE_CAPTURE] = stored.capture;
+    choice[FROST_STORE_CAB] = stored.cab;
+    for (unsigned i = 0; i < FROST_SETTINGS; ++i)
+        value[i] = i < stored.count && stored.value[i] <= frost_setting[i].most ? stored.value[i] : frost_setting[i].initial;
+    tune();
+    frost_native_enable(enabled);
+    ready = (unsigned)frost_native_start(stored.capture, stored.cab);
+}
+
+/* A setting changed: heard at once, a file after a short rest of the knob, saved two seconds after the last change. */
+static void changed(unsigned file)
+{
+    frost_native_enable(enabled);
+    if (file) {
+        select_pending = 1;
+        select_at = gp5_ms() + SELECT_MS;
+    }
+    save_pending = 1;
+    save_at = gp5_ms() + SAVE_MS;
+    render_needed = 1;
+}
+
+/* OFF, the built-in file, then the stored files in slot order. */
+static void turn_file(unsigned kind, unsigned bit, int detents)
+{
+    for (; detents > 0; --detents) {
+        if (enabled & bit)
+            choice[kind] = frost_store_next(kind, choice[kind], 1);
+        else
+            choice[kind] = 0;
+        enabled |= bit;
+    }
+    for (; detents < 0; ++detents) {
+        if (choice[kind])
+            choice[kind] = frost_store_next(kind, choice[kind], -1);
+        else
+            enabled &= ~bit;
+    }
+}
+
+/* Single steps; a quickly turned knob moves further. */
+static void turn_setting(unsigned setting, int detents)
+{
+    uint32_t now = gp5_ms();
+    int next = value[setting] + detents * (now - last_turn < FAST_MS ? FAST_STEPS : 1);
+    last_turn = now;
+    value[setting] = (uint8_t)(next < 0 ? 0 : next > frost_setting[setting].most ? frost_setting[setting].most : next);
+    tune();
+    changed(0);
 }
 
 void fw_para_turn(int detents)
 {
     if (!detents)
         return;
-    if (editing) {
-        unsigned bit = 1u << selected;
-        enabled = detents > 0 ? enabled | bit : enabled & ~bit;
-        frost_native_enable(enabled);
+    if (page && editing) {
+        turn_setting(slots[selected].first + row, detents);
+    } else if (page) {                       /* the settings, then BACK */
+        int next = (int)row + detents;
+        row = next < 0 ? 0u : next > slots[selected].count ? slots[selected].count : (unsigned)next;
+    } else if (editing) {
+        turn_file(slots[selected].file, slots[selected].stage, detents);
+        changed(1);
     } else {
         int slot = (int)selected + detents;
         selected = slot < 0 ? 0u : slot >= SLOTS ? SLOTS - 1u : (unsigned)slot;
@@ -43,20 +126,106 @@ void fw_para_turn(int detents)
 
 void fw_para_click(void)
 {
-    editing ^= 1u;
+    if (!page && slots[selected].count) {
+        page = 1;
+        row = 0;
+    } else if (page && row == slots[selected].count) {
+        page = 0;
+    } else {
+        editing ^= 1u;
+    }
+    render_needed = 1;
+}
+
+/* From anywhere back to the chain. */
+void fw_para_hold(void)
+{
+    page = editing = 0;
     render_needed = 1;
 }
 
 void fw_foot_down(void)
 {
-    enabled ^= 1u << selected;
-    frost_native_enable(enabled);
-    render_needed = 1;
+    enabled ^= slots[selected].stage;
+    changed(0);
+}
+
+/* The computer wrote or erased files. */
+void fw_storage_changed(void)
+{
+    frost_store_scan();
+    for (unsigned kind = 0; kind < FROST_STORE_KINDS; ++kind)
+        if (choice[kind] && !frost_store_crc(kind, choice[kind]))
+            choice[kind] = 0;
+    changed(1);
+}
+
+int fw_param_get(uint32_t id, uint32_t *answer)
+{
+    const uint32_t values[VALUES] = {
+        choice[FROST_STORE_CAPTURE], choice[FROST_STORE_CAB], enabled,
+        /* bit 0: loading, bits 1 and 2: NAM or CAB file refused, bit 3: not saved yet */
+        frost_native_busy() | select_pending | frost_native_fault() << 1 | save_pending << 3, FROST_STORE_VERSION,
+    };
+    if (id >= VALUE_SETTINGS && id < VALUE_SETTINGS + FROST_SETTINGS) {
+        *answer = value[id - VALUE_SETTINGS];
+        return 1;
+    }
+    if (id >= VALUES)
+        return 0;
+    *answer = values[id];
+    return 1;
+}
+
+int fw_param_set(uint32_t id, uint32_t wanted)
+{
+    if (id >= VALUE_SETTINGS && id < VALUE_SETTINGS + FROST_SETTINGS) {
+        if (wanted > frost_setting[id - VALUE_SETTINGS].most)
+            return 0;
+        value[id - VALUE_SETTINGS] = (uint8_t)wanted;
+        tune();
+        changed(0);
+        return 1;
+    }
+    if (id == VALUE_CAPTURE || id == VALUE_CAB) {
+        unsigned kind = id == VALUE_CAPTURE ? FROST_STORE_CAPTURE : FROST_STORE_CAB;
+        if (wanted && !frost_store_crc(kind, wanted))
+            return 0;
+        choice[kind] = wanted;
+    } else if (id == VALUE_STAGES && wanted <= FROST_NATIVE_ALL) {
+        enabled = wanted;
+    } else {
+        return 0;
+    }
+    changed(id != VALUE_STAGES);
+    return 1;
 }
 
 void fw_tick(void)
 {
     uint32_t blocks = frost_native_blocks(), now = gp5_ms();
+    if (select_pending && (int32_t)(now - select_at) >= 0) {
+        select_pending = 0;
+        frost_native_select(choice[FROST_STORE_CAPTURE], choice[FROST_STORE_CAB]);
+    }
+    if (ready)
+        frost_native_poll();
+    unsigned state = frost_native_busy() | frost_native_fault() << 1;
+    if (state != shown_state) {
+        shown_state = state;
+        render_needed = 1;
+    }
+    if (save_pending && !(state & 1u) && !select_pending && (int32_t)(now - save_at) >= 0) {
+        frost_settings_t settings = {enabled, choice[FROST_STORE_CAPTURE], choice[FROST_STORE_CAB], FROST_SETTINGS, {0}};
+        unsigned same = settings.mask == stored.mask && settings.capture == stored.capture && settings.cab == stored.cab;
+        for (unsigned i = 0; i < FROST_SETTINGS; ++i) {
+            settings.value[i] = value[i];
+            same &= value[i] == (i < stored.count ? stored.value[i] : frost_setting[i].initial);
+        }
+        save_pending = 0;
+        if (!same && frost_settings_save(&settings))
+            stored = settings;
+    }
     if (blocks != last_block) {
         last_block = blocks;
         last_live = now;
@@ -80,24 +249,89 @@ static void label(int x, int y, const char *text, uint32_t color)
     gp5_draw_text(screen, GP5_SCREEN_W, GP5_SCREEN_H, x, y, &gp5_font_sans_12, text, color);
 }
 
+/* "03 NAME", shortened to the screen. */
+static void file_label(int x, int y, unsigned kind, uint32_t color)
+{
+    char text[4 + FROST_NAME];
+    const char *name = frost_store_name(kind, choice[kind]);
+    unsigned length = 0;
+    if (choice[kind]) {
+        text[length++] = (char)('0' + choice[kind] / 10);
+        text[length++] = (char)('0' + choice[kind] % 10);
+        text[length++] = ' ';
+    }
+    while (*name && length < sizeof(text) - 1)
+        text[length++] = *name++;
+    text[length] = 0;
+    while (length && x + gp5_text_width(&gp5_font_sans_12, text) > GP5_SCREEN_W - 4)
+        text[--length] = 0;
+    label(x, y, text, color);
+}
+
+static void label_right(int x, int y, const char *text, uint32_t color)
+{
+    label(x - gp5_text_width(&gp5_font_sans_12, text), y, text, color);
+}
+
+/* One effect: its settings with their values, then BACK. */
+static void render_page(uint32_t ink, uint32_t blue)
+{
+    const char *state = enabled & slots[selected].stage ? "ON" : "OFF";
+    label(5, 1, slots[selected].title, ink);
+    label_right(GP5_SCREEN_W - 5, 1, state, enabled & slots[selected].stage ? blue : 0x7F93B0);
+    for (unsigned line = 0; line <= slots[selected].count; ++line) {
+        int y = 17 + 16 * (int)line;
+        unsigned at = line == row;
+        if (at) {
+            fill(0, y, GP5_SCREEN_W, 15, gp5_color(editing ? blue : 0x4F719E));
+            fill(1, y + 1, GP5_SCREEN_W - 2, 13, gp5_color(0x0C244C));
+        }
+        if (line == slots[selected].count) {
+            label(5, y, "BACK", ink);
+            break;
+        }
+        char text[12];
+        frost_setting_text(slots[selected].first + line, value[slots[selected].first + line], text);
+        label(5, y, frost_setting[slots[selected].first + line].name, ink);
+        label_right(GP5_SCREEN_W - 5, y, text, at && editing ? blue : ink);
+    }
+}
+
 static void render(void)
 {
     const uint32_t ink = 0xE7F1FF, blue = 0x289CFF;
     fill(0, 0, GP5_SCREEN_W, GP5_SCREEN_H, gp5_color(0x060C18));
+    if (page) {
+        render_page(ink, blue);
+        return;
+    }
     label(5, 2, "FROST", ink);
     label(111, 2, "48 kHz", blue);
     for (unsigned slot = 0; slot < SLOTS; ++slot) {
-        const char *state = (enabled & (1u << slot)) ? "ON" : "OFF";
-        int x = 3 + 39 * (int)slot;
-        uint32_t edge = slot == selected ? blue : 0x4F719E;
-        fill(x, 21, 37, 33, gp5_color(edge));
-        fill(x + 1, 22, 35, 31, gp5_color(slot == selected ? 0x0C244C : 0x060C18));
-        label(x + (37 - gp5_text_width(&gp5_font_sans_12, slot_names[slot])) / 2, 24, slot_names[slot], ink);
-        label(x + (37 - gp5_text_width(&gp5_font_sans_12, state)) / 2, 38, state, ink);
+        /* A block that is on has a bar under its name; one that is off is dim. */
+        unsigned on = enabled & slots[slot].stage;
+        int x = 1 + 32 * (int)(slot % ROW), y = 18 + 21 * (int)(slot / ROW);
+        fill(x, y, 30, 19, gp5_color(slot == selected ? blue : 0x4F719E));
+        fill(x + 1, y + 1, 28, 17, gp5_color(slot == selected ? 0x0C244C : 0x060C18));
+        label(x + (30 - gp5_text_width(&gp5_font_sans_12, slots[slot].name)) / 2, y + 1, slots[slot].name,
+              on ? ink : 0x7F93B0);
+        if (on)
+            fill(x + 4, y + 15, 22, 2, gp5_color(blue));
     }
+    unsigned bit = slots[selected].stage, kind = slots[selected].file, file = kind < FROST_STORE_KINDS;
     const char *status = !ready ? "MODEL ERROR" : !link_active ? "WAITING FOR DSP" :
-                         editing ? "TURN TO SET ON/OFF" : slot_hints[selected];
-    label(5, 63, status, ink);
+                         file && (shown_state >> 1 & (1u << kind)) ? "FILE REFUSED" :
+                         file && editing && !(enabled & bit) ? "OFF" : file ? 0 : slots[selected].title;
+    if (editing)
+        fill(0, 61, GP5_SCREEN_W, 1, gp5_color(blue));
+    if (!status) {
+        file_label(5, 64, kind, editing ? blue : ink);
+        return;
+    }
+    label(5, 64, status, ink);
+    if (status == slots[selected].title) {
+        label_right(GP5_SCREEN_W - 5, 64, enabled & bit ? "ON" : "OFF", ink);
+    }
 }
 
 int fw_draw(int force)

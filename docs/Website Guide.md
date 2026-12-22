@@ -416,6 +416,23 @@ referencing it; deleting it leaves those references with built-in fallback.
 If a cabinet seems bypassed, check the block switch and the pedal's Global
 **CAB OVERRIDE** setting.
 
+### Experimental native NAM page
+
+A GP-5 with the [experimental native NAM image](Build%20Firmware.md#experimental-frost-native-nam-image)
+uses its own page, `native.html`, over USB in Chrome or Edge. The regular editor
+points there when it finds that firmware.
+
+1. Click **Connect by USB** to see the stored captures and cabinets.
+2. Choose or drop NAM A2 `.nam` files and cabinet `.wav` files. They are
+   converted in the browser. A cabinet is shortened to 10.7 ms, and the page
+   shows how much of its energy that keeps.
+3. Check the name and slot, then click **Load to pedal**. The first empty slot
+   is suggested. If you choose a slot in use, the button says **Replace slot**.
+4. Click **Use** to play a file. **Remove** asks first.
+
+There is room for 30 captures and 20 cabinets. Keep the pedal connected while a
+file loads. If loading is interrupted, the slot keeps the file it held before.
+
 ## Presets
 
 <p align="center"><img src="../assets/docs/website-presets.webp" alt="Presets page: backup and import cards at left, the 60 slots on the GP-5 with chain colours and amp in the middle, and preset 01 GLASSY CLEAN selected at right with its chain, Open in Editor, Export, Duplicate to, move and delete buttons" width="760"><br><sub>Presets: the pedal's 60 slots, with the selected preset's chain at right (simulated pedal, made-up names)</sub></p>
