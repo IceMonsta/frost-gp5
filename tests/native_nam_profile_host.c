@@ -21,6 +21,7 @@
 #define a2r_capture_crc_field test_dsp_capture_crc_field
 #define GP5_LARGE
 #define GP5_LARGE_LAST
+#define GP5_CODE_RAM
 #define GP5_CYCLE_COUNT() 0u
 #include "audio.h"
 

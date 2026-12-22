@@ -34,7 +34,12 @@ static void fw_link_early(const int32_t *in, int32_t *out)
     ++tag;
 }
 
-static void fw_process(const int32_t *in, int32_t *left, int32_t *right)
+/* Checks the return and writes the output. From RAM this costs about 1,100 cycles less per block on the pedal than
+ * inside the flash audio loop; the whole loop in RAM costs more. */
+#if defined(__arm__) && !defined(GP5_HOST)
+__attribute__((long_call))
+#endif
+GP5_CODE_RAM static void frost_native_output(int32_t *left, int32_t *right)
 {
     const int32_t *returned = gp5_link_in();
     int valid = 0;
@@ -56,8 +61,6 @@ static void fw_process(const int32_t *in, int32_t *left, int32_t *right)
         if (valid)
             post.mask = (uint32_t)returned[LW_FLAGS];
     }
-    if (ready)
-        frost_native_send(&first, in, tag, capture.crc, gp5_link_out());
     if (!valid) {
         if (tag > FROST_NATIVE_DELAY)
             ++missing;
@@ -77,6 +80,13 @@ static void fw_process(const int32_t *in, int32_t *left, int32_t *right)
     frost_post_process(&post.effects, left, post.mask & FROST_NATIVE_ECHO, post.mask & FROST_NATIVE_REVERB);
     for (unsigned i = 0; i < A2R_BLOCK; ++i)
         right[i] = left[i];
+}
+
+static void fw_process(const int32_t *in, int32_t *left, int32_t *right)
+{
+    if (ready)
+        frost_native_send(&first, in, tag, capture.crc, gp5_link_out());
+    frost_native_output(left, right);
 }
 
 static int fw_command(uint32_t cmd, const uint8_t *payload, uint32_t n)
