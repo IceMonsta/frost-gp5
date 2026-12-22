@@ -2,6 +2,7 @@
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "effects/common/frost_dsp.c"
@@ -19,6 +20,126 @@
 
 enum { STOCK_RATE = 44100, NATIVE_RATE = 48000, LENGTH = 2 * NATIVE_RATE / 64 * 64 };
 enum { GATE, DRIVE, EQ, CHORUS, WAH, COMP, EFFECTS };
+
+/* Any order: the effects one by one, each in a chain of its own, give the same sound. */
+static uint32_t random_order(uint32_t *random)
+{
+    unsigned list[FROST_FX];
+    uint32_t order = 0;
+    for (unsigned i = 0; i < FROST_FX; ++i) {
+        *random = *random * 1664525u + 1013904223u;
+        unsigned from = (*random >> 16) % (i + 1);
+        list[i] = list[from];
+        list[from] = i;
+    }
+    for (unsigned i = 0; i < FROST_FX; ++i)
+        order |= list[i] << 3 * i;
+    return order | (*random >> 8) % (FROST_FX + 1) << 24;
+}
+
+static void hum(int32_t *samples, unsigned block, double level)
+{
+    for (unsigned i = 0; i < FROST_POST_FRAMES; ++i)
+        samples[i] = (int32_t)(level * sin(2 * M_PI * 220 * (block * 64 + i) / 48000.0));
+}
+
+static void through(frost_effects_t *chain, int32_t *samples, uint32_t mask)
+{
+    memmove(samples, frost_effects_front(chain, samples, mask), FROST_POST_FRAMES * 4);
+    frost_effects_back(chain, samples, mask);
+}
+
+static void check_orders(void)
+{
+    static frost_effects_t chain, one[FROST_FX], fresh;
+    int32_t samples[FROST_POST_FRAMES], expected[FROST_POST_FRAMES];
+    uint32_t random = 7;
+    double worst = -200;
+    for (unsigned round = 0; round < 40; ++round) {
+        uint32_t order = random_order(&random);
+        double error = 0, energy = 0;
+        assert(frost_order_valid(order));
+        memset(&chain, 0, sizeof(chain));
+        memset(one, 0, sizeof(one));
+        frost_effects_start(&chain);
+        chain.order = chain.wanted.order = order;
+        for (unsigned i = 0; i < FROST_FX; ++i)
+            frost_effects_start(&one[i]);
+        for (unsigned block = 0; block < 700; ++block) {
+            hum(samples, block, block < 400 ? 1.5e8 : 0);
+            memcpy(expected, samples, sizeof(expected));
+            const int32_t *front = frost_effects_front(&chain, samples, FROST_NATIVE_ALL);
+            for (unsigned place = 0; place < FROST_FX; ++place) {
+                unsigned which = frost_order_at(order, place);
+                if (place == frost_order_front(order))   /* what the NAM hears */
+                    for (unsigned i = 0; i < FROST_POST_FRAMES; ++i)
+                        assert(abs(front[i] - expected[i]) < 100000);
+                through(&one[which], expected, one[which].part[which].bit);
+            }
+            memmove(samples, front, sizeof(samples));
+            frost_effects_back(&chain, samples, FROST_NATIVE_ALL);
+            for (unsigned i = 0; i < FROST_POST_FRAMES; ++i) {
+                double delta = (double)samples[i] - expected[i];
+                error += delta * delta;
+                energy += (double)expected[i] * expected[i];
+            }
+        }
+        double relative = 10 * log10(error / energy + 1e-30);
+        worst = fmax(worst, relative);
+    }
+    printf("orders                       40 random ones, at most %.1f dBc from the effects run one by one\n", worst);
+    assert(worst < -85);                     /* rounding between the parts, through the delay's 16-bit memory */
+
+    /* A new order while a tone plays: down to silence, then exactly what a fresh start in that order gives. */
+    float steady = 0, jump = 0, last = 0;
+    memset(&chain, 0, sizeof(chain));
+    frost_effects_start(&chain);
+    for (unsigned change = 0; change < 60; ++change) {
+        uint32_t order = change % 3 == 2 ? chain.order : random_order(&random);
+        unsigned silent = 0, moved = order != chain.order;
+        chain.wanted.order = order;
+        memset(&fresh, 0, sizeof(fresh));
+        frost_effects_start(&fresh);
+        fresh.order = fresh.wanted.order = order;
+        fresh.route = FROST_ROUTE_SWITCH + 1;        /* fades in like the other */
+        for (unsigned block = 0; block < 300; ++block) {
+            if (change % 5 == 4 && block == 3)       /* asked for another during the fade */
+                chain.wanted.order = order = fresh.order = fresh.wanted.order = random_order(&random);
+            hum(samples, block, 1.5e8);
+            memcpy(expected, samples, sizeof(expected));
+            through(&chain, samples, FROST_NATIVE_ALL);
+            unsigned quiet = 1;
+            for (unsigned i = 0; i < FROST_POST_FRAMES; ++i) {
+                float sample = (float)samples[i] / 2147483648.0f, step = fabsf(sample - last);
+                last = sample;
+                quiet &= !samples[i];
+                if (block > 60)
+                    steady = fmaxf(steady, step);
+                else if (change)
+                    jump = fmaxf(jump, step);
+            }
+            silent += quiet;
+            if (moved && block > FROST_ROUTE_SWITCH) {
+                through(&fresh, expected, FROST_NATIVE_ALL);
+                assert(!memcmp(samples, expected, sizeof(samples)));
+            }
+        }
+        assert(chain.order == order && !chain.route);
+        assert(moved ? silent >= 23 && silent <= 25 : change % 5 == 4 || !silent);
+    }
+    /* Another order while the new one is still silent: it follows. */
+    chain.wanted.order = 0x08FAC688u;
+    for (unsigned block = 0; block < 100; ++block) {
+        if (block == 20)
+            chain.wanted.order = 0x00FAC688u;
+        hum(samples, block, 1.5e8);
+        through(&chain, samples, FROST_NATIVE_ALL);
+    }
+    assert(chain.order == 0x00FAC688u && !chain.route);
+    printf("changing the order           %d blocks, largest step %.2f times the steady sound's\n", FROST_ROUTE_END,
+           jump / steady);
+    assert(jump < 1.3f * steady);
+}
 
 static float input[LENGTH], stock[LENGTH], native[LENGTH];
 static frost_effects_t fx;
@@ -377,6 +498,7 @@ int main(void)
     }
     printf("switching                    largest step %.2f times the steady sound's\n", worst);
     assert(worst < 1.3f);
+    check_orders();
     puts("bypass                       samples unchanged when stopped, no old sound when switched on");
     return 0;
 }

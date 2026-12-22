@@ -79,13 +79,13 @@ static void check_files(void)
 
 static int same(const frost_settings_t *a, const frost_settings_t *b)
 {
-    return a->mask == b->mask && a->capture == b->capture && a->cab == b->cab && a->count == b->count &&
+    return a->mask == b->mask && a->capture == b->capture && a->cab == b->cab && a->count == b->count && a->order == b->order &&
            !memcmp(a->value, b->value, sizeof(a->value));
 }
 
 static frost_settings_t choices(unsigned i)
 {
-    frost_settings_t s = {i & 255u, i % 31, i % 21, 16, {0}};
+    frost_settings_t s = {i & 255u, i % 31, i % 21, 16, {0}, i * 0x9E3779B9u};
     for (unsigned j = 0; j < s.count; ++j)
         s.value[j] = (uint8_t)(i * 7 + j * 29);
     return s;
@@ -112,7 +112,7 @@ static int save(const frost_settings_t *settings)
 
 static void check_settings(void)
 {
-    frost_settings_t now = {0}, last = {3, 0, 0, 0, {0}};
+    frost_settings_t now = {0}, last = {3, 0, 0, 0, {0}, 0};
     assert(!frost_settings_load(&now));                  /* leftover data is not a saved choice */
     test_flash_erases = 0;
     for (unsigned i = 0; i < 1000; ++i) {
@@ -171,7 +171,7 @@ static void check_settings(void)
         for (unsigned cell = 0; cell < filled; ++cell)
             old_record(cell, 40 + cell, 3 + cell, 1 + cell % 30);
         assert(frost_settings_load(&now) && now.mask == 2 + filled && now.capture == 1 + (filled - 1) % 30 && now.cab == 2 &&
-               !now.count);
+               !now.count && !now.order);
         for (unsigned i = 0; i < 3; ++i) {
             last = choices(filled + i);
             assert(save(&last) && frost_settings_load(&now) && same(&now, &last));

@@ -39,6 +39,7 @@ typedef struct {
     uint32_t mask, capture, cab;             /* stages on; file slots, 0 = built in */
     uint32_t count;                          /* effect settings known to the firmware that saved this */
     uint8_t value[FROST_STORED_VALUES];
+    uint32_t order;                          /* of the effects (order.h), 0 = saved before they could move */
 } frost_settings_t;
 
 /* Main loop only. Slots count from 1; slot 0 is the built-in file and has no storage. */

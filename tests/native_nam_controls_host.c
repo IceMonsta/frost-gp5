@@ -10,6 +10,7 @@
 #include "audio.h"
 
 struct ble_state ble;
+uint32_t frost_ble_empty, frost_ble_worst_us = 41, frost_ble_request_us;
 volatile uint32_t gp5_flash_hold_worst = 640, gp5_flash_windows;
 static int advertising;
 void gp5_bt_set_enabled(int on) { advertising = on; }
@@ -80,6 +81,16 @@ static void put(unsigned kind, unsigned slot, const char *name)
     header.check = a2r_crc32((const uint8_t *)&header, sizeof(header) - 4);
     memcpy(test_flash + address, &header, sizeof(header));
     memcpy(test_flash + address + sizeof(header), data, sizeof(data));
+}
+
+static uint32_t value(uint32_t id);
+/* The blocks as the computer sees them, against a text such as "0123456789". */
+static int order_is(const char *blocks)
+{
+    for (unsigned place = 0; place < 10; ++place)
+        if (value(5 + place) != (unsigned)(blocks[place] - '0'))
+            return 0;
+    return 1;
 }
 
 static uint32_t value(uint32_t id)
@@ -241,7 +252,7 @@ int main(int argc, char **argv)
     assert(!fw_param_set(0, 4) && !fw_param_set(1, 99) && !fw_param_set(2, FROST_NATIVE_ALL + 1) && !fw_param_set(3, 0));
     assert(!fw_param_set(17, 101) && !fw_param_set(16 + FROST_SETTINGS, 0) && fw_param_set(17, 12) && value(17) == 12);
     uint32_t none;
-    assert(!fw_param_get(5, &none) && !fw_param_get(16 + FROST_SETTINGS, &none));
+    assert(!fw_param_get(15, &none) && !fw_param_get(16 + FROST_SETTINGS, &none));
     assert(fw_param_set(0, 12) && fw_param_set(1, 0) && fw_param_set(2, FROST_NATIVE_ALL));
     wait(300);
     assert(heard_capture == 12 && !heard_cab && heard_mask == FROST_NATIVE_ALL);
@@ -269,17 +280,107 @@ int main(int argc, char **argv)
             midi(0xB0, number, 77);
     ble.state = BLE_CONNECTED;
     ble.midi_rx = 9;
-    assert(value(64) == BLE_CONNECTED && value(72) == 9 && value(76) == 2 && !fw_param_set(64, 0) && !fw_param_get(78, &none));
+    assert(value(64) == BLE_CONNECTED && value(72) == 9 && value(76) == 2 && value(78) == 41 &&
+           !fw_param_set(64, 0) && !fw_param_get(84, &none));
     memset(test_flash + FROST_STORE_BASE, 0xff, FROST_STORE_CABS - FROST_STORE_BASE);
     fw_storage_changed();
     wait(300);
     assert(!heard_capture && !value(0));
     shot(directory, "all-on");
+
+    /* Moving a block: POSITION on its page, a press takes it, a press puts it down. Nothing is heard before that. */
+    assert(order_is("0123456789") && heard.order == FROST_ORDER_START);
+    fw_para_hold();
+    fw_para_turn(-20);
+    fw_para_turn(3);                         /* DRV */
+    fw_para_click();
+    fw_para_turn(3);
+    shot(directory, "position");
+    fw_para_click();
+    fw_para_turn(1);
+    assert(order_is("0123456789") && heard.order == FROST_ORDER_START);
+    shot(directory, "moving");
+    fw_foot_down();                          /* still that block's bypass */
+    assert(heard_mask == (FROST_NATIVE_ALL & ~FROST_NATIVE_DRIVE));
+    fw_foot_down();
+    fw_para_click();
+    assert(order_is("0124536789") && heard.order == 0x03FAC688u);   /* past NAM and CAB in one step */
+    fw_para_click();
+    fw_para_turn(-1);
+    fw_para_hold();                          /* dropped */
+    assert(order_is("0124536789") && heard.order == 0x03FAC688u);
+    fw_foot_down();                          /* the same block is still selected */
+    assert(heard_mask == (FROST_NATIVE_ALL & ~FROST_NATIVE_DRIVE));
+    fw_foot_down();
+    fw_para_turn(1);                         /* the next place holds EQ now */
+    fw_foot_down();
+    assert(heard_mask == (FROST_NATIVE_ALL & ~FROST_NATIVE_EQ));
+    fw_foot_down();
+    fw_para_turn(-1);
+    shot(directory, "moved");
+    fw_para_click();
+    fw_para_turn(9);
+    fw_para_turn(-1);
+    fw_para_click();
+    fw_para_turn(50);                        /* the end */
+    fw_para_click();
+    assert(order_is("0124567893"));
+    fw_para_click();
+    fw_para_turn(-50);
+    fw_para_click();
+    assert(order_is("3012456789") && heard.order >> 24 == 4);
+    midi(0xB0, 4, 0);                        /* a moved block keeps its numbers */
+    assert(heard_mask == (FROST_NATIVE_ALL & ~FROST_NATIVE_DRIVE));
+    midi(0xB0, 4, 127);
+    midi(0xB0, 40, 44);
+    assert(value(17) == 44);
+
+    /* The computer puts a block at a place. NAM and CAB stay together. */
+    assert(fw_param_set(14, 3) && order_is("0124567893"));
+    assert(!fw_param_set(9, 9) && order_is("0124567893"));
+    assert(fw_param_set(5, 4) && value(5) == 4 && value(6) == 5 && heard.order >> 24 == 0);
+    assert(!fw_param_set(6, 0) && !fw_param_set(5, 5) && !fw_param_set(14, 4) && !fw_param_set(7, 10));
+    assert(fw_param_set(14, 5) && value(13) == 4 && value(14) == 5 && heard.order >> 24 == 8);
+    for (unsigned i = 0, seed = 5; i < 5000; ++i) {
+        seed = seed * 1664525u + 1013904223u;
+        unsigned place = (seed >> 16) % 10, block = (seed >> 24) % 11, seen = 0, nam = 0;
+        uint32_t was = heard.order;
+        if (fw_param_set(5 + place, block))
+            assert(value(5 + place) == block);
+        else
+            assert(heard.order == was);
+        for (unsigned at = 0; at < 10; ++at) {
+            seen |= 1u << value(5 + at);
+            nam = value(5 + at) == 4 ? at : nam;
+        }
+        assert(seen == 1023 && value(6 + nam) == 5 && frost_order_valid(heard.order) && heard.order >> 24 == nam);
+    }
+    wait(2500);
+    uint32_t order = heard.order, places[10];
+    for (unsigned at = 0; at < 10; ++at)
+        places[at] = value(5 + at);
+    assert(frost_settings_load(&saved) && saved.order == order);
+    fw_init();
+    assert(heard.order == order);
+    for (unsigned at = 0; at < 10; ++at)
+        assert(places[at] == value(5 + at));
+    /* Saved before blocks could move, or damaged: the first order. Loading alone writes nothing. */
+    for (unsigned i = 0; i < 2; ++i) {
+        saved.order = i ? 0x04FAC689u : 0;
+        assert(frost_settings_save(&saved));
+        while (frost_settings_tidy() > 0) {
+        }
+        fw_init();
+        assert(order_is("0123456789") && heard.order == FROST_ORDER_START && heard_mask == saved.mask);
+    }
+    fw_para_turn(-20);
+    fw_para_turn(5);
     fault = 1;
     fw_para_turn(-1);
     shot(directory, "refused");
     assert(value(3) & 2);
     puts("controls               PARA picks files and turns settings, footswitch bypasses, choices are saved and restored");
+    puts("moving                 POSITION and the computer move blocks, NAM and CAB stay together, the order is saved");
     puts("MIDI                   CC 1 to 9 switch blocks, CC 10 to 99 set their knobs, other messages do nothing");
     return 0;
 }

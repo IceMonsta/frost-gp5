@@ -3,7 +3,7 @@
 
 /* Switchable stages. Saved choices hold this mask, so a bit keeps its meaning; new stages take the next free one.
  * The controller runs MODEL and CAB. The DSP runs the others, told by the return's LW_FLAGS word.
- * Sound passes GATE, WAH, COMP, DRIVE, MODEL, CAB, EQ, CHORUS, ECHO, REVERB. */
+ * CAB follows MODEL; the others go where order.h's word puts them. */
 enum {
     FROST_NATIVE_MODEL = 1,
     FROST_NATIVE_CAB = 2,

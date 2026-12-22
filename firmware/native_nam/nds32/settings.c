@@ -124,6 +124,7 @@ void frost_tuning_make(const uint8_t *values, frost_tuning_t *tuning)
     tuning->chorus_depth = 4.8f * (float)v[FROST_SET_DEPTH];
     tuning->chorus_mix = 0.01f * (float)v[FROST_SET_CHORUS_MIX];
 
+    tuning->order = FROST_ORDER_START;
     tuning->delay_length = (uint32_t)v[FROST_SET_TIME] * 24;
     tuning->delay_feedback = 0.0097f * (float)v[FROST_SET_FEEDBACK];
     tuning->delay_level = 0.012f * (float)v[FROST_SET_ECHO];

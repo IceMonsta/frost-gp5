@@ -1,5 +1,5 @@
-/* The DSP's part of the 48 kHz native chain: gate, wah, compressor and drive before the NAM, then EQ, chorus, delay and reverb after
- * the cab. A stopped effect costs nothing; with all of a part stopped its samples stay untouched, bit for bit. */
+/* The DSP's part of the 48 kHz native chain: eight effects in any order, each before the NAM or after the cab. A stopped
+ * effect costs nothing; with all of a part stopped its samples stay untouched, bit for bit. */
 #ifndef FROST_NATIVE_EFFECTS_H
 #define FROST_NATIVE_EFFECTS_H
 
@@ -34,9 +34,21 @@ typedef struct {
     frost_tuning_t wanted;
     uint32_t hash;                           /* of wanted */
     unsigned gliding;                        /* blocks until the settings have settled */
+    uint32_t order;                          /* now playing */
+    unsigned route;                          /* a change of order: blocks into it, 0 = none */
+    struct {                                 /* by number in order.h */
+        uint32_t bit, bytes, *cycles;
+        frost_post_gate_t *fade;
+        void *state;
+    } part[FROST_FX];
 } frost_effects_t;
 
 enum { FROST_GLIDE_BLOCKS = 160 };
+/* A new order: the NAM's input and the output fade to silence, what is in the link plays out unheard, and the effects take
+ * their new places cleared, as if switched on. The NAM's input returns at once, the output only after the delay's memory
+ * is clear and the gate and compressor have settled: their start would be a bump. */
+enum { FROST_ROUTE_FADE = 4, FROST_ROUTE_SWITCH = 8, FROST_ROUTE_HEARD = 28,
+       FROST_ROUTE_END = FROST_ROUTE_HEARD + FROST_ROUTE_FADE };
 
 /* From flash, without a linker stub on yet another cache line. */
 #if defined(__arm__) && defined(GP5_FIRMWARE)
@@ -56,6 +68,25 @@ static void frost_effects_start(frost_effects_t *fx)
     fx->voice.chorus = frost_chorus_voice;
     fx->voice.delay = frost_post_delay_voice;
     fx->voice.reverb = frost_post_reverb_voice;
+    fx->order = fx->wanted.order = FROST_ORDER_START;
+#define FROST_PART(which, mask, gate, worst, memory) do { \
+        fx->part[which].bit = (mask); \
+        fx->part[which].fade = &(gate); \
+        fx->part[which].cycles = &(worst); \
+        fx->part[which].state = &(memory); \
+        fx->part[which].bytes = sizeof(memory); \
+    } while (0)
+    FROST_PART(FROST_FX_GATE, FROST_NATIVE_GATE, fx->fade[FROST_INSERT_GATE], fx->cycles[FROST_INSERT_GATE], fx->gate);
+    FROST_PART(FROST_FX_WAH, FROST_NATIVE_WAH, fx->fade[FROST_INSERT_WAH], fx->cycles[FROST_INSERT_WAH], fx->wah);
+    FROST_PART(FROST_FX_COMP, FROST_NATIVE_COMP, fx->fade[FROST_INSERT_COMP], fx->cycles[FROST_INSERT_COMP], fx->comp);
+    FROST_PART(FROST_FX_DRIVE, FROST_NATIVE_DRIVE, fx->fade[FROST_INSERT_DRIVE], fx->cycles[FROST_INSERT_DRIVE],
+               fx->drive);
+    FROST_PART(FROST_FX_EQ, FROST_NATIVE_EQ, fx->fade[FROST_INSERT_EQ], fx->cycles[FROST_INSERT_EQ], fx->eq);
+    FROST_PART(FROST_FX_CHORUS, FROST_NATIVE_CHORUS, fx->fade[FROST_INSERT_CHORUS], fx->cycles[FROST_INSERT_CHORUS],
+               fx->chorus);
+    FROST_PART(FROST_FX_ECHO, FROST_NATIVE_ECHO, fx->post.delay_gate, fx->post.delay_cycles, fx->post.delay);
+    FROST_PART(FROST_FX_REVERB, FROST_NATIVE_REVERB, fx->post.reverb_gate, fx->post.reverb_cycles, fx->post.reverb);
+#undef FROST_PART
 }
 
 /* New settings from a return frame: hash and words. A damaged set is ignored; the next frame brings it again. */
@@ -65,7 +96,7 @@ FROST_POST_CODE static void frost_effects_tune(frost_effects_t *fx, const int32_
     for (unsigned i = 0; i < FROST_TUNING_WORDS; ++i)
         set.word[i] = (uint32_t)frame[1 + i];
     if (frost_tuning_hash(set.word) != (uint32_t)frame[0] || set.tuning.delay_length < FROST_DELAY_SHORTEST ||
-        set.tuning.delay_length > FROST_DELAY_LONGEST)
+        set.tuning.delay_length > FROST_DELAY_LONGEST || !frost_order_valid(set.tuning.order))
         return;
     fx->wanted = set.tuning;
     fx->hash = (uint32_t)frame[0];
@@ -156,11 +187,10 @@ FROST_POST_CODE static void frost_chorus_block(frost_effects_t *fx, float level,
 }
 
 /* An effect that replaces the signal, crossfaded with it while it is switched. */
-FROST_POST_INLINE void frost_effects_insert(frost_effects_t *fx, unsigned which,
-                                            void (*block)(frost_effects_t *, float *), float level, float step)
+FROST_POST_INLINE void frost_effects_insert(frost_effects_t *fx, void (*block)(frost_effects_t *, float *),
+                                            float level, float step)
 {
     float *audio = fx->post.audio, *dry = fx->dry;
-    uint32_t start = GP5_CYCLE_COUNT();
     unsigned fading = level < 1.0f || step != 0.0f;
     if (fading)
         for (unsigned i = 0; i < FROST_POST_FRAMES; ++i)
@@ -171,80 +201,101 @@ FROST_POST_INLINE void frost_effects_insert(frost_effects_t *fx, unsigned which,
             level += step;
             audio[i] = dry[i] + level * (audio[i] - dry[i]);
         }
-    frost_effects_worst(&fx->cycles[which], start);
+}
+
+FROST_POST_INLINE void frost_effects_play(frost_effects_t *fx, unsigned which, float level, float step)
+{
+    switch (which) {
+    case FROST_FX_GATE: frost_effects_insert(fx, frost_gate_block, level, step); break;
+    case FROST_FX_WAH: frost_effects_insert(fx, frost_wah_block, level, step); break;
+    case FROST_FX_COMP: frost_effects_insert(fx, frost_comp_block, level, step); break;
+    case FROST_FX_DRIVE: frost_effects_insert(fx, frost_drive_block, level, step); break;
+    case FROST_FX_EQ: frost_effects_insert(fx, frost_eq_block, level, step); break;
+    case FROST_FX_CHORUS: frost_chorus_block(fx, level, step); break;
+    case FROST_FX_ECHO: frost_post_delay_block(&fx->post, &fx->voice.delay, level, step); break;
+    default: frost_post_reverb_block(&fx->post, &fx->voice.reverb, level, step); break;
+    }
+}
+
+/* The effects from place first to before end; heard: the block after which a new order fades in. Returns 0 with out untouched when there was nothing to do. */
+FROST_POST_CODE static int frost_effects_pass(frost_effects_t *fx, const int32_t *in, int32_t *out, unsigned first,
+                                              unsigned end, uint32_t mask, unsigned heard)
+{
+    float *audio = fx->post.audio;
+    int loaded = 0;
+    for (; first < end; ++first) {
+        unsigned which = frost_order_at(fx->order, first);
+        float level = 0.0f, step = 0.0f;
+        if (!frost_post_gate(fx->part[which].fade, mask & fx->part[which].bit, fx->part[which].state,
+                             fx->part[which].bytes, &level, &step))
+            continue;
+        if (!loaded)
+            frost_effects_load(audio, in);
+        loaded = 1;
+        uint32_t start = GP5_CYCLE_COUNT();
+        frost_effects_play(fx, which, level, step);
+        frost_effects_worst(fx->part[which].cycles, start);
+    }
+    if (fx->route && fx->route <= heard + FROST_ROUTE_FADE) {
+        const float share = 1.0f / (FROST_ROUTE_FADE * FROST_POST_FRAMES);
+        float level = 0.0f, step = 0.0f;
+        if (fx->route <= FROST_ROUTE_FADE) {
+            level = 1.0f - (float)(fx->route - 1) * (1.0f / FROST_ROUTE_FADE);
+            step = -share;
+        } else if (fx->route > heard) {
+            level = (float)(fx->route - heard - 1) * (1.0f / FROST_ROUTE_FADE);
+            step = share;
+        }
+        if (!loaded)
+            frost_effects_load(audio, in);
+        loaded = 1;
+        for (unsigned i = 0; i < FROST_POST_FRAMES; ++i) {
+            level += step;
+            audio[i] *= level;
+        }
+    }
+    if (loaded)
+        frost_effects_store(out, audio);
+    return loaded;
+}
+
+/* The latest order asked for, also when it changed again during the fade. */
+FROST_POST_CODE static void frost_effects_route(frost_effects_t *fx)
+{
+    if (!fx->route) {
+        fx->route = fx->wanted.order != fx->order;
+        return;
+    }
+    if (fx->route == FROST_ROUTE_SWITCH) {
+        fx->order = fx->wanted.order;
+        for (unsigned i = 0; i < FROST_FX; ++i)
+            fx->part[i].fade->steps = fx->part[i].fade->cleared = 0;
+    }
+    fx->route = fx->route == FROST_ROUTE_END ? 0 : fx->route + 1;
 }
 
 /* What the NAM hears: the pedal's input, or a copy with the effects before it applied. */
 FROST_EFFECTS_FAR FROST_POST_CODE static const int32_t *frost_effects_front(frost_effects_t *fx, const int32_t *input,
                                                                             uint32_t mask)
 {
-    float gate_level = 0.0f, gate_step = 0.0f, drive_level = 0.0f, drive_step = 0.0f;
-    float wah_level = 0.0f, wah_step = 0.0f, comp_level = 0.0f, comp_step = 0.0f;
     uint32_t start = GP5_CYCLE_COUNT();
-    int gate = frost_post_gate(&fx->fade[FROST_INSERT_GATE], mask & FROST_NATIVE_GATE, &fx->gate, sizeof(fx->gate),
-                               &gate_level, &gate_step);
-    int wah = frost_post_gate(&fx->fade[FROST_INSERT_WAH], mask & FROST_NATIVE_WAH, &fx->wah, sizeof(fx->wah),
-                              &wah_level, &wah_step);
-    int comp = frost_post_gate(&fx->fade[FROST_INSERT_COMP], mask & FROST_NATIVE_COMP, &fx->comp, sizeof(fx->comp),
-                               &comp_level, &comp_step);
-    int drive = frost_post_gate(&fx->fade[FROST_INSERT_DRIVE], mask & FROST_NATIVE_DRIVE, &fx->drive,
-                                sizeof(fx->drive), &drive_level, &drive_step);
-    if (gate || wah || comp || drive) {
-        frost_effects_load(fx->post.audio, input);
-        if (gate)
-            frost_effects_insert(fx, FROST_INSERT_GATE, frost_gate_block, gate_level, gate_step);
-        if (wah)
-            frost_effects_insert(fx, FROST_INSERT_WAH, frost_wah_block, wah_level, wah_step);
-        if (comp)
-            frost_effects_insert(fx, FROST_INSERT_COMP, frost_comp_block, comp_level, comp_step);
-        if (drive)
-            frost_effects_insert(fx, FROST_INSERT_DRIVE, frost_drive_block, drive_level, drive_step);
-        frost_effects_store(fx->input, fx->post.audio);
+    if (frost_effects_pass(fx, input, fx->input, 0, frost_order_front(fx->order), mask,
+                           FROST_ROUTE_SWITCH))
         input = fx->input;
-    }
     frost_effects_worst(&fx->front_cycles, start);
     return input;
 }
 
-/* The cab's output, one block in place. */
+/* The cab's output, one block in place. After the front in every block: a new order starts between two blocks. */
 FROST_EFFECTS_FAR FROST_POST_CODE static void frost_effects_back(frost_effects_t *fx, int32_t *samples, uint32_t mask)
 {
-    frost_post_t *post = &fx->post;
-    float eq_level = 0.0f, eq_step = 0.0f, chorus_level = 0.0f, chorus_step = 0.0f;
-    float delay_level = 0.0f, delay_step = 0.0f, reverb_level = 0.0f, reverb_step = 0.0f;
     uint32_t start = GP5_CYCLE_COUNT();
     if (fx->gliding)
         frost_effects_glide(fx);
-    int eq = frost_post_gate(&fx->fade[FROST_INSERT_EQ], mask & FROST_NATIVE_EQ, &fx->eq, sizeof(fx->eq),
-                             &eq_level, &eq_step);
-    int chorus = frost_post_gate(&fx->fade[FROST_INSERT_CHORUS], mask & FROST_NATIVE_CHORUS, &fx->chorus,
-                                 sizeof(fx->chorus), &chorus_level, &chorus_step);
-    int delay = frost_post_gate(&post->delay_gate, mask & FROST_NATIVE_ECHO, &post->delay, sizeof(post->delay),
-                                &delay_level, &delay_step);
-    int reverb = frost_post_gate(&post->reverb_gate, mask & FROST_NATIVE_REVERB, &post->reverb, sizeof(post->reverb),
-                                 &reverb_level, &reverb_step);
-    if (eq || chorus || delay || reverb) {
-        frost_effects_load(post->audio, samples);
-        if (eq)
-            frost_effects_insert(fx, FROST_INSERT_EQ, frost_eq_block, eq_level, eq_step);
-        if (chorus) {
-            uint32_t from = GP5_CYCLE_COUNT();
-            frost_chorus_block(fx, chorus_level, chorus_step);
-            frost_effects_worst(&fx->cycles[FROST_INSERT_CHORUS], from);
-        }
-        if (delay) {
-            uint32_t from = GP5_CYCLE_COUNT();
-            frost_post_delay_block(post, &fx->voice.delay, delay_level, delay_step);
-            frost_effects_worst(&post->delay_cycles, from);
-        }
-        if (reverb) {
-            uint32_t from = GP5_CYCLE_COUNT();
-            frost_post_reverb_block(post, &fx->voice.reverb, reverb_level, reverb_step);
-            frost_effects_worst(&post->reverb_cycles, from);
-        }
-        frost_effects_store(samples, post->audio);
-    }
-    frost_effects_worst(&post->total_cycles, start);
+    frost_effects_pass(fx, samples, samples, frost_order_front(fx->order), FROST_FX, mask, FROST_ROUTE_HEARD);
+    if (fx->route || fx->wanted.order != fx->order)
+        frost_effects_route(fx);
+    frost_effects_worst(&fx->post.total_cycles, start);
 }
 
 _Static_assert(sizeof(frost_wah_state_t) % 4 == 0 && sizeof(frost_comp_state_t) % 4 == 0 &&

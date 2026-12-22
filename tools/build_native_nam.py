@@ -1,5 +1,6 @@
 """Build the experimental Frost 48 kHz native NAM + cab + effects image. Linux/WSL only."""
 import argparse
+import fnmatch
 import hashlib
 import json
 import math
@@ -141,6 +142,127 @@ def adapt_bluetooth(platform):
         path.write_text(adapt_media(name, path.read_text()))
     shutil.copyfile(ROOT / "firmware/controller/media_bluetooth.inc", controller / "bt/media_bluetooth.inc")
 
+    # The driver holds up the sound for up to 300 us until the payload of a connection request arrives. Requests to
+    # other devices never get one, and three in a row lost blocks on the pedal. Wait 20 us at most, then look again
+    # from the radio's timer: the sound goes on, and a late payload still connects. Bad packets and headers left from
+    # a buffer's last request don't count as requests.
+    driver = controller / "bt/ble.c"
+    source = driver.read_text()
+    start = source.index("            uint32_t t0 = __nds32__mfsr(NDS32_SR_PFMC0), t = t0;\n")
+    end = source.index("        /* free it, with the bytes", start)
+    require("GP5_CTL_MHZ * 300u" in source[start:end], "Unexpected pinned platform source: request wait")
+    source = source[:start] + """            uint32_t t0 = __nds32__mfsr(NDS32_SR_PFMC0);
+            while (!request_ready(ptr) && !frost_ble_later && __nds32__mfsr(NDS32_SR_PFMC0) - t0 < GP5_CTL_MHZ * 20u) { }
+            if (!request_ready(ptr)) {
+                if (!frost_ble_later) { frost_ble_later = 1; return; }      /* gp5_bt_irq looks again */
+                frost_ble_empty++;
+            }
+            for (unsigned i = 0; i < len; i++) buf[i] = EM8(ptr + i);
+            req_wait_us = (__nds32__mfsr(NDS32_SR_PFMC0) - frost_ble_ended) / GP5_CTL_MHZ;
+            if (request_ready(ptr)) frost_ble_request_us = req_wait_us;
+        }
+""" + source[end:]
+    source = replace_once(source, "if (ble.state == BLE_ADVERTISING && (ph & 0xFu) == 5u && len >= 34u) {\n"
+                          "            /* a CONNECT_IND",
+                          "if (ble.state == BLE_ADVERTISING && !(stat & 0x1Eu) && (ph & 0xFu) == 5u && len >= 34u) {\n"
+                          "            /* a CONNECT_IND")
+    source = replace_once(source, "        EM16(ptr + 12) = 0; EM16(ptr + 14) = 0;",
+                          "        EM16(d + 4) = 0;\n        EM16(ptr + 12) = 0; EM16(ptr + 14) = 0;")
+    source = replace_once(source, "static void rx_service(void) ", """uint32_t frost_ble_empty, frost_ble_worst_us, frost_ble_request_us;
+static uint32_t frost_ble_ended;         /* when the last event ended */
+static uint8_t frost_ble_later;          /* a request without its payload yet: 1 until the second look */
+static int request_ready(uint32_t ptr)
+{
+    return (EM8(ptr + 22) | EM8(ptr + 23)) && (EM8(ptr + 12) | EM8(ptr + 13) | EM8(ptr + 14) | EM8(ptr + 15));
+}
+static void rx_service(void) """)
+    source = replace_once(source, "    if (st & (1u << 3)) rx_service();  ",
+                          "    if (st & (1u << 3)) frost_ble_ended = __nds32__mfsr(NDS32_SR_PFMC0);\n"
+                          "    if (st & (1u << 3)) rx_service();  ")
+    source = replace_once(source, "    if (!(st & (1u << 3))) return;\n",
+                          "    if (!(st & (1u << 3))) return;\n"
+                          "    if (frost_ble_later) { ev.pending = 0; fine_timer(slot_now() + 2u); return; }\n")
+    source = replace_once(source, "    if (!(st & 0x200u) || !ev.pending) return;\n",
+                          "    if ((st & 0x200u) && frost_ble_later && !ev.pending) {     /* the second look */\n"
+                          "        rx_service();\n"
+                          "        frost_ble_later = 0;\n"
+                          "        if (ble.state == BLE_ADVERTISING && !ev.pending) adv_schedule(slot_now());\n"
+                          "        return;\n"
+                          "    }\n"
+                          "    if (!(st & 0x200u) || !ev.pending) return;\n")
+    source = replace_once(source, "void gp5_ble_irq(void) ", "static void ble_event(void) ")
+    source = replace_once(source, "void gp5_bt_irq(void) ", """void gp5_ble_irq(void)
+{
+    uint32_t t = __nds32__mfsr(NDS32_SR_PFMC0);
+    ble_event();
+    t = (__nds32__mfsr(NDS32_SR_PFMC0) - t) / GP5_CTL_MHZ;
+    if (t > frost_ble_worst_us) frost_ble_worst_us = t;
+}
+
+void gp5_bt_irq(void) """)
+    driver.write_text(source)
+    switch = controller / "bt/media_bluetooth.inc"
+    switch.write_text(replace_once(switch.read_text(), "core_setup();adv_setup();cn.rxi=0;",
+                                   "core_setup();adv_setup();cn.rxi=0;frost_ble_later=0;"))
+    header = controller / "bt/ble.h"
+    header.write_text(replace_once(header.read_text(), "extern struct ble_state ble;\n", "extern struct ble_state ble;\n"
+        "/* requests whose payload never came; the longest radio interrupt; the last real request's wait (us) */\n"
+        "extern uint32_t frost_ble_empty, frost_ble_worst_us, frost_ble_request_us;\n"))
+
+
+# Everything the audio interrupt runs in each block, in calling order.
+HOT_CODE = (
+    "gp5_link_irq", "wait_gap", "gp5_spis_cs_idle", "gp5_spis_done", "gp5_spis_flags", "gp5_spis_ch_status",
+    "gp5_spis_rearm", "gp5_spis_start", "gp5_tuner_link", "process_frame",
+    "frost_native_unpack20", "mix_block", "a2r_run", "room", "cq_rfft*", "cq_irfft*", "gp5_usb_audio_record",
+    "usb_audio_link_block", "play_block", "rec_push",
+)
+
+
+def adapt_hot_code(platform):
+    """Run the controller's audio from RAM, in one piece. In flash it shared cache lines with itself and with the
+    screen code, so its cost moved by 2% of a block whenever unrelated code moved it."""
+    controller = platform / "platform/nds32"
+    layout = controller / "start/app.ld"
+    sections = "".join(f"        *(.text.{name})\n" for name in HOT_CODE)
+    layout.write_text(replace_once(layout.read_text(), "    .text : {\n",
+        "    .hot : {\n        . = ALIGN(32);\n        __hot_start = .;\n" + sections +
+        "        . = ALIGN(32);\n        __hot_end = .;\n    } > RAM AT > APP\n"
+        "    __hot_lmastart = LOADADDR(.hot);\n    .text : {\n"))
+
+    startup = controller / "start/startup.c"
+    source = replace_once(startup.read_text(), "void gp5_startup(void)\n",
+                          "extern char __hot_start[], __hot_end[];\nextern const char __hot_lmastart[];\n"
+                          "void gp5_startup(void)\n")
+    startup.write_text(replace_once(source, "    for (d = __bss_start; d < _end; ) *d++ = 0;\n",
+        "    for (d = __hot_start, s = __hot_lmastart; d < __hot_end; ) *d++ = *s++;\n"
+        "    for (d = __hot_start; d < __hot_end; d += 32) {      /* out of the data cache, nothing old in the other */\n"
+        "        __nds32__cctlva_wbinval_one_lvl(NDS32_CCTL_L1D_VA_WB, (void *)d);\n"
+        "        __nds32__dsb();\n"
+        "        __nds32__cctlva_wbinval_one_lvl(NDS32_CCTL_L1I_VA_INVAL, (void *)d);\n"
+        "    }\n"
+        "    __nds32__isb();\n"
+        "    for (d = __bss_start; d < _end; ) *d++ = 0;\n"))
+
+    # Calls between RAM and flash need the long form. Shared instructions (EX9, IFC) would be fetched from flash.
+    build = controller / "build.sh"
+    source = replace_once(build.read_text(), "  nds32le-elf-gcc $CF $X -I",
+        '  case "$b" in audio_link.c|spis.c|gp5_tuner.c) X=-mcmodel=large ;; esac\n  nds32le-elf-gcc $CF $X -I')
+    build.write_text(replace_once(source, "nds32le-elf-gcc -Os -nostartfiles",
+                                  "nds32le-elf-gcc -Os -mno-ex9 -mno-ifc -nostartfiles"))
+
+
+def check_hot_code(symbols, disassembly):
+    """Every function of HOT_CODE is in RAM, and none fetches shared instructions from flash."""
+    placed = {name: int(address, 16) for address, _, name in (line.split()[-3:] for line in symbols.splitlines()
+              if len(line.split()) == 3)}
+    start, end = placed["__hot_start"], placed["__hot_end"]
+    inside = {name for name, address in placed.items() if start <= address < end and not name.startswith("__hot")}
+    missing = [name for name in HOT_CODE if not any(fnmatch.fnmatchcase(found, name) for found in inside)]
+    require(not missing, f"Audio code left in flash: {missing}")
+    require("ex9.it" not in disassembly and "ifcall" not in disassembly, "Audio code shares instructions with flash.")
+    return end - start
+
 
 def adapt_kernel(profile):
     # Two NAM layers on the DSP and 21 on the controller: both peaked below 90% on the pedal with all stages on.
@@ -198,6 +320,7 @@ def main():
     reference, platform, platform_commit = stage_reference(work, tools)
     adapt_panel_and_storage(platform)
     adapt_bluetooth(platform)
+    adapt_hot_code(platform)
 
     profile = work / "frost-native"
     shutil.copytree(ROOT / "firmware/native_nam", profile)
@@ -257,6 +380,13 @@ def main():
     run(*cc[:4], "-I", ROOT, ROOT / "tests/native_nam_post_effects_host.c", "-lm", "-o", effects_host, cwd=work)
     inserts_host = work / "native-insert-effects-host"
     run(*cc[:4], "-I", ROOT, ROOT / "tests/native_nam_insert_effects_host.c", "-lm", "-o", inserts_host, cwd=work)
+    # The Bluetooth test runs the receive code that is really built in.
+    driver = (platform_nds / "bt/ble.c").read_text()
+    parts = (("uint32_t frost_ble_empty", "static void conn_after_event"), ("static void ble_event", "/* ----"))
+    (profile / "ble_receive.h").write_text("".join(
+        driver[driver.index(first):driver.index(after, driver.index(first))] for first, after in parts))
+    bluetooth_host = work / "native-bluetooth-host"
+    run(*cc, ROOT / "tests/native_nam_bluetooth_host.c", "-o", bluetooth_host, cwd=work)
     settings_host = work / "native-settings-host"
     run(*cc[:4], "-I", ROOT, ROOT / "tests/native_nam_settings_host.c", "-lm", "-o", settings_host, cwd=work)
     controls_host = work / "native-controls-host"
@@ -274,7 +404,7 @@ def main():
     renders = work / "renders"
     renders.mkdir()
     host_result = "\n\n".join((tool_output(host, renders), tool_output(effects_host),
-                               tool_output(inserts_host), tool_output(settings_host),
+                               tool_output(inserts_host), tool_output(settings_host), tool_output(bluetooth_host),
                                tool_output(storage_host, dump), tool_output(controls_host, renders)))
     print(host_result, flush=True)
     (work / "host-verification.txt").write_text(host_result + "\n")
@@ -306,6 +436,11 @@ def main():
         sections = tool_output(bin_dir / f"{prefix}-objdump", "-h", elf)
         elf.with_suffix(".sections.txt").write_text(sections + "\n")
 
+    andes = tools / "andes/v3s/nds32le-elf-mculib-v3s/bin/nds32le-elf-objdump"
+    hot = check_hot_code(controller.with_suffix(".symbols.txt").read_text(),
+                         tool_output(andes, "-d", "-j", ".hot", controller))
+    print(f"controller audio code: {hot} bytes, all in RAM")
+
     app = (platform_nds / "out/app.bin").stat().st_size
     require(APP_BASE + app <= storage_range()[0], f"The controller image ({app} bytes) reaches the file storage.")
 
@@ -315,7 +450,7 @@ def main():
         "firmware/controller/media_bluetooth.inc", "tools/media_compat.py",
         "firmware/version.h", "tests/native_nam_profile_host.c", "tests/native_nam_post_effects_host.c",
         "tests/native_nam_insert_effects_host.c", "tests/native_nam_storage_host.c",
-        "tests/native_nam_settings_host.c", "tests/native_nam_controls_host.c", "tests/native_nam_flash_host.h", "tools/build_native_nam.py",
+        "tests/native_nam_settings_host.c", "tests/native_nam_bluetooth_host.c", "tests/native_nam_controls_host.c", "tests/native_nam_flash_host.h", "tools/build_native_nam.py",
         "tools/native_nam_files.py", "tools/build_native_nam_baseline.py",
         *EFFECT_HEADERS,
     ))

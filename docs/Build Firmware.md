@@ -186,24 +186,32 @@ command does not access a pedal.
 ### Experimental Frost native NAM image
 
 The four-block analog profile runs ten mono blocks at 48 kHz: NG, WAH, CMP, DRV,
-NAM, CAB, EQ, CHO, DLY and REV, in that order. NAM is an A2-Lite capture and CAB a
+NAM, CAB, EQ, CHO, DLY and REV, in that order until you move one. NAM is an A2-Lite capture and CAB a
 512-tap controller cabinet. It sends model input, residuals and partial output in
 a 208-word early SPI frame with 20-bit block packing. Turn PARA to select a block,
 press to open it, and use the footswitch to bypass the selected block. NAM and
-CAB turn through OFF, the built-in file and your stored files by name. An effect
+CAB stay together and turn through OFF, the built-in file and your stored files by name. An effect
 opens a page: turn to a setting, press to change it, press again when done, and
-leave with BACK or by holding PARA. A quickly turned knob moves five steps at a
-time. A block that is on has a bar under its name. Files, on/off values and
-settings are saved two seconds after the last change. Before that first save, NAM
+leave with BACK or by holding PARA. POSITION, under the settings, moves the
+effect: press, turn it to its new place, press again. Holding PARA instead leaves
+it where it was. The sound is gone for about 40 ms and old echoes end. A quickly turned knob moves five steps at a
+time. A block that is on has a bar under its name. Files, on/off values,
+settings and the order are saved two seconds after the last change. Before that first save, NAM
 and CAB start on and the effects off.
 
 The DSP runs the first two of the 23 model layers and the controller the rest.
+The controller's per-block audio code runs from RAM as one block (`HOT_CODE` in the
+build tool), so changes to the screen or menus do not move its load. Add a function
+there when the audio interrupt starts to use it.
 A new capture is checked, sent to the DSP over the audio link and heard after
 about 0.2 seconds of silence. Damaged files and models of another shape are
 refused, and the sound before them plays on.
 
-The effects run on the DSP and are retuned for 48 kHz. The first four process the
-input before the model; the others follow the cabinet.
+The effects run on the DSP and are retuned for 48 kHz. Each can go before the model
+or after the cabinet. The order travels with the settings as one word
+(`firmware/native_nam/order.h`). Computers read values 5 to 14 for the block at each
+place (0 NG, 1 WAH, 2 CMP, 3 DRV, 4 NAM, 5 CAB, 6 EQ, 7 CHO, 8 DLY, 9 REV) and set
+one to move a block there; a place between NAM and CAB is refused.
 
 | Block | Frost effect | Settings and defaults |
 | --- | --- | --- |
@@ -224,7 +232,7 @@ read and set them with platform commands `7E 11` and `7E 10` from value 16.
 WAH with SENS 0 stays at the MANUAL position.
 
 A bypassed effect fades out, clears its state and stops using DSP time. DSP
-commands `0x7F71` (delay, reverb, everything after the cabinet) and `0x7F73` (gate,
+commands `0x7F71` (delay, reverb, all effects after the cabinet) and `0x7F73` (gate,
 drive, EQ, chorus, wah, compressor, everything before the model) report worst cycle counts since the
 last read. A new effect takes the next free bit in `firmware/native_nam/stages.h`;
 saved choices store these bits. New settings go at the end of the list in
@@ -237,7 +245,8 @@ both sides of the output are equal, so an exchange is 264 words long. The pedal
 also advertises Bluetooth MIDI as "Frost", with regular Frost's radio changes from
 `tools/media_compat.py`. On MIDI channel 1, over USB or Bluetooth, CC 1 to 9
 switch a block of the chain and CC 10 to 99 set a knob: 10 times the block plus
-the setting, counted from 0. REV has no CC yet.
+the setting, counted from 0. Blocks count in the list's order above and keep their
+numbers when moved. REV has no CC yet.
 
 Use a NAM-Loader `.a2r` export and a 512-tap, 48 kHz `CAB1` file from the
 pinned NAM-Loader conversion tools. Keep the generated assets outside Frost.

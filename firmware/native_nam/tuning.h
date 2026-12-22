@@ -1,6 +1,7 @@
 #ifndef FROST_NATIVE_TUNING_H
 #define FROST_NATIVE_TUNING_H
 #include <stdint.h>
+#include "order.h"
 
 /* What the effect settings mean to the DSP's loops at 48 kHz. The controller works these out and puts them in every
  * return frame behind their hash, so a lost frame cannot leave the DSP with old settings. */
@@ -14,12 +15,12 @@ typedef struct {
     float delay_feedback, delay_level;
     float reverb_gain[4], reverb_damp, reverb_mix;
     uint32_t delay_length;                   /* half-rate samples */
+    uint32_t order;                          /* of the effects, see order.h */
 } frost_tuning_t;
 
 enum {
     FROST_TUNING_AT = 80,                    /* word in the return frame: the hash, then the settings */
     FROST_TUNING_WORDS = sizeof(frost_tuning_t) / 4,
-    FROST_TUNING_FLOATS = FROST_TUNING_WORDS - 1,
     FROST_DELAY_SHORTEST = 312,              /* 13 ms */
     FROST_DELAY_LONGEST = 19200              /* 800 ms */
 };

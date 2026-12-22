@@ -521,28 +521,35 @@ static void check_whole_chain(void)
     static frost_effects_t before, after;
     static int32_t model[BLOCKS * A2R_BLOCK];
     static const char *const names[] = {"gate", "drive", "EQ", "chorus", "wah", "compressor", "all ten stages",
-                                        "other settings"};
+                                        "other settings", "all eight before NAM", "all eight after cab",
+                                        "backwards, 4 before", "mixed, 6 before"};
+    static const uint32_t orders[] = {0x08FAC688u, 0x00FAC688u, 0x04053977u, 0x06543C7Cu};
     static const uint32_t masks[] = {FROST_NATIVE_GATE, FROST_NATIVE_DRIVE, FROST_NATIVE_EQ, FROST_NATIVE_CHORUS,
-                                     FROST_NATIVE_WAH, FROST_NATIVE_COMP, FROST_NATIVE_ALL, FROST_NATIVE_ALL};
+                                     FROST_NATIVE_WAH, FROST_NATIVE_COMP, FROST_NATIVE_ALL, FROST_NATIVE_ALL,
+                                     FROST_NATIVE_ALL, FROST_NATIVE_ALL, FROST_NATIVE_ALL, FROST_NATIVE_ALL};
     union { frost_tuning_t tuning; uint32_t word[FROST_TUNING_WORDS]; } other = {{
         .gate_threshold = 0.002f, .drive_gain = 20, .drive_bandwidth = 0.7f, .drive_tone = 0.4f, .drive_level = 0.5f,
         .wah_base = 900, .wah_reach = 3, .wah_release = 0.0002f, .comp_gain = 3, .comp_level = 0.6f,
         .eq_low = 1.5f, .eq_mid = 0.7f, .eq_high = 1.1f, .chorus_depth = 100, .chorus_turn = 0.002f, .chorus_mix = 0.5f,
         .delay_feedback = 0.5f, .delay_level = 0.4f, .reverb_gain = {0.8f, 0.79f, 0.78f, 0.77f}, .reverb_damp = 0.3f,
-        .reverb_mix = 0.2f, .delay_length = 5000}};
+        .reverb_mix = 0.2f, .delay_length = 5000, .order = FROST_ORDER_START}};
     int32_t frame[1 + FROST_TUNING_WORDS];
-    memcpy(frame + 1, other.word, sizeof(other));
-    frame[0] = (int32_t)frost_tuning_hash(other.word);
     for (unsigned c = 0; c < sizeof(masks) / sizeof(masks[0]); ++c) {
         double error = 0, energy = 0, change = 0;
         memset(&before, 0, sizeof(before));
         memset(&after, 0, sizeof(after));
         frost_effects_start(&before);
         frost_effects_start(&after);
-        if (c == 7) {                        /* settled before the sound starts */
+        if (c >= 7) {                        /* settled before the sound starts */
+            if (c > 7)
+                other.tuning.order = orders[c - 8];
+            assert(frost_order_valid(other.tuning.order));
+            memcpy(frame + 1, other.word, sizeof(other));
+            frame[0] = (int32_t)frost_tuning_hash(other.word);
             frost_native_tune(&other.tuning);
             frost_effects_tune(&before, frame);
             frost_effects_tune(&after, frame);
+            before.order = after.order = other.tuning.order;
             while (before.gliding)           /* its back half, where settings move, is not used */
                 frost_effects_glide(&before);
         }
@@ -574,8 +581,13 @@ static void check_whole_chain(void)
         double relative = 10 * log10(error / energy);
         printf("%-22s %.1f dBc vs host reference\n", names[c], relative);
         assert(relative < -65);
-        assert(!(masks[c] & (FROST_NATIVE_EQ | FROST_NATIVE_CHORUS)) || change > 0.01 * energy);
+        if (frost_order_front(after.order) == FROST_FX)
+            assert(change == 0);             /* nothing left behind the cab */
+        else
+            assert(!(masks[c] & (FROST_NATIVE_EQ | FROST_NATIVE_CHORUS)) || change > 0.01 * energy);
     }
+    other.tuning.order = FROST_ORDER_START;  /* the delay rings behind the cab again */
+    frost_native_tune(&other.tuning);
     frost_native_enable(FROST_NATIVE_BOTH);
 }
 

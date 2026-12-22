@@ -225,6 +225,18 @@ static void check_frames(void)
     for (int word = 1; word <= (int)FROST_TUNING_WORDS; ++word)
         send(word);
     assert(!fx.hash && !fx.gliding);
+    /* Undamaged, but not an order: an effect twice, or more in front than there are. */
+    for (unsigned i = 0; i < 2; ++i) {
+        union { frost_tuning_t tuning; uint32_t word[FROST_TUNING_WORDS]; } set;
+        int32_t frame[1 + FROST_TUNING_WORDS];
+        frost_tuning_make(value, &set.tuning);
+        assert(set.tuning.order == FROST_ORDER_START);
+        set.tuning.order = i ? 0x09FAC688u : 0x04FAC689u;
+        frame[0] = (int32_t)frost_tuning_hash(set.word);
+        memcpy(frame + 1, set.word, sizeof(set));
+        frost_effects_tune(&fx, frame);
+        assert(!fx.hash && fx.wanted.order == FROST_ORDER_START);
+    }
     send(0);
     assert(fx.hash && fx.gliding);
     for (unsigned block = 0; block < FROST_GLIDE_BLOCKS; ++block)

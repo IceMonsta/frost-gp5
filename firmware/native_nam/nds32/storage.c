@@ -115,11 +115,12 @@ unsigned frost_store_read(unsigned kind, unsigned slot, void *data)
 
 /* Choices: a log over two sectors, in cells of 32 bytes. A record takes two cells; those of the first firmware with
  * storage took one and held no effect settings. A sector is erased only when the other one is full. */
-enum { CELLS = FROST_STORE_SECTOR / 32, CELL_WORDS = 8, RECORD_WORDS = 16, VALUES_AT = 6, TIDY_CELLS = 16 };
+enum { CELLS = FROST_STORE_SECTOR / 32, CELL_WORDS = 8, RECORD_WORDS = 16, VALUES_AT = 6,
+       ORDER_AT = VALUES_AT + FROST_STORED_VALUES / 4, TIDY_CELLS = 16 };
 #define OLD_RECORD_MAGIC 0x31534E46u         /* "FNS1" */
 #define RECORD_MAGIC 0x32534E46u             /* "FNS2" */
 
-_Static_assert(VALUES_AT + FROST_STORED_VALUES / 4 < RECORD_WORDS && FROST_STORED_VALUES % 4 == 0, "Record size");
+_Static_assert(ORDER_AT < RECORD_WORDS - 1 && FROST_STORED_VALUES % 4 == 0, "Record size");
 
 /* Sector addresses, 0 = none: to be cleared, being cleared, and cleared since the start. Only a sector cleared since the
  * start is used without another erase: after a power cut, a half-erased sector can look empty. */
@@ -171,6 +172,7 @@ int frost_settings_load(frost_settings_t *settings)
     settings->capture = record[3] <= FROST_CAPTURE_SLOTS ? record[3] : 0;
     settings->cab = record[4] <= FROST_CAB_SLOTS ? record[4] : 0;
     settings->count = cells == 2 && record[5] <= FROST_STORED_VALUES ? record[5] : 0;
+    settings->order = cells == 2 ? record[ORDER_AT] : 0;
     for (unsigned i = 0; i < FROST_STORED_VALUES; ++i)
         settings->value[i] = i < settings->count ? (uint8_t)(record[VALUES_AT + i / 4] >> 8 * (i % 4)) : 0;
     return 1;
@@ -244,6 +246,7 @@ int frost_settings_save(const frost_settings_t *settings)
     record[3] = settings->capture;
     record[4] = settings->cab;
     record[5] = settings->count;
+    record[ORDER_AT] = settings->order;
     for (unsigned i = 0; i < FROST_STORED_VALUES; ++i)
         record[VALUES_AT + i / 4] |= (uint32_t)settings->value[i] << 8 * (i % 4);
     record[RECORD_WORDS - 1] = a2r_crc32((const uint8_t *)record, sizeof(writing) - 4);
