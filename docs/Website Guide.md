@@ -197,7 +197,8 @@ a preset.
    only listed) and gives a tip to start from; the Frost skin also shows the
    description in the block's panel. Those names are only points of
    reference; Frost is not affiliated with their makers.
-3. A newly chosen effect starts off. Use its switch to enable it.
+3. A newly chosen effect starts on (off in Frost 0.3.0 and earlier). Use its
+   switch to turn it on or off.
 4. Turn its knobs: drag up or down, or scroll on a knob (hold Shift for fine
    steps); double-click a knob for its default; the arrow keys also work on a
    focused knob. Labelled choices are drop-downs. Two-way controls such as TAIL

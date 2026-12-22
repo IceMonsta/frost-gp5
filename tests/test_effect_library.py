@@ -512,7 +512,7 @@ class LibraryEditorTests(unittest.TestCase):
         c.ge_press();c.ge_press();self.assertEqual((c.ge_view(),c.ge_pick_category()),(7,6))
         c.ge_turn(-5);self.assertEqual(c.ge_pick_category(),1);c.ge_press()
         self.assertEqual(c.ge_view(),8);c.ge_turn(1);c.ge_press();self.settle()
-        self.assertEqual(c.ge_type(4),RAT);self.assertEqual(c.ge_enabled(4),0)
+        self.assertEqual(c.ge_type(4),RAT);self.assertEqual(c.ge_enabled(4),1)
         c.ge_turn(-1);c.ge_press() # the title bar (no TYPE row): straight into the block's category (2026-12-04)
         self.assertEqual((c.ge_view(),c.ge_pick_category(),c.ge_pick_model()),(8,1,1)) # opens on current model
         c.ge_turn(11);self.assertEqual(c.ge_pick_model(),12) # BACK entry after FRACTURE (32l: MUFF, CRUSH; drives2: MEGA, SAW, BLAST; CLIPPER; OCTAVIA; FRACTURE)
