@@ -9,7 +9,7 @@ from host import build
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import frost_layout as L
 PING,TAPE,DD3,RV6,CE2,TS,EQ,EMPTY=60,42,17,19,22,9,2,255
-FS=44100
+FS=48000
 AT=10   # the delay reads only samples written since reset (as DIGI): not the very first
 def impulse(n,at=AT,a=.5):return [a if i==at else 0.0 for i in range(n)]
 def peaks(y,thr=1e-3):
@@ -46,15 +46,15 @@ class Kernel(unittest.TestCase):
         self.assertEqual([c.lib_bound(PING,0,i) for i in range(3)],[20.,400.,300.])   # TIME up to 400 ms (two hops in the 800 ms ring)
         self.assertEqual([c.lib_bound(PING,3,i) for i in range(3)],[0.,100.,100.])    # WIDTH full by default
         self.assertEqual([c.lib_bound(PING,4,i) for i in range(3)],[0.,1.,0.])        # TAIL last, OFF
-        d=json.loads((ROOT/'web/effects.json').read_text())
+        d=json.loads((ROOT/'web/effects-48k.json').read_text())
         self.assertEqual([p['name'] for p in d['effects'][str(PING)]['params']],['TIME','F.BACK','E.LEVEL','WIDTH','TAIL'])
         dly=d['picker'][2];self.assertEqual(dly.count(PING),1);self.assertEqual(dly.index(PING),dly.index(TAPE)+1)
     def test_mono_output_is_an_ordinary_delay_with_every_echo(self):
-        T=100;n=int(4.6*T*44.1)
+        T=100;n=int(4.6*T*48.0)
         L,R=self.render(impulse(n),{0:T,1:50,2:50,3:100},0)
         self.assertEqual(L,R)
         p=[i for i,_ in peaks(L[AT+1:])]   # i+1 = delay after the impulse
-        hop=T*44.1
+        hop=T*48.0
         self.assertEqual(len(p),4)                                            # T, 2T, 3T, 4T
         for k,i in enumerate(p,1):self.assertAlmostEqual(i+1,k*hop+4,delta=3)   # +4: half-rate echo path (0.09 ms)
         # each echo is F (0.97 x F.BACK) times the one before: a 200 Hz burst, which
@@ -64,7 +64,7 @@ class Kernel(unittest.TestCase):
         amps=[max(abs(v) for v in B[int(k*hop):int(k*hop)+500]) for k in range(1,5)]
         for a,b in zip(amps,amps[1:]):self.assertAlmostEqual(b/a,.97*.5,delta=.02)
     def test_stereo_echoes_alternate_left_and_right(self):
-        T=100;n=int(4.6*T*44.1);hop=T*44.1
+        T=100;n=int(4.6*T*48.0);hop=T*48.0
         L,R=self.render(impulse(n),{0:T,1:50,2:50,3:100},1)
         self.assertAlmostEqual(L[AT],.5,delta=1e-6);self.assertAlmostEqual(R[AT],.5,delta=1e-6)   # dry on both sides
         pl=[i+1 for i,_ in peaks(L[AT+1:])];pr=[i+1 for i,_ in peaks(R[AT+1:])]
@@ -75,7 +75,7 @@ class Kernel(unittest.TestCase):
         M,_=self.render(impulse(n),{0:T,1:50,2:50,3:100},0)
         for a,b in zip(peaks(M[AT+1:]),sorted(peaks(L[AT+1:])+peaks(R[AT+1:]))):self.assertAlmostEqual(abs(a[1]),abs(b[1]),delta=2e-3)
     def test_width_zero_and_folded_play_mono_on_both_sides(self):
-        n=int(3*100*44.1)
+        n=int(3*100*48.0)
         M,_=self.render(impulse(n),{0:100,1:50,2:50},0)
         for params,route in (({0:100,1:50,2:50,3:0},1),({0:100,1:50,2:50,3:100},0)):
             L,R=self.render(impulse(n),params,1,route)

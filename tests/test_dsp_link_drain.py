@@ -58,7 +58,7 @@ EXPORT void wire(uint8_t b,int stalled)
     fifo[fifo_n++]=b;
     if(!stalled && irq_enabled && !irq_masked && (int_flag || err_flag))UART0_Interrupt();
 }
-/* After a flash write: what fcm_files.h / preset_store.h do, then the pending interrupt if any. */
+/* After a flash write: what flash_files.h / preset_store.h do, then the pending interrupt if any. */
 EXPORT void after_flash(void){gp5_uart0_rx_err_clear();gp5_uart0_rx_int_clear();if(irq_enabled && (int_flag || err_flag))UART0_Interrupt();}
 EXPORT unsigned fifo_count(void){return fifo_n;}
 /* While the IR interrupt runs, interrupts nest (the UART line has the higher priority) but a

@@ -11,16 +11,16 @@
  * one octave): neighbouring sliders overlap like the original's broad
  * gyrator bands, and the famous "V" (lows and highs up, 750 down) needs no
  * extreme settings. k1 = -cos(w0), k2 = (1-tan(B/2))/(1+tan(B/2)),
- * B = w0*(2^0.8 - 2^-0.8), fs 44.1 kHz. Gains are recomputed only on change. */
+ * B = w0*(2^0.8 - 2^-0.8), fs 48 kHz. Gains are recomputed only on change. */
 const float frost_cali_eq_centres[FROST_CALI_EQ_BANDS]={80.0f,240.0f,750.0f,2200.0f,6600.0f};
 static const float cali_eq_k[FROST_CALI_EQ_BANDS][2]={
-    {-0.999935043f,0.986788932f},{-0.999415435f,0.960879042f},{-0.994296233f,0.882497131f},
-    {-0.951276412f,0.687873287f},{-0.589512890f,0.241355240f}};
+    {-0.999945169f,0.987855841f},{-0.99950656f,0.964001138f},{-0.995184727f,0.891547185f},
+    {-0.958819735f,0.709988045f},{-0.649448048f,0.289067994f}};
 /* INSTR BASS: the same sections at a bass amp's five bands, 50, 125, 400, 1000 and 4000 Hz (same 1.6-octave
  * width; the sliders keep their names). A cold table: read once a sample by the band loop. */
 static const float cali_eq_k_bass[FROST_CALI_EQ_BANDS][2] FROST_XRODATA={
-    {-0.999974626f,0.991722653f},{-0.999841415f,0.979433688f},{-0.99837649f,0.935623013f},
-    {-0.989867473f,0.846195442f},{-0.841953084f,0.486674132f}};
+    {-0.999978582f,0.992392636f},{-0.999866138f,0.981089006f},{-0.998629535f,0.940701858f},
+    {-0.991444861f,0.857851129f},{-0.866025404f,0.520538674f}};
 void frost_cali_eq_reset(FrostCaliEq *s)
 {unsigned i;for(i=0;i<FROST_CALI_EQ_BANDS;++i)s->s[i][0]=s->s[i][1]=0.0f;for(i=0;i<=FROST_CALI_EQ_BANDS;++i){s->db[i]=0.0f;s->k[i]=1.0f;}}
 /* 2026-12-19: block entry. The slider caches and the band table are settled once a block and the

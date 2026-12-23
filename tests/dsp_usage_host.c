@@ -14,14 +14,18 @@ void gp5_blit(unsigned x,unsigned y,unsigned w,unsigned h,const uint16_t *p)
     if(x+w>160 || y+h>80){usage_bad_blit=1;return;}
     for(j=0;j<h;++j)for(i=0;i<w;++i)usage_pixels[(y+j)*160+x+i]=p[j*w+i];
 }
-/* AMP model files (fcm_files.h): an erased, read-only run A for this fixture. */
+/* Stored files (flash_files.h): an erased, read-only run A for this fixture. */
 static uint8_t usage_files[33u*4096u];
 #define FROST_FILE_AT(a) ((const volatile uint8_t *)(usage_files+((a)-0x13f000u)))
 int gp5_flash_erase(uint32_t a){(void)a;return -1;}
 int gp5_flash_program(uint32_t a,const uint32_t *s,unsigned n){(void)a;(void)s;(void)n;return -1;}
+int gp5_flash_erase_begin(uint32_t a,uint32_t t){(void)a;(void)t;return -1;}
+int gp5_flash_program_begin(uint32_t a,const uint32_t *s,unsigned n,uint32_t t){(void)a;(void)s;(void)n;(void)t;return -1;}
+int gp5_flash_service(uint32_t t){(void)t;return 0;}
 void gp5_uart0_rx_err_clear(void){}
 void gp5_uart0_rx_int_clear(void){}
 static unsigned host_backlight=100;void gp5_backlight_duty(unsigned percent){host_backlight=percent;}
+#include "empty_store.h"
 #include "../firmware/controller/firmware.c"
 #if defined(_WIN32)
 #define API __declspec(dllexport)

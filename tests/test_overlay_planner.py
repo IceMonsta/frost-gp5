@@ -73,7 +73,7 @@ class OverlayPlannerTest(unittest.TestCase):
                             for i in range(9)) == defaults]
         self.assertEqual(len(strides), 1)
         stride = strides[0]
-        names = ["frost_ovl_kernel", "frost_ovl_block", "frost_fcm_block_kernel",
+        names = ["frost_ovl_kernel", "frost_ovl_block", "frost_nam_block_kernel",
                  "frost_amphead_block_kernel", "frost_sl100_block_kernel", "frost_ts_block_kernel",
                  "frost_dd3_block_kernel", "frost_ovl_loaded_bytes", "frost_ovl_overflows",
                  "frost_ovl_loaded_inv"]

@@ -6,14 +6,14 @@ import sys
 import unittest
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
-from host import build
+from host import FULL_IR,build
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import frost_layout as L
 
 class BypassTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.lib=ct.CDLL(str(build(ROOT/('build/bypass.dll' if os.name=='nt' else 'build/bypass.so'),ROOT/'tests/bypass_host.c')))
+        cls.lib=ct.CDLL(str(build(ROOT/('build/bypass.dll' if os.name=='nt' else 'build/bypass.so'),ROOT/'tests/bypass_host.c',flags=FULL_IR)))
         cls.lib.bypass_configure.argtypes=[ct.c_uint,ct.POINTER(ct.c_uint),ct.c_uint]
         cls.lib.bypass_route.argtypes=[ct.c_uint,ct.POINTER(ct.c_uint),ct.POINTER(ct.c_uint),ct.c_uint]
         cls.lib.bypass_set.argtypes=[ct.c_uint,ct.c_uint,ct.c_uint,ct.c_float]
@@ -106,16 +106,15 @@ class BypassTests(unittest.TestCase):
         self.lib.bypass_enable(0,0,1);y=self.process(0,[.1]*128)
         self.assertAlmostEqual(y[-1],.3,places=4)
         self.assertLess(max(abs(a-b) for a,b in zip(y,y[1:])),.002)
-    def test_independent_duplicate_ir_policies(self):
-        self.configure(0,[3,3]);self.policy(0,0)
-        self.process(0,[.1]*2000)
-        self.assertEqual(self.lib.bypass_ir_calls(0,0),0)
-        self.assertEqual(self.lib.bypass_ir_calls(0,1),2000)
-        self.assertEqual((self.lib.bypass_suspended(0,0),self.lib.bypass_suspended(0,1)),(1,0))
-        self.lib.bypass_enable(0,0,1);self.process(0,[.1])
-        self.assertEqual(self.lib.bypass_ir_calls(0,0),1)
-        self.assertEqual(self.lib.bypass_ir_calls(0,1),2001)
-        self.assertEqual(self.lib.bypass_calls(1,3),0)
+    def test_ir_policies_and_one_cabinet_in_a_chain(self):
+        self.assertEqual(self.lib.bypass_configure(1,(ct.c_uint*2)(3,3),2),0)   # the controller plays one
+        for c in (0,1):self.configure(c,[3])
+        self.policy(0,0)
+        for c in (0,1):self.process(c,[.1]*2000)
+        self.assertEqual([self.lib.bypass_ir_calls(c,0) for c in (0,1)],[0,2000])
+        self.assertEqual([self.lib.bypass_suspended(c,0) for c in (0,1)],[1,0])
+        self.lib.bypass_enable(0,0,1);self.process(0,[.1]);self.process(1,[.1])
+        self.assertEqual([self.lib.bypass_ir_calls(c,0) for c in (0,1)],[1,2001])
     def test_chunk_inplace_faults_and_repeated_toggles(self):
         def render(c,chunk):
             for slot in range(4):self.policy(c,slot)
@@ -135,15 +134,14 @@ class BypassTests(unittest.TestCase):
     def test_slot_policy_survives_type_change_and_empty_slot_activation(self):
         self.policy(0,0);self.policy(0,4)
         self.process(0,[.1]*200)
-        types=(ct.c_uint*L.N)(*L.slots(2,1,2,3,3,255));order=(ct.c_uint*L.N)(*range(L.N))
+        types=(ct.c_uint*L.N)(*L.slots(2,1,2,255,3,255));order=(ct.c_uint*L.N)(*range(L.N))
         self.assertEqual(self.lib.bypass_route(0,types,order,3),1)
-        self.process(0,[0.]*256)
+        before=self.lib.bypass_ir_calls(0,0)                 # the old IR block, slot 3, KEEP
+        self.process(0,[0.]*256);self.assertEqual(self.lib.bypass_ir_calls(0,0),before+128)   # it plays through the fade out only
         for slot in (0,4):
             self.assertEqual(self.lib.bypass_get_policy(0,slot),1)
             self.assertEqual(self.lib.bypass_suspended(0,slot),1)
-        # Original IR (pool 0, KEEP) runs; new IR (pool 1, CUT) never processes.
-        self.assertEqual(self.lib.bypass_ir_calls(0,1),0)
-        self.lib.bypass_enable(0,4,1);self.process(0,[.1])
-        self.assertEqual(self.lib.bypass_ir_calls(0,1),1)
+        self.lib.bypass_enable(0,4,1);self.process(0,[.1])   # the new IR (slot 4, CUT) had never processed
+        self.assertEqual(self.lib.bypass_ir_calls(0,0),before+129)
 
 if __name__=='__main__':unittest.main()

@@ -6,7 +6,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 from host import build
 FREEZE = 70
-FS = 44100
+FS = 48000
 HOLD, RISE, FALL, TONE, LEVEL, FOOT, STACK = range(7)
 
 
@@ -54,7 +54,7 @@ class FreezeTests(unittest.TestCase):
         self.assertEqual(c.lib_parameter_count(FREEZE), 7)
         self.assertEqual(c.lib_workspace(FREEZE), 2)      # the delay workspace, as SHIMMER
         self.assertEqual(c.lib_category(FREEZE), 3)       # REVERB
-        d = json.loads((ROOT / 'web/effects.json').read_text())
+        d = json.loads((ROOT / 'web/effects-48k.json').read_text())
         e = d['effects'][str(FREEZE)]
         self.assertEqual(e['short'], 'FREEZE')
         self.assertEqual([p['name'] for p in e['params']], ['HOLD', 'RISE', 'FALL', 'TONE', 'LEVEL', 'FOOT', 'STACK'])
@@ -131,7 +131,7 @@ class FreezeTests(unittest.TestCase):
         self.freeze_note(440)
         self.setp(hold=0); self.run_([0.0] * (FS // 20), True)     # 50 ms: nothing new recorded yet
         self.setp(hold=1)
-        y = self.run_([0.0] * FS, True)[-FS // 4:]
+        y = self.run_([0.0] * (2 * FS), True)                      # the two swell in turns: over two seconds
         self.assertGreater(power(y, 440), 4 * power(y, 220))
 
     def test_capture_waits_past_the_pick_attack(self):

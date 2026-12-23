@@ -69,7 +69,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(grain) void frost_grain_block(void *state,con
     (void)p_start;
     if(!m){for(i=0;i<n;++i)y[i]=x[i]*(1.0f-mix);return;}
     if(s->q!=hq+1u){gr_restart(s);s->q=hq+1u;}   /* QUALITY changed: the ring's time base changed */
-    k.time=frost_clampf(p[0],20.0f,hq?480.0f:1000.0f)*0.001f*fs;
+    k.time=frost_clampf(p[0],20.0f,hq?440.0f:918.0f)*0.001f*fs;
     k.len=(unsigned)(frost_clampf(p[1],20.0f,200.0f)*0.001f*fs);
     k.density=p[2]<0.5f?1u:p[2]<1.5f?2u:3u;
     k.gap=k.len/k.density;

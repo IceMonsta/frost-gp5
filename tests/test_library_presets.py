@@ -71,12 +71,12 @@ class LibraryPresetTests(unittest.TestCase):
         import wave
         src=self.folder/'in.wav'
         with wave.open(str(src),'wb') as w:
-            w.setparams((1,2,44100,0,'NONE','not compressed'))
-            w.writeframes(struct.pack('<'+'h'*4410,*[int(8000*((i//50)%2*2-1)) for i in range(4410)]))
+            w.setparams((1,2,48000,0,'NONE','not compressed'))
+            w.writeframes(struct.pack('<'+'h'*4800,*[int(8000*((i//50)%2*2-1)) for i in range(4800)]))
         d=data(['ts','ce2','dm2','rv6','ge9','empty']);d['tail_seconds']=.2
         path=self.folder/'lib.json';save(path,validate(d,self.folder))
         self.assertEqual(json.loads(path.read_text())['version'],2)
-        r=render(path,src,self.folder/'out.wav');self.assertGreater(r['frames'],4410)
+        r=render(path,src,self.folder/'out.wav');self.assertGreater(r['frames'],4800)
         self.assertEqual(load(path).data['slots'][3]['parameters']['MODE'],1.)
 
 if __name__=='__main__':unittest.main()

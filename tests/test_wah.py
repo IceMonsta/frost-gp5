@@ -8,7 +8,7 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
 from host import build
 WAH=67
-FS=44100
+FS=48000
 def sine(f,n,a=.2):return [a*math.sin(2*math.pi*f*i/FS) for i in range(n)]
 def tone(x,f):
     s=sum(v*cmath.exp(-2j*math.pi*f*i/FS) for i,v in enumerate(x));return 2*abs(s)/len(x)
@@ -61,7 +61,7 @@ class WahTests(unittest.TestCase):
         command whenever the link is free). Between arrivals the wah keeps moving: the
         response near the toe (3 cycles per 64-sample window) rises in every window of the sweep instead of jumping
         when a value lands and standing still until the next one."""
-        c=self.c;fs_block=64;x=sine(FS*3/fs_block,44100,a=.1);c.ne_reset(WAH);c.ne_set(0,0.)
+        c=self.c;fs_block=64;x=sine(FS*3/fs_block,48000,a=.1);c.ne_reset(WAH);c.ne_set(0,0.)
         step=int(.012*FS)//fs_block*fs_block
         def run(i,m):
             a=(ct.c_float*m)(*x[i:i+m]);b=(ct.c_float*m)();c.ne_render_wah_block(a,b,m);return list(b)

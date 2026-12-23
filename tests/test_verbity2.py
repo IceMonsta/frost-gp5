@@ -10,7 +10,7 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
 from host import build
 VERBITY2=73;TAPE=42;RV6=19
-FS=44100
+FS=48000
 CLEAR=16*64            # the ring is cleared over the first 16 blocks (no wet meanwhile)
 SIZE,DECAY,TONE,MIX,TAIL,QUALITY=range(6)
 def rms(x):return math.sqrt(sum(v*v for v in x)/max(1,len(x)))
@@ -46,7 +46,7 @@ class Verbity2Tests(unittest.TestCase):
         for j in range(24):self.assertLess(base[j]+ln[j],base[j+1],j)
         self.assertLessEqual(base[24]+ln[24]+1,words)
     def test_catalog(self):
-        d=json.loads((ROOT/'web/effects.json').read_text())
+        d=json.loads((ROOT/'web/effects-48k.json').read_text())
         e=d['effects'][str(VERBITY2)]
         self.assertEqual(e['short'],'VERBITY2')
         self.assertEqual([p['name'] for p in e['params']],['SIZE','DECAY','TONE','MIX','TAIL','QUALITY'])

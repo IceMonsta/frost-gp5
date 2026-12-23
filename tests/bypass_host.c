@@ -26,7 +26,7 @@
 #include "../effects/drop_tune/drop_tune.c"
 #include "../effects/delays/delays.c"
 #include "../effects/reverbs/reverbs.c"
-#include "../effects/fcm/fcm_effect.c"
+#include "../effects/nam/nam.c"
 #include "../effects/ns1x/ns1x.c"
 #include "../effects/multiband/multiband.c"
 #include "../effects/hlpf/hlpf.c"

@@ -311,7 +311,11 @@ FROST_COLD FROST_NOINLINE void frost_ir_fft_prepare(FrostIR *s,FrostIRFFT *f)
     frost_ir_fft_twiddles(f);
     if(parts>FROST_IR_FFT_PARTS)parts=0; /* too long: the direct form serves it */
     for(p=0;p<parts;++p){
+#if FROST_IR_MAX<FROST_IR_FFT_BLOCK && !defined(__arm__) /* 48 kHz NAM build's host tests; its pedal binds no FFT */
+        for(k=0;k<FROST_IR_FFT_SIZE;++k)f->frame[k]=k<FROST_IR_MAX?s->coefficients[k]:0.0f;
+#else
         for(k=0;k<FROST_IR_FFT_SIZE;++k)f->frame[k]=k<FROST_IR_FFT_BLOCK?s->coefficients[p*FROST_IR_FFT_BLOCK+k]:0.0f;
+#endif
         frost_ir_fft_forward(f->twiddle,f->frame,f->scratch,f->spectrum[p]);
         for(k=0;k<FROST_IR_FFT_SIZE;++k)f->spectrum[p][k]*=0x1p-7f;
     }

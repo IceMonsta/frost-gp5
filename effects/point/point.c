@@ -24,7 +24,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(point) void frost_point_block(void *state,con
     /* The original: nibDiv = 1 / (C + 0.2)^7 and a follower step v = (v + |x| / div) / (1 + 1 / div),
      * that is v += c (|x| - v) with c = 1 / (div + 1). nobDiv = nibDiv / (1.001 - POINT) above 0,
      * nibDiv (1.001 - (0.75 POINT)^2) below. */
-    const float q=C+0.2f,q2=q*q,q7=q2*q2*q2*q,
+    const float q=C+0.2f,q2=q*q,q7=0.91875f*q2*q2*q2*q,
         m=pt>0.0f?1.0f/(1.001f-pt):1.001f-0.5625f*pt*pt,   /* nobDiv / nibDiv (per block) */
         c_nib=q7/(1.0f+q7),c_nob=q7/(m+q7);
     (void)p_start;

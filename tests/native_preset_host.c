@@ -30,6 +30,6 @@ API float pn_current(unsigned c,unsigned slot,unsigned p){return chains[c].slots
 API float pn_wet(unsigned c,unsigned slot){return chains[c].slots[slot].wet;}
 API unsigned pn_suspended(unsigned c,unsigned slot){return chains[c].slots[slot].suspended;}
 API unsigned pn_ir_nonzero_history(unsigned c,unsigned slot)
-{unsigned j,n=0;for(j=0;j<512;++j)n+=chains[c].slots[slot].state.ir->history[j]!=0.0f;return n;}
+{unsigned j,n=0;for(j=0;j<FROST_IR_HISTORY;++j)n+=chains[c].slots[slot].state.ir->history[j]!=0.0f;return n;}
 API void pn_detach_large(unsigned c)
 {(void)frost_chain_bind_delay(&chains[c],0);(void)frost_chain_bind_modulation(&chains[c],0);(void)frost_chain_bind_reverb(&chains[c],0);}

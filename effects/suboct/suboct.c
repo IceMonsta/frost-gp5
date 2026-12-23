@@ -5,7 +5,7 @@
 
 static inline __attribute__((always_inline)) float so_flush(float v){return (v<1e-20f && v>-1e-20f)?0.0f:v;}
 #define SO_HYST 0.002f    /* comparator hysteresis */
-/* 4-pole Butterworth low-pass at 200 Hz (44.1 kHz): two RBJ low-pass biquads (Q 0.5412 and 1.3066),
+/* 4-pole Butterworth low-pass at 200 Hz (48 kHz): two RBJ low-pass biquads (Q 0.5412 and 1.3066),
  * transposed direct form II, b2 = b0 and b1 = 2 b0. Literals, not a table: nothing in resident flash. */
 static inline __attribute__((always_inline)) float so_lp(float *z,float x,float b0,float a1,float a2)
 {float y=b0*x+z[0];z[0]=2.0f*b0*x-a1*y+z[1];z[1]=b0*x-a2*y;return y;}
@@ -29,12 +29,12 @@ FROST_HOT FROST_NOINLINE FROST_OVL(suboct) void frost_suboct_block(void *state,c
     for(i=0;i<n;++i){
         float xi=x[i],f,ax,o,d;
         hp+=a_hp*(xi-hp);f=xi-hp;
-        f=so_lp(z,f,0.000197774085f,-1.94791439f,0.948705485f);f=so_lp(z+2,f,0.000200790773f,-1.97762633f,0.978429489f);
+        f=so_lp(z,f,0.000167291672f,-1.95210428f,0.95277345f);f=so_lp(z+2,f,0.000169638165f,-1.97948519f,0.98016374f);
         if(sq<0.0f){if(f>SO_HYST){sq=1.0f;ff1=-ff1;if(ff1>0.0f)ff2=-ff2;}}   /* rising crossing: divide */
         else if(f< -SO_HYST)sq=-1.0f;
         ax=__builtin_fabsf(xi);env+=(ax>env?a_att:a_rel)*(ax-env);
         o=(o1*ff1+o2*ff2)*env;
-        d=o-dcx+0.9995f*dcy;dcx=o;dcy=d;
+        d=o-dcx+0.999540616f*dcy;dcx=o;dcy=d;
         t1+=a_t*(d-t1);t2+=a_t*(t1-t2);
         y[i]=direct*xi+t2;
     }

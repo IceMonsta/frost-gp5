@@ -39,6 +39,9 @@ class QuickPresetTests(unittest.TestCase):
         self.fail(f'not ready, state={c.qp_state()}')
     def setUp(self):
         c=self.lib;c.ge_init();c.qp_hide_quick(0);self.settle();self.assertEqual(c.qp_factory(),1);c.qp_reset_trace()
+    def write_out(self):   # past the wait after a change; the write itself runs in the background
+        for _ in range(8):self.lib.ge_advance(2500);self.lib.ge_tick_draw();self.lib.ge_pump(5)
+        self.settle()
     def load(self,i):
         self.assertEqual(self.lib.ge_flash_load(i),1);self.assertEqual(self.lib.qp_interval(),0);return self.settle()
     def packet(self):
@@ -67,15 +70,15 @@ class QuickPresetTests(unittest.TestCase):
         """beta.11 (user): the selected preset survives a power cycle; one write."""
         c=self.lib;self.load(0);before=c.ge_flash_ops()
         self.load(1);c.ge_tick_draw();self.assertEqual(c.ge_flash_ops(),before)   # not at once
-        c.ge_advance(15000);c.ge_tick_draw();self.settle()
+        self.write_out()
         self.assertGreater(c.ge_flash_ops(),before);self.assertEqual(c.ge_global(6),1)
-        once=c.ge_flash_ops();c.ge_advance(15000);c.ge_tick_draw();self.settle()
+        once=c.ge_flash_ops();self.write_out()
         self.assertEqual(c.ge_flash_ops(),once)
     def test_last_preset_persists_on_save_selection_or_global_exit(self):
         c=self.lib;self.load(0);c.ge_flash_save(0);self.settle();self.assertEqual(c.ge_global(6),0)
-        self.load(1);c.ge_tick_draw();c.ge_advance(15000);c.ge_tick_draw();self.settle();self.assertEqual(c.ge_global(6),1)
+        self.load(1);c.ge_tick_draw();self.write_out();self.assertEqual(c.ge_global(6),1)
         c.ge_reboot();self.settle();self.assertEqual(c.ge_current_preset(),1)
-        self.load(2);c.ge_long_press();settings_nav.leave(c);self.settle();self.assertEqual(c.ge_global(6),2)
+        self.load(2);c.ge_long_press();settings_nav.leave(c);self.write_out();self.assertEqual(c.ge_global(6),2)
         c.ge_reboot();self.settle();self.assertEqual(c.ge_current_preset(),2)
     def test_lost_acceptance_retries_identical_mutation_once(self):
         c=self.lib;c.ge_drop(2,1);self.load(0) # lost probes must not disable fast recall
@@ -97,136 +100,45 @@ class QuickPresetTests(unittest.TestCase):
         struct.pack_into('<I',record,1044,zlib.crc32(record[:1044]))
         self.assertEqual(self.lib.irf_store_write(index,(ct.c_uint8*1048).from_buffer_copy(record)),1)
     def custom_presets(self):
-        c=self.lib;self.custom_cab();c.irf_cab(3,1)
-        c.ge_pump(350);self.assertEqual(c.irf_busy(),0)
-        self.custom_values={}
-        for preset in (25,26):
+        """Presets 25 and 26 on cabinet file 1, 27 on file 2. The controller plays the cabinet: the DSP gets no IR."""
+        c=self.lib;self.custom_cab();self.custom_cab(1,1);self.custom_values={}
+        for preset,cab in ((25,1),(26,1),(27,2)):
+            c.irf_cab(3,cab);c.ge_pump(350);self.assertEqual(c.irf_busy(),0)
             self.assertEqual(c.ge_queue(0,0,preset-23),1);self.settle()
             self.custom_values[preset]=c.ge_raw(0,0)
             self.assertEqual(c.ge_flash_save(preset),1);self.settle()
-        return [c.ge_ir_coefficient(3,i) for i in range(512)]
-    def test_same_custom_ir_fast_recall_preserves_coefficients_and_mirror(self):
-        c=self.lib;want=self.custom_presets();generation=c.qp_ir_generation();c.qp_probe_again()
-        for preset in (25,26,25):
-            c.qp_reset_trace();ticks=self.load(preset)
-            self.assertLessEqual(ticks,12)
+        return {25:1,26:1,27:2}
+    def check_loaded(self,preset,cabs):
+        c=self.lib;self.assertEqual(c.ge_current_preset(),preset);self.assertEqual(c.ge_ir_cab(3),cabs[preset])
+        self.assertEqual(c.ge_raw(0,0),self.custom_values[preset]);self.assertEqual(c.ge_actual_type(3),3)
+    def test_custom_cabinets_recall_in_one_quick_request(self):
+        c=self.lib;cabs=self.custom_presets();generation=c.qp_ir_generation();c.qp_probe_again()
+        for preset in (25,26,27,25,27):
+            c.qp_reset_trace();revision=c.ge_actual_revision();ticks=self.load(preset);self.assertLessEqual(ticks,12)
+            c.ge_pump(350)                                   # no delayed coefficient transaction after ready
             self.assertEqual((c.qp_count(0),c.qp_count(2),c.qp_count(3)),(1,0,0))
-            self.assertEqual(self.packet()[L.QUICK_MASK_AT],1<<3)
-            self.assertEqual(c.ge_raw(0,0),self.custom_values[preset])
-            c.ge_pump(350)  # no delayed coefficient transaction after ready
-            self.assertEqual(c.qp_count(3),0)
+            self.assertEqual(c.ge_actual_revision(),revision+1);self.check_loaded(preset,cabs)
             self.assertEqual(c.qp_ir_generation(),generation)
-            self.assertEqual([c.ge_ir_coefficient(3,i) for i in range(512)],want)
-    def test_replaced_custom_ir_still_reloads_and_then_reuses_it(self):
-        c=self.lib;self.custom_presets();self.custom_cab(0,1)
-        c.qp_reset_trace();self.load(25);c.ge_pump(350)
-        self.assertEqual(c.qp_count(2),0);self.assertGreater(c.qp_count(3),0)
-        self.assertEqual(c.ge_ir_coefficient(3,0),0)
-        self.assertGreater(c.ge_ir_coefficient(3,1),0.9)
-        c.qp_reset_trace();self.load(26);c.ge_pump(350)
-        self.assertEqual((c.qp_count(0),c.qp_count(2),c.qp_count(3)),(1,0,0))
     def test_old_quick_dsp_without_retain_capability_uses_established_transfer(self):
-        c=self.lib;want=self.custom_presets();c.qp_old_capabilities();c.qp_reset_trace()
+        c=self.lib;cabs=self.custom_presets();c.qp_old_capabilities();c.qp_reset_trace()
         self.load(25);c.ge_pump(350)
-        self.assertEqual(c.qp_count(0),0);self.assertGreater(c.qp_count(2),0)
-        self.assertGreater(c.qp_count(3),0)
-        self.assertEqual([c.ge_ir_coefficient(3,i) for i in range(512)],want)
+        self.assertEqual(c.qp_count(0),0);self.assertGreater(c.qp_count(2),0);self.check_loaded(25,cabs)
     def test_first_probe_without_capability_falls_back_before_mutation(self):
-        c=self.lib;want=self.custom_presets();c.qp_probe_again();c.qp_reset_trace()
+        c=self.lib;cabs=self.custom_presets();c.qp_probe_again();c.qp_reset_trace()
         self.assertEqual(c.ge_flash_load(25),1);c.qp_old_probe_reply();self.settle();c.ge_pump(350)
-        self.assertEqual(c.qp_count(0),0);self.assertGreater(c.qp_count(2),0)
-        self.assertGreater(c.qp_count(3),0)
-        self.assertEqual([c.ge_ir_coefficient(3,i) for i in range(512)],want)
-    def test_reused_custom_and_builtin_ir_share_one_fast_recall(self):
-        c=self.lib;want=self.custom_presets()
-        self.assertEqual(c.ge_type_change(4,3),1);self.settle();c.ge_pump(350)
-        self.assertEqual(c.ge_flash_save(27),1);self.settle()
-        generation=c.qp_ir_generation();c.qp_reset_trace();self.load(27);c.ge_pump(350)
-        self.assertEqual((c.qp_count(0),c.qp_count(2),c.qp_count(3)),(1,0,0))
-        self.assertEqual(c.qp_ir_generation(),generation)
-        self.assertEqual([c.ge_ir_coefficient(3,i) for i in range(512)],want)
-        self.assertEqual(c.ge_actual_type(4),3)
-    def two_custom_cabinets(self):
-        c=self.lib;a=self.custom_presets();self.custom_cab(1,1)
-        c.irf_cab(3,2);c.ge_pump(350)
-        self.assertEqual(c.irf_busy(),0)
-        b=[c.ge_ir_coefficient(3,i) for i in range(512)]
-        self.assertNotEqual(a,b)
-        self.assertEqual(c.ge_flash_save(27),1);self.settle()
-        return {25:a,26:a,27:b}
-    def test_different_irs_use_fast_route_then_upload_the_new_cabinet(self):
-        c=self.lib;expected=self.two_custom_cabinets();c.qp_probe_again()
-        for preset in (25,27,26,27):
-            c.qp_reset_trace();revision=c.ge_actual_revision();self.load(preset);c.ge_pump(350)
-            self.assertEqual(c.qp_count(0),1)
-            self.assertEqual(c.qp_count(2),0)  # no multi-frame legacy preset transfer
-            self.assertGreater(c.qp_count(3),0)  # changed coefficients still transfer
-            self.assertEqual(c.ge_actual_revision(),revision+1)
-            self.assertEqual([c.ge_ir_coefficient(3,i) for i in range(512)],expected[preset])
-
-    def start_ir_load_until(self,preset,phase):
-        c=self.lib;self.assertEqual(c.ge_flash_load(preset),1)
-        for _ in range(400):
-            if c.qp_ir_phase()==phase and (phase!=2 or c.qp_ir_next()>=40):return
-            c.qp_step()
-        self.fail(f'IR phase {phase} not reached: {c.qp_ir_phase()}')
-    def wait_for_ir_idle(self):
-        c=self.lib
-        for _ in range(400):
-            if not c.irf_busy() and c.qp_ir_phase()==0:return
-            c.qp_step()
-        self.fail('IR load did not finish')
-    def wait_for_selected_preset(self,preset):
-        c=self.lib
-        for i in range(150):
-            if c.ge_current_preset()==preset:return i
-            c.qp_step()
-        self.fail('new selection blocked behind old IR load')
-    def test_new_midi_preset_cancels_obsolete_ir_load_at_each_stage(self):
-        c=self.lib
-        for phase in (1,2,4,5,6,3):  # fade, receive, validate, expand, prepare, restore
-            with self.subTest(phase=phase):
-                self.setUp();expected=self.two_custom_cabinets();c.qp_reset_trace()
-                self.start_ir_load_until(25,phase);writes=c.qp_count(4)
-                c.ge_midi(12,0xc0,27,0)
-                self.wait_for_selected_preset(27)
-                self.assertEqual(c.qp_count(4),writes)  # no obsolete data after new request
-                self.settle();c.ge_pump(350)
-                if phase not in (6,3):self.assertGreater(c.qp_count(5),0)  # valid CLEAR/restore handoff
-                else:self.assertEqual(c.qp_count(5),0)  # finish already-validated IR
-                self.assertEqual(c.qp_pending_preset(),255)
-                self.assertEqual([c.ge_ir_coefficient(3,i) for i in range(512)],expected[27])
-                self.assertEqual(c.ge_dsp_global(1),0)  # bypass restored
-    def test_latest_request_wins_during_cancellation_and_lost_reply(self):
-        c=self.lib;expected=self.two_custom_cabinets();c.qp_reset_trace()
-        self.start_ir_load_until(25,2);writes=c.qp_count(4)
-        c.ge_midi(12,0xc0,26,0);c.irf_lost_reply(1);c.qp_step()
-        c.ge_midi(12,0xc0,27,0)
-        self.wait_for_selected_preset(27);self.assertEqual(c.qp_count(4),writes)
-        self.settle();c.ge_pump(350)
-        self.assertEqual(c.ge_current_preset(),27)
-        self.assertEqual([c.ge_ir_coefficient(3,i) for i in range(512)],expected[27])
-        self.assertEqual(c.ge_dsp_global(1),0)
-    def test_pedal_preset_navigation_queues_during_ir_load(self):
-        c=self.lib
-        for control in ('foot','para'):
-            with self.subTest(control=control):
-                self.setUp();expected=self.two_custom_cabinets()
-                self.start_ir_load_until(25,2);c.qp_preset_home()
-                if control=='foot':
-                    c.ge_foot();c.ge_foot()
-                    self.assertEqual(c.qp_pending_preset(),27)  # 25 -> queued 26 -> queued 27
-                else:
-                    # 2026-12-05 redesign: a PARA turn on the preset card moves into the chain (the card sits before
-                    # block 1) and queues no preset; presses wait for the IR load. The list then loads 27.
-                    c.ge_turn(1);self.assertEqual(c.qp_pending_preset(),255);c.ge_turn(-1);self.assertEqual(c.ge_view(),12)
-                    self.wait_for_ir_idle()
-                    c.ge_press();self.assertEqual(c.ge_view(),3)                  # PRESETS, on 25
-                    c.ge_turn(1);c.ge_turn(1);c.ge_press();self.assertEqual(c.ge_view(),4)   # PRESET_CONFIRM for 27
-                    c.ge_turn(1);c.ge_press()                                   # LOAD
-                self.wait_for_selected_preset(27);self.settle();c.ge_pump(350)
-                self.assertEqual(c.ge_current_preset(),27)
-                self.assertEqual([c.ge_ir_coefficient(3,i) for i in range(512)],expected[27])
+        self.assertEqual(c.qp_count(0),0);self.assertGreater(c.qp_count(2),0);self.check_loaded(25,cabs)
+    def test_new_midi_preset_during_a_recall_wins(self):
+        c=self.lib;cabs=self.custom_presets()
+        for steps in range(0,10):
+            with self.subTest(steps=steps):
+                self.load(26);self.assertEqual(c.ge_flash_load(25),1)
+                for _ in range(steps):c.qp_step()
+                c.ge_midi(12,0xc0,26,0);c.ge_midi(12,0xc0,27,0)
+                for _ in range(150):
+                    c.qp_step()
+                    if c.ge_current_preset()==27 and c.ge_ready():break
+                c.ge_pump(350);self.assertEqual(c.qp_pending_preset(),255);self.check_loaded(27,cabs)
+                self.assertEqual(c.ge_dsp_global(1),0)       # the chain is not left bypassed
 
     def test_retain_mask_cannot_reuse_a_non_ir_slot(self):
         c=self.lib;self.load(0);q=bytearray(self.packet())

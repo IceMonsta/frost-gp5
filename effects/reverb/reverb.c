@@ -44,7 +44,7 @@ FROST_HOT float frost_reverb_sample(FrostReverb *s,float input,const float *p)
 FROST_HOT static float reverb_sample_hq(FrostReverb *s,float input,const float *p)
 {
     unsigned i,off[FROST_REVERB_LINES],offset=0;
-    float dry=input,a=1.0f-0.95f*p[1],fb[4],f[4],wet;
+    float dry=input,a=frost_reverb_damp(p[1]),fb[4],f[4],wet;
     for(i=0;i<FROST_REVERB_LINES;++i){off[i]=offset;offset+=frost_reverb_lengths[i];}
     input=frost_reverb_send(s->model.z,input);
     frost_reverb_comb_gains(&s->model.z[6],p[0]);
@@ -75,7 +75,7 @@ FROST_HOT static float reverb_sample_hq(FrostReverb *s,float input,const float *
 /* QUALITY HQ block form (full rate). */
 FROST_HOT FROST_REVERB_FLOAT_AUDIO static void reverb_block_hq(FrostReverb *s,const float *in,float *out,unsigned n,const float (*p)[4]);
 FROST_HOT FROST_REVERB_FLOAT_AUDIO static void reverb_block_half(FrostReverb *s,const float *in,float *out,unsigned n,const float (*p)[4]);
-/* QUALITY STD block form (half rate, see below): the FDN runs at 22,050 Hz
+/* QUALITY STD block form (half rate, see below): the FDN runs at 24,000 Hz
  * in the first half of each existing line partition. The diffusers and the
  * send HP stay at full rate; the decimated excitation feeds the network
  * (run with dry = decimated input and level 1, so wet = output - decimated
@@ -83,7 +83,7 @@ FROST_HOT FROST_REVERB_FLOAT_AUDIO static void reverb_block_half(FrostReverb *s,
  * (9 (h2+h1) - (h3+h0)) / 16 of the newest four half-rate wet samples.
  * State: z[24] phase, z[25..26] previous full-rate inputs, z[27..29] the
  * last three half-rate wet samples. Any chunking gives the same result. */
-/* QUALITY STD block form (half rate, 22,050 Hz): the FDN runs in the first
+/* QUALITY STD block form (half rate, 24,000 Hz): the FDN runs in the first
  * half of each existing line partition; diffusers and send HP stay at full
  * rate. The decimated excitation feeds the network (run with dry =
  * decimated input and level 1, so wet = output - decimated input), and the
@@ -118,7 +118,7 @@ FROST_HOT FROST_REVERB_FLOAT_AUDIO static void reverb_block_half(FrostReverb *s,
              * of half sample k is 2k+1 */
             for(k=0;k<m;++k){
                 float dry=xd[k],input=dry,wet,fb[4],f[4];
-                float a0=1.0f-0.95f*p[2u*k+1u][1];
+                float a0=frost_reverb_damp(p[2u*k+1u][1]);
                 float a=1.0f-(1.0f-a0)*(1.0f-a0); /* two full-rate steps per half-rate sample: same corner in Hz */
                 {float gf[4];unsigned ci;frost_reverb_comb_gains(&s->model.z[6],p[2u*k+1u][0]);for(ci=0;ci<FROST_REVERB_COMBS;++ci)gf[ci]=s->model.z[7u+ci];frost_reverb_half_gains(&s->model.z[13],p[2u*k+1u][0],gf);for(ci=0;ci<FROST_REVERB_COMBS;++ci)gh[ci]=s->model.z[14u+ci];}
                 float snd=frost_reverb_half_coeff(180.0f);
@@ -157,7 +157,7 @@ FROST_HOT FROST_REVERB_FLOAT_AUDIO static void reverb_block_half(FrostReverb *s,
             unsigned pi=s->model.z[24]!=0.0f?0u:1u;
             for(k=0;k<m;++k){
                 float dry=xd[k],input=dry,wet,fb[4],f[4];
-                float a0=1.0f-0.95f*p[pi][1];
+                float a0=frost_reverb_damp(p[pi][1]);
                 float a=1.0f-(1.0f-a0)*(1.0f-a0); /* two full-rate steps per half-rate sample: same corner in Hz */
                 {float gf[4];unsigned ci;frost_reverb_comb_gains(&s->model.z[6],p[pi][0]);for(ci=0;ci<FROST_REVERB_COMBS;++ci)gf[ci]=s->model.z[7u+ci];frost_reverb_half_gains(&s->model.z[13],p[pi][0],gf);for(ci=0;ci<FROST_REVERB_COMBS;++ci)gh[ci]=s->model.z[14u+ci];}
                 float snd=frost_reverb_half_coeff(180.0f);
@@ -235,7 +235,7 @@ FROST_HOT FROST_REVERB_FLOAT_AUDIO static void reverb_block_hq(FrostReverb *s,co
     for(i=0;i<FROST_REVERB_COMBS;++i)damped[i]=s->damped[i];
     for(k=0;k<n;++k){
         float dry=in[k],input=dry,wet,fb[4],f[4];
-        float a=1.0f-0.95f*p[k][1];
+        float a=frost_reverb_damp(p[k][1]);
             input=frost_reverb_send(s->model.z,input);
         frost_reverb_comb_gains(&s->model.z[6],p[k][0]);
         {const float ap_gain[2]={0.6f,-0.6f};unsigned j;

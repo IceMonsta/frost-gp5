@@ -77,7 +77,7 @@ class PresetReadTests(unittest.TestCase):
         p=struct.pack('<HH8I',0x7f40,36,1,9001,2,2,0,0,0xffffffff,0);self.exchange(p)
         _,w=download(self.exchange);self.assertEqual(w[L.PW_ENABLED],0)
     def test_changed_revision_rejects_partial_capture_and_final_descriptor(self):
-        for point in (2,80,L.reads(L.PRESET_WORDS)):
+        for point in (2,L.reads(L.PRESET_WORDS)//2,L.reads(L.PRESET_WORDS)):
             self.lib.protocol_init();calls=0
             def exchange(p):
                 nonlocal calls
@@ -114,7 +114,7 @@ class PresetReadTests(unittest.TestCase):
     def test_read_at_exhausted_revision_and_random_access_retry(self):
         c=self.lib;c.protocol_set_revision(0xffffffff);revision,w=download(self.exchange)
         self.assertEqual(revision,0xffffffff);self.assertEqual(w,self.native())
-        for i in (1070,0,559,46,1070):
+        for i in (L.PRESET_WORDS-1,0,L.PRESET_WORDS//2,46,L.PRESET_WORDS-1):
             p=request(2,READ,revision,i);a=self.exchange(p);self.assertEqual(self.exchange(p),a)
             r=decode(a);n=min(5,L.PRESET_WORDS-i);self.assertEqual(r['data'][:n],w[i:i+n]);self.assertEqual(r['data'][n:],(0,)*(5-n))
     def test_malformed_frames_operations_revisions_offsets_and_inplace_unaligned(self):
@@ -147,7 +147,7 @@ class PresetReadTests(unittest.TestCase):
         def exchange(p):
             nonlocal calls
             calls+=1
-            if calls==100:self.lib.protocol_init()
+            if calls==L.reads(L.PRESET_WORDS)//2:self.lib.protocol_init()
             return self.exchange(p)
         with self.assertRaises(ValueError):download(exchange)
         self.assertEqual(download(self.exchange)[1],self.native())

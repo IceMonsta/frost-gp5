@@ -85,14 +85,14 @@ class ControlServiceTests(unittest.TestCase):
         """A6: a heavy chain leaves little idle time; a ready frame waits for a block whose
         total leaves the reserve, and after 24 blocks of waiting it runs regardless."""
         request=frame(b'\x40\x7f\x24\0'+bytes(32))
-        self.c.cs_total(270000)                                 # 8.5k cycles of gap: no room
+        self.c.cs_total(247300)                                 # 8.5k cycles of gap: no room
         self.feed(request)
         self.step();self.assertEqual(self.c.cs_value(3),40)    # CRC progress is not held back
         for _ in range(24):self.step()
         self.assertEqual((self.c.cs_value(0),self.c.cs_value(13),self.c.cs_value(14)),(0,24,0))
         self.step();self.assertEqual((self.c.cs_value(0),self.c.cs_value(14)),(1,1))   # forced once
         self.feed(request);self.step()
-        self.c.cs_total(250000);self.step()                     # 28k of gap: dispatches at once
+        self.c.cs_total(227300);self.step()                     # 28k of gap: dispatches at once
         self.assertEqual((self.c.cs_value(0),self.c.cs_value(14)),(2,1))
 
     def test_report_also_waits_for_room(self):

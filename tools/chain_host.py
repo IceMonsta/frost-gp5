@@ -1,4 +1,4 @@
-"""Offline binding to the exact experimental C effect chain, fixed 44.1 kHz."""
+"""Offline binding to the exact experimental C effect chain, fixed 48.0 kHz."""
 import ctypes as ct
 import os
 from host import ROOT,build

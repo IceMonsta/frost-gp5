@@ -1,8 +1,8 @@
 #ifndef FROST_TAPE_H
 #define FROST_TAPE_H
 #include "../delay/delay.h"
-/* TAPE: mono tape echo. QUALITY (parameter 7, after TAIL): 0 = HQ, the echo at 22,050 Hz with a
- * two-pole AGE low-pass; 1 = STD, the echo at 11,025 Hz (two poles at 3.8 kHz in, each pair's
+/* TAPE: mono tape echo. QUALITY (parameter 7, after TAIL): 0 = HQ, the echo at 24,000 Hz with a
+ * two-pole AGE low-pass; 1 = STD, the echo at 12,000 Hz (two poles at 3.8 kHz in, each pair's
  * mean, linear interpolation and one pole at 5 kHz out, as LOFI) with a one-pole AGE low-pass:
  * a darker, vintage top for about half the DSP. A QUALITY change restarts the tape (empty). */
 typedef struct {

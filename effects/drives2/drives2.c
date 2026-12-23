@@ -129,9 +129,9 @@ static inline __attribute__((always_inline)) float hm2_step(FrostDrive2 *s,float
         v=frost_lp(&s->z[2],v,frost_onepole(7000.0f));
         v=0.5f*frost_hard_clip_aa(&s->z[3],v*g*2.0f);
         v=frost_lp(&s->z[5],v,frost_onepole(6500.0f));
-        v=d2_peak(&s->z[6],v,-0.999898505f,0.985727483f,kl);    /* 100 Hz, 1.4 oct */
-        v=d2_peak(&s->z[8],v,-0.989867473f,0.913517803f,kh);    /* 1 kHz, 0.9 oct */
-        v=d2_peak(&s->z[10],v,-0.951276412f,0.818693450f,kh);   /* 2.2 kHz, 0.9 oct */
+        v=d2_peak(&s->z[6],v,-0.999914328f,0.986879553f,kl);    /* 100 Hz, 1.4 oct */
+        v=d2_peak(&s->z[8],v,-0.991444861f,0.920272465f,kh);    /* 1 kHz, 0.9 oct */
+        v=d2_peak(&s->z[10],v,-0.958819735f,0.832267771f,kh);   /* 2.2 kHz, 0.9 oct */
         v=frost_lp(&s->z[13],v,frost_onepole(9000.0f));
         v=frost_hp(&s->z[12],v,frost_onepole(20.0f));
         return d2_out(ob*v*lv);
@@ -167,7 +167,7 @@ static inline __attribute__((always_inline)) float fz2_step(FrostDrive2 *s,float
             if(v<0.0f)v*=0.6f;
             v=0.7f*frost_germanium_clip_aa(&s->z[2],v*(4.0f/0.7f));
             v=frost_lp(&s->z[3],v,frost_onepole(5000.0f));
-            if(mode==2u)v=1.6f*d2_peak(&s->z[4],v,-0.995030775f,0.889916816f,0.31622777f);   /* 700 Hz, 1.6 oct */
+            if(mode==2u)v=1.6f*d2_peak(&s->z[4],v,-0.995804928f,0.898423723f,0.31622777f);   /* 700 Hz, 1.6 oct */
         }
         v+=(gb-1.0f)*frost_lp(&s->z[6],v,frost_onepole(120.0f));
         v+=(gt-1.0f)*frost_hp(&s->z[7],v,frost_onepole(2500.0f));

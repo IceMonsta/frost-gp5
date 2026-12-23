@@ -34,7 +34,7 @@ class AmpHeadTests(unittest.TestCase):
         c = self.c
         self.assertEqual(c.lib_effect_count(), 117)
         self.assertEqual(c.lib_state_bytes(), 160)   # SHIMMER sets the shared state size (denser tail, 2026-12-12)
-        d = json.loads((ne.ROOT/'web/effects.json').read_text())
+        d = json.loads((ne.ROOT/'web/effects-48k.json').read_text())
         self.assertEqual(d['picker'][7], list(HEADS)+[61,85,33])   # beta.14: SL-100 after the seven heads, then BASSAMP, then NAM
         self.assertEqual(d['effects']['33']['short'], 'NAM')
         for t in HEADS:
@@ -55,9 +55,9 @@ class AmpHeadTests(unittest.TestCase):
                 self.assertGreater(ne.rms([p-q for p,q in zip(a,b)]), .025)
 
     def test_gain_creates_harmonics_and_jc_is_clean_at_default(self):
-        x = ne.sine(220, n=22050, a=.2)
+        x = ne.sine(220, n=24000, a=.2)
         def distortion(y):
-            y=y[11025:]
+            y=y[12000:]
             return sum(tone_amp(y, f) for f in (440,660,880,1100))/max(tone_amp(y,220),1e-9)
         for t in HEADS:
             lo = distortion(self.render(t,x,{0:0}))
@@ -86,8 +86,8 @@ class AmpHeadTests(unittest.TestCase):
         for t in HEADS:
             for p in (5,6):self.assertEqual(max(map(abs,self.render(t,x,{p:0}))),0)
             self.assertEqual(max(map(abs,self.render(t,[0.0]*4096))),0)
-            y=self.render(t,[.5]+[0.0]*44100)
-            self.assertLess(max(map(abs,y[-4410:])),1e-6)
+            y=self.render(t,[.5]+[0.0]*48000)
+            self.assertLess(max(map(abs,y[-4800:])),1e-6)
 
     def test_control_extremes_and_random_edits_remain_bounded(self):
         rng=random.Random(5150)

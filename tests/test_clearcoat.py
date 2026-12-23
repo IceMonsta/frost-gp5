@@ -8,7 +8,7 @@ sys.path.insert(0,str(ROOT/'tools'))
 from host import build
 CLEARCOAT=75;TAPE=42;RV6=19
 SELECT,MIX,TAIL,QUALITY=0,1,2,3   # QUALITY 0 STD (22,050 Hz core, default), 1 HQ (44,100 Hz)
-FS=44100
+FS=48000
 CLEAR=16*64            # the ring is cleared over the first 16 blocks (no wet meanwhile)
 SRC=(ROOT/'effects/clearcoat/clearcoat.c').read_text()
 def tables():
@@ -34,7 +34,7 @@ def reference(x,sel,mix):
         mm=.75*a[0]+.25*pm;pm=a[0];a[0]=mm
         h=.5*sum(a);fb=[2/3*(v-h) for v in a];wet=2*h
         wet=max(-1.,min(1.,wet))
-        st[0]=.75*st[0]+.001*wet;st[1]=.75*st[1]+st[0];st[2]=.75*st[2]+st[1];st[3]=.75*st[3]+st[2]
+        st[0]=.767737114*st[0]+.000745005088*wet;st[1]=.767737114*st[1]+st[0];st[2]=.767737114*st[2]+st[1];st[3]=.767737114*st[3]+st[2]
         wet-=st[3];out.append(xi+mix*(wet-xi))
     return out
 class ClearcoatTests(unittest.TestCase):
@@ -61,7 +61,7 @@ class ClearcoatTests(unittest.TestCase):
         self.assertEqual(c.lib_category(CLEARCOAT),c.lib_category(RV6))         # REVERB
         self.assertEqual(c.lib_effect_count(),117)
     def test_catalog(self):
-        d=json.loads((ROOT/'web/effects.json').read_text());e=d['effects'][str(CLEARCOAT)]
+        d=json.loads((ROOT/'web/effects-48k.json').read_text());e=d['effects'][str(CLEARCOAT)]
         self.assertEqual(e['short'],'CLEARCOAT');self.assertEqual(e['name'],'CLEARCOAT ROOM')
         self.assertEqual([p['name'] for p in e['params']],['SELECT','MIX','TAIL','QUALITY'])
         self.assertEqual(len(e['params'][0]['labels']),17);self.assertEqual(e['params'][2]['labels'],['OFF','ON']);self.assertEqual(e['params'][3]['labels'],['STD','HQ'])

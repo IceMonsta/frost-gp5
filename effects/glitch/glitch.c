@@ -5,8 +5,8 @@
 #include "../../engine/overlay_far_on.h"
 
 #define GL_LEN FROST_MOD_PCM        /* 2,304 half-rate samples: not a power of two, wrapped by compare */
-#define GL_EDGE (1.0f/132.0f)       /* HOLD on / off: 3 ms */
-typedef char GlSizeFits[(1985u<=GL_LEN)?1:-1];   /* 90 ms */
+#define GL_EDGE (1.0f/144.0f)       /* HOLD on / off: 3 ms */
+typedef char GlSizeFits[(2160u<=GL_LEN)?1:-1];   /* 90 ms */
 
 /* Nothing is cleared: only samples recorded after the reset are ever read. */
 void frost_glitch_reset(FrostGlitch *s)
@@ -16,11 +16,11 @@ FROST_HOT FROST_NOINLINE FROST_OVL(glitch) void frost_glitch_block(void *state,c
 {
     FrostGlitch *s=(FrostGlitch *)state;int16_t *b=s->ring->line.pcm;unsigned i;
     const unsigned hold=p[0]>=0.5f;
-    const unsigned size=(unsigned)(22.05f*frost_clampf(p[1],8.0f,90.0f)+0.5f);   /* SIZE in half-rate samples */
+    const unsigned size=(unsigned)(FROST_HALF_KHZ*frost_clampf(p[1],8.0f,90.0f)+0.5f);   /* SIZE in half-rate samples */
     const float v=frost_clampf(p[2],0.0f,100.0f),
         step=0.5f*(v<48.0f?frost_exp2((v-48.0f)*(1.0f/48.0f)):v>52.0f?frost_exp2((v-52.0f)*(1.0f/48.0f)):1.0f),   /* PITCH */
         mix=frost_clampf(p[4],0.0f,100.0f)*0.01f,
-        ramp=1.0f/(size<264u?0.25f*(float)size:66.0f);                             /* the window's edges */
+        ramp=1.0f/(size<288u?0.25f*(float)size:72.0f);                             /* the window's edges */
     const int move=(int)(frost_clampf(p[3],0.0f,100.0f)*0.0025f*(float)size);        /* SLIP, a pass */
     float x1=s->x1,pos=s->pos,g=s->g;
     int off=s->off,dir=s->dir;

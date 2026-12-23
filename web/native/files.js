@@ -16,8 +16,7 @@ const le32 = v => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255]
 export const cleanName = text => text.trim().replace(/[^ -~]/gu, '?').slice(0, NAME).trim();
 
 export function makeHeader(kind, slot, sequence, name, data) {
-  const { code, slots, most } = KINDS[kind];
-  if (!(slot >= 1 && slot <= slots)) throw new Error(`Slots are 1 to ${slots}`);
+  const { code, most } = KINDS[kind];
   if (!data.length || data.length % 4 || data.length > most) throw new Error('This file does not fit a slot');
   const head = new Uint8Array(HEADER), d = new DataView(head.buffer);
   [MAGIC, sequence, code | slot << 8 | VERSION << 16, data.length, crc32(data)].forEach((v, i) => d.setUint32(4 * i, v, true));
@@ -35,9 +34,13 @@ export function parseHeader(kind, slot, head) {
   return { sequence: u(1), length: u(3), crc: u(4), name: new TextDecoder().decode(end < 0 ? text : text.subarray(0, end)) };
 }
 
+/** Frost itself keeps only captures here, in all of the place: its cabs are the IR files (store.js irs). */
+export const CAPTURES = 55;
+
 export class NativePedal {
   /** files: a PedalFiles (../pedal.js), whose commands are asked again after a lost reply. */
-  constructor(files, wait = ms => new Promise(resolve => setTimeout(resolve, ms))) { this.files = files; this.wait = wait; }
+  constructor(files, wait = ms => new Promise(resolve => setTimeout(resolve, ms))) { this.files = files; this.wait = wait; this.end = END; }
+  slots(kind) { return KINDS[kind].slots; }
 
   /** Throws unless the pedal runs the native NAM firmware with this file storage. */
   async check() {
@@ -56,7 +59,7 @@ export class NativePedal {
 
   /** Both banks of a slot, the current file first. */
   async banks(kind, slot) {
-    const { slots, base, bank } = KINDS[kind];
+    const { base, bank } = KINDS[kind], slots = this.slots(kind);
     if (!(slot >= 1 && slot <= slots)) throw new Error(`Slots are 1 to ${slots}`);
     const found = [];
     for (const n of [0, 1]) {
@@ -66,23 +69,35 @@ export class NativePedal {
     return found.sort((a, b) => (b.held?.sequence ?? -1) - (a.held?.sequence ?? -1));
   }
 
-  /** Names by slot number, for the slots in use. */
-  async list(kind) {
-    const names = new Map();
-    for (let slot = 1; slot <= KINDS[kind].slots; slot++) {
+  /** The files in use, by slot number: { name, crc, length, sequence }. */
+  async entries(kind) {
+    const found = new Map();
+    for (let slot = 1; slot <= this.slots(kind); slot++) {
       const [{ held }] = await this.banks(kind, slot);
-      if (held) names.set(slot, held.name);
+      if (held) found.set(slot, held);
     }
-    return names;
+    return found;
+  }
+
+  /** Names by slot number, for the slots in use. */
+  async list(kind) { return new Map([...await this.entries(kind)].map(([slot, held]) => [slot, held.name])); }
+
+  /** One stored file as { name, data, crc }, or null when the slot is empty. */
+  async get(kind, slot) {
+    const [{ address, held }] = await this.banks(kind, slot);
+    if (!held) return null;
+    const data = await this.files.read(address + HEADER, held.length);
+    if (crc32(data) !== held.crc) throw new Error(`${held.name} is damaged on the pedal. Load the original file again.`);
+    return { name: held.name, data, crc: held.crc };
   }
 
   async erase(kind, address) {
-    if (address < BASE || address + KINDS[kind].bank > END) throw new Error('Outside the file storage');
+    if (address < BASE || address + KINDS[kind].bank > this.end) throw new Error('Outside the file storage');
     for (let at = address; at < address + KINDS[kind].bank; at += SECTOR) await this.files.erase(at);
   }
 
   async program(address, data, progress = () => {}) {
-    if (address < BASE || address + data.length > END) throw new Error('Outside the file storage');
+    if (address < BASE || address + data.length > this.end) throw new Error('Outside the file storage');
     for (let at = 0; at < data.length; at += CHUNK) {
       await this.files.program(address + at, data.subarray(at, at + CHUNK));
       progress(Math.min(1, (at + CHUNK) / data.length));
@@ -123,4 +138,9 @@ export class NativePedal {
     for (let i = 0; i < 50 && state & 1; i++) { await this.wait(100); state = (await this.values())[STATE]; }
     if (state & (1 | 2 << value)) throw new Error('The pedal refused this file. The sound before it plays on.');
   }
+}
+
+export class CaptureFiles extends NativePedal {
+  constructor(files, wait) { super(files, wait); this.end = 0x13c000; }
+  slots() { return CAPTURES; }
 }

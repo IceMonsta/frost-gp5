@@ -1,13 +1,24 @@
+/* The recording and playback half of the output, with the audio link's real state at its real addresses (Linux). */
+#define _GNU_SOURCE 1
+#include <stdint.h>
+#include <sys/mman.h>
+__asm__(".macro dmb x:vararg\n.endm");
 #define FROST_USB_AUDIO 1
 #define FROST_IR_LINK 1
-#define FROST_IRL_HOST 1
-#define REG(a) 0u
+#define REG(a) (*(volatile uint32_t *)(uintptr_t)(a))
 #include "line_host.c"
+/* The shared RAM and the registers the link touches; 0 if the computer has something there. */
+API int media_map(void)
+{
+    static const uintptr_t at[]={0x1001E000u,0x4000C000u,0x40020000u,0xE0001000u};static int done;unsigned i;
+    for(i=0;!done && i<4u;++i)
+        if(mmap((void *)at[i],0x2000,PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED_NOREPLACE,-1,0)!=(void *)at[i])return 0;
+    done=1;return 1;
+}
 API void media_render(float l,float r,unsigned frame,unsigned off,unsigned valid,unsigned volume)
 {
     int32_t left[64],right[64];unsigned i;FrostIrlState *s=FROST_IRL;
-    s->frame_ok=valid;s->rxoff=4;s->usb_direct_off=off;
-    frost_irl_host_rx[1+FROST_IRL_W_INFO]=(int32_t)off;
+    s->frame_ok=valid;s->usb_direct_off=off;
     for(i=0;i<64;++i){left[i]=frost_output_pack(l);right[i]=frost_output_pack(r);
         FROST_MEDIA_PLAY[i]=frame;}
     fw_output_block(left,right,left_buffer+1,right_buffer+1,volume);
@@ -23,6 +34,7 @@ API void media_render_dry(float l,float r,int in_a,int in_b,unsigned half)
 }
 API unsigned media_recorded(unsigned i){return FROST_MEDIA_RECORD[i];}
 API int media_right(unsigned i){return (int32_t)right_buffer[i+1];}
-
-API void media_dma_sentinel(void){for(unsigned i=0;i<FROST_IRL_BYTES/4u;++i)frost_irl_host_tx[i]=(int32_t)0xdeadbeefu;}
-API unsigned media_dma_word(unsigned i){return (uint32_t)frost_irl_host_tx[i];}
+/* Both frames of the exchange: one may be on the wire while a block is recorded. */
+API void media_dma_sentinel(void){for(unsigned i=0;i<FROST_NAM_BUFFER/4u;++i)frost_nam_tx(0)[i]=frost_nam_tx(1)[i]=0xdeadbeefu;}
+API unsigned media_dma_untouched(void)
+{for(unsigned i=0;i<FROST_NAM_BUFFER/4u;++i)if(frost_nam_tx(0)[i]!=0xdeadbeefu || frost_nam_tx(1)[i]!=0xdeadbeefu)return 0;return 1;}

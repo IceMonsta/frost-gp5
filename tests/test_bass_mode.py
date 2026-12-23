@@ -13,7 +13,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
 from host import build
-FS=44100;F=ct.POINTER(ct.c_float)
+FS=48000;F=ct.POINTER(ct.c_float)
 # type: (crossover Hz, output low-pass Hz or 0), as in each model's BASS constants
 DRIVES={9:(160,0),10:(160,0),11:(160,0),12:(160,0),13:(170,0),15:(180,5000),16:(180,5000),43:(200,5000),
         56:(200,5000),62:(160,0),63:(200,5000),64:(200,5000),65:(200,5000),76:(200,5000),81:(200,5000),88:(160,0)}
@@ -70,7 +70,7 @@ class BassModeTests(unittest.TestCase):
         self.assertEqual(self.c.bm_render(t,pp,len(p),a,y,n,chunk),1,(t,chunk));return y
 
     def test_instr_is_the_last_parameter_and_defaults_to_gtr(self):
-        c=self.c;cat=json.loads((ROOT/'web/effects.json').read_text())['effects']
+        c=self.c;cat=json.loads((ROOT/'web/effects-48k.json').read_text())['effects']
         for t in INSTR_TYPES:
             n=c.lib_parameter_count(t);self.assertLessEqual(n,10,t)
             self.assertEqual(c.lib_parameter_name(t,n-1),b'INSTR',t)

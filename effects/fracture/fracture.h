@@ -20,7 +20,7 @@
  *    the derivative of -w(v) cos(v) + (1 - THRESH) max(|v| - pi/2, 0), with
  *    w = 1 inside and THRESH outside (continuous: cos(pi/2) = 0), averaged
  *    over each pair of samples, so the fold's high harmonics alias far less
- *    at 44.1 kHz. The stages before the fold are smooth and run plain.
+ *    at 48 kHz. The stages before the fold are smooth and run plain.
  *  - TONE (a one-pole low-pass, 1.5 to 12 kHz, as CLIPPER) and a fixed
  *    makeup on the wet so LEVEL 50 is near the dry guitar's loudness.
  *  - without the original's floating-point dither.

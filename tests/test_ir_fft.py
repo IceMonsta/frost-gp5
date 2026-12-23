@@ -7,7 +7,7 @@ import sys
 import unittest
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
-from host import build
+from host import FULL_IR,build
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import frost_layout as L
 
@@ -21,7 +21,7 @@ class IRFFTTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.c=ct.CDLL(str(build(ROOT/('build/'+getattr(cls,'library_name','ir_fft_host')+('.dll' if os.name=='nt' else '.so')),
-                              ROOT/'tests/ir_fft_host.c',includes=[ROOT/'tests/stubs'],flags=('-DFROST_NO_TAILS',)+tuple(getattr(cls,'build_flags',())))))   # kernels vs reference; tails: test_tails.py
+                              ROOT/'tests/ir_fft_host.c',includes=[ROOT/'tests/stubs'],flags=FULL_IR+('-DFROST_NO_TAILS',)+tuple(getattr(cls,'build_flags',())))))   # kernels vs reference; tails: test_tails.py
         c=cls.c
         c.k_load.argtypes=[ct.POINTER(F),ct.c_uint]
         c.k_process.argtypes=[ct.POINTER(F),ct.POINTER(F),ct.POINTER(F),ct.c_uint,ct.c_uint,ct.c_uint]
@@ -153,7 +153,7 @@ class CabQ15Tests(unittest.TestCase):
         h=[F(v/l1).value for v in h];q,scale=cab_ir.q15(h)
         self.assertEqual(max(abs(v) for v in q),32767)
         self.assertLessEqual(max(abs(a-b*scale) for a,b in zip(h,q)),scale/2*1.0001)
-        c=ct.CDLL(str(build(ROOT/('build/ir_fft_q15_host'+('.dll' if os.name=='nt' else '.so')),ROOT/'tests/ir_fft_host.c',includes=[ROOT/'tests/stubs'])))
+        c=ct.CDLL(str(build(ROOT/('build/ir_fft_q15_host'+('.dll' if os.name=='nt' else '.so')),ROOT/'tests/ir_fft_host.c',includes=[ROOT/'tests/stubs'],flags=FULL_IR)))
         c.k_load_q15.argtypes=[ct.POINTER(ct.c_int16),ct.c_uint,F];c.k_coefficient.restype=F;c.k_coefficient.argtypes=[ct.c_uint]
         c.k_init(1);self.assertEqual(c.k_load_q15((ct.c_int16*256)(*q),256,scale),1);self.assertEqual(c.k_parts(),4)
         self.assertEqual([c.k_coefficient(i) for i in range(258)],[F(v*scale).value for v in q]+[0.0,0.0])
@@ -169,7 +169,7 @@ class CabQ15Tests(unittest.TestCase):
             inc=Path(d)/'tests'/'fixtures';inc.mkdir(parents=True)
             (inc/'diagnostic_ir.h').write_text(cab_ir.header(h,info,'q15'))
             lib=ct.CDLL(str(build(ROOT/('build/line_q15_host'+('.dll' if os.name=='nt' else '.so')),ROOT/'tests/line_host.c',
-                                  includes=[Path(d),ROOT/'tests/stubs'])))
+                                  includes=[Path(d),ROOT/'tests/stubs'],flags=FULL_IR)))
         lib.line_block.argtypes=[ct.c_int32,ct.c_uint32,ct.c_uint];lib.line_ir_tap.restype=F;lib.line_sample.restype=ct.c_int32
         lib.line_init()
         q,scale=cab_ir.q15(h)

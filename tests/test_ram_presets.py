@@ -50,7 +50,7 @@ class RamPresetTests(unittest.TestCase):
         self.load();self.assertEqual(c.ge_actual_value(0,0),1.75);self.assertTrue(c.ge_muted());self.assertEqual(c.ge_changed(),0)
         c.ge_paint();self.assertEqual([c.ge_pixel(y*160+x) for y in range(12) for x in range(105)],clean)
         self.remote_gain(1.5);c.ge_pump(20);self.settle();self.assertEqual(c.ge_changed(),1)
-        self.assertEqual(c.ge_capture_bytes(),4200+56*L.N);   # 32q: +retries, reason, retry_at; 48 bytes per further slot
+        self.assertEqual(c.ge_capture_bytes(),104+8*L.IR_SAMPLES+56*L.N);   # 32q: +retries, reason, retry_at; 48 bytes per further slot
         self.assertEqual(c.ge_ram_bytes(),12*L.PRESET_MAX_WORDS+8) # 3 x 1101 words + valid/epoch (13220 for six slots)
     def test_complete_two_ir_capture_and_recall_preserves_all_words_and_signed_zero(self):
         c=self.lib;w=read_tests.PresetReadTests.body(None)
@@ -58,7 +58,7 @@ class RamPresetTests(unittest.TestCase):
         c.ge_audio(4);c.ge_pump(25);self.settle();self.save(2)
         self.assertEqual(tuple(c.ge_ram_word(2,i) for i in range(L.PRESET_WORDS)),tuple(w))
         c.ge_queue_raw(3,0,1400);self.settle();self.load(2)
-        self.assertEqual(c.ge_ir_taps(0),512);self.assertEqual(c.ge_ir_taps(3),512)
+        self.assertEqual(c.ge_ir_taps(0),8);self.assertEqual(c.ge_ir_taps(3),8)
         self.assertEqual(bits(c.ge_ir_coefficient(0,0)),0x80000000)
         self.assertAlmostEqual(c.ge_actual_value(3,0),.8,places=6);self.assertEqual(c.ge_faults(),0)
     def test_each_profile_has_independent_overlay_and_rom_remains_unchanged(self):

@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(ROOT/'tools'),str(ROOT/'tests')]
 from host import build
-TYPE=89;FS=44100
+TYPE=89;FS=48000
 FREQ,THRESH,DEPTH,MODE=range(4)
 SPLIT,WIDE=0.,1.
 def sine(n,f,a=.3):return [a*math.sin(2*math.pi*f*i/FS) for i in range(n)]
@@ -41,7 +41,7 @@ class DeessTests(unittest.TestCase):
         return list(b)
     def params(self,freq=50.,thresh=50.,depth=50.,mode=SPLIT):return [freq,thresh,depth,mode]
     def test_registry_and_picker(self):
-        d=json.loads((ROOT/'web/effects.json').read_text());e=d['effects'][str(TYPE)]
+        d=json.loads((ROOT/'web/effects-48k.json').read_text());e=d['effects'][str(TYPE)]
         self.assertEqual(e['short'],'DEESS');self.assertEqual(e['name'],'DE-ESSER');self.assertEqual(e['category'],5)
         self.assertEqual([p['name'] for p in e['params']],['FREQ','THRESH','DEPTH','MODE'])
         self.assertEqual([p['initial'] for p in e['params']],[50,50,50,0])

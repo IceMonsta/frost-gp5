@@ -7,7 +7,7 @@
 void frost_reverse_reset(FrostReverse *s)
 {FrostDelay *r=s->ring;memset(s,0,sizeof(*s));s->ring=r;if(r){r->position=r->valid=0;frost_dr_reset(&r->rate);}}
 
-/* Lengths in core samples, primes. HQ at 22,050 Hz, STD at 11,025 Hz (the same times). */
+/* Lengths in core samples, primes. HQ at 24,000 Hz, STD at 12,000 Hz (the same times). */
 #define RV_HP1 113u                /* HQ: before the line 5, 10 ms; after the taps 6, 13 ms */
 #define RV_HP2 229u
 #define RV_HQ1 131u
@@ -31,9 +31,9 @@ void frost_reverse_reset(FrostReverse *s)
 /* 2026-12-20 (option 1): STD keeps its allpasses and its 700 ms line in the first 8,192 words (one mask, as before),
  * so a tail delay fits after it (engine/metadata.h FROST_RING_RV_STD); the audio is the same. */
 #define RV_SM (FROST_RING_RV_STD-1u)
-typedef char RvStdFits[(FROST_RING_RV_STD-RB_SL-2u>=7718u && (FROST_RING_RV_STD&RV_SM)==0u)?1:-1];   /* 700 ms, a power of two */
+typedef char RvStdFits[(FROST_RING_RV_STD-RB_SL-2u>=7800u && (FROST_RING_RV_STD&RV_SM)==0u)?1:-1];   /* 700 ms, a power of two */
 #define RV_STAPS 12u
-typedef char RvLineFits[(FROST_REVERSE_WORDS-RB_HL-2u>=15435u && FROST_REVERSE_WORDS-RB_SL-2u>=7718u)?1:-1];   /* 700 ms */
+typedef char RvLineFits[(FROST_REVERSE_WORDS-RB_HL-2u>=15600u && FROST_REVERSE_WORDS-RB_SL-2u>=7800u)?1:-1];   /* 700 ms */
 #define RV_GLIDE 16.0f                          /* TIME moves at most this many half-rate samples a block */
 #define RV_CLEAR 1024u
 #define RV_CLEAR_STEP 8u                        /* 32-bit words a sample: 8 x 1,024 x 2 = the ring */
@@ -90,9 +90,9 @@ FROST_HOT FROST_NOINLINE REVERSE_OVL void frost_reverse_block(void *state,const 
     const unsigned hq=p[4]>0.5f;          /* QUALITY: 0 STD, 1 HQ */
     const unsigned nt=hq?FROST_REVERSE_TAPS:RV_STAPS,neg=hq?RV_NEG_HQ:RV_NEG_STD,base=hq?RB_HL:RB_SL;
     const uint16_t *fr=hq?rv_frac_hq:rv_frac_std;
-    const float mix=p[2]*0.01f,shape=p[1]*0.01f,rate=hq?22.05f:11.025f;
+    const float mix=p[2]*0.01f,shape=p[1]*0.01f,rate=hq?FROST_HALF_KHZ:FROST_QUARTER_KHZ;
     const float tone=hq?FROST_DR_POLE(frost_onepole(1000.0f+80.0f*p[3])):RV_QPOLE(frost_onepole(1000.0f+80.0f*p[3]));
-    const float dmin=100.0f*rate,dmax=700.0f*rate,glide=hq?RV_GLIDE:0.5f*RV_GLIDE;
+    const float dmin=100.0f*rate,dmax=650.0f*rate,glide=hq?RV_GLIDE:0.5f*RV_GLIDE;
     float want=p[0]*rate,g[FROST_REVERSE_TAPS],e=0.0f,norm;unsigned tp[FROST_REVERSE_TAPS],ti;
     (void)p_start;
     if(hq!=s->hq){s->hq=hq;s->clear=0;}   /* QUALITY changed: clear again (23 ms without wet) */
@@ -143,7 +143,7 @@ FROST_HOT FROST_NOINLINE REVERSE_OVL void frost_reverse_block(void *state,const 
     }
     else{
         /* STD: the half-rate stream band-limited (two poles at 3.8 kHz), each pair's mean into
-         * the core at 11,025 Hz; the core's output back by linear interpolation and one pole
+         * the core at 12,000 Hz; the core's output back by linear interpolation and one pole
          * at 5 kHz (the interpolation's images). */
         const float ain=FROST_DR_POLE(frost_onepole(3800.0f)),img=FROST_DR_POLE(frost_onepole(5000.0f));
         unsigned ph=s->ph;float za0=s->za[0],za1=s->za[1],uh=s->uh,ol=s->ol,zi=s->zi;
@@ -187,9 +187,9 @@ FROST_HOT FROST_NOINLINE FROST_OVL(reverse) void frost_reverse_block(void *state
     const unsigned hq=p[4]>0.5f;          /* QUALITY: 0 STD, 1 HQ */
     const unsigned nt=hq?FROST_REVERSE_TAPS:RV_STAPS,neg=hq?RV_NEG_HQ:RV_NEG_STD,base=hq?RB_HL:RB_SL;
     const uint16_t *fr=hq?rv_frac_hq:rv_frac_std;
-    const float mix=p[2]*0.01f,shape=p[1]*0.01f,rate=hq?22.05f:11.025f;
+    const float mix=p[2]*0.01f,shape=p[1]*0.01f,rate=hq?FROST_HALF_KHZ:FROST_QUARTER_KHZ;
     const float tone=hq?FROST_DR_POLE(frost_onepole(1000.0f+80.0f*p[3])):RV_QPOLE(frost_onepole(1000.0f+80.0f*p[3]));
-    const float dmin=100.0f*rate,dmax=700.0f*rate,glide=hq?RV_GLIDE:0.5f*RV_GLIDE;
+    const float dmin=100.0f*rate,dmax=650.0f*rate,glide=hq?RV_GLIDE:0.5f*RV_GLIDE;
     float want=p[0]*rate,g[FROST_REVERSE_TAPS],e=0.0f,norm;unsigned tp[FROST_REVERSE_TAPS],ti;
     (void)p_start;
     if(hq!=s->hq){s->hq=hq;s->clear=0;}   /* QUALITY changed: clear again (23 ms without wet) */
@@ -239,7 +239,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(reverse) void frost_reverse_block(void *state
     }
     else{
         /* STD: the half-rate stream band-limited (two poles at 3.8 kHz), each pair's mean into
-         * the core at 11,025 Hz; the core's output back by linear interpolation and one pole
+         * the core at 12,000 Hz; the core's output back by linear interpolation and one pole
          * at 5 kHz (the interpolation's images). */
         const float ain=FROST_DR_POLE(frost_onepole(3800.0f)),img=FROST_DR_POLE(frost_onepole(5000.0f));
         unsigned ph=s->ph;float za0=s->za[0],za1=s->za[1],uh=s->uh,ol=s->ol,zi=s->zi;

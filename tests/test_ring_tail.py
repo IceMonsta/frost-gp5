@@ -9,7 +9,7 @@ from host import build
 GAIN,DELAY,DIGI,BBD,TAPE,PING=0,5,17,18,42,60
 SHIMMER,FREEZE,REVERSE,LOFI,VERBITY2,DUCKVERB,CLEARCOAT=68,70,71,72,73,74,75
 DUALECHO,PITCHDLY,ANTDLY,EMPTY=80,96,109,255
-SR=44100
+SR=48000
 
 class RingTailTests(unittest.TestCase):
     @classmethod
@@ -51,17 +51,17 @@ class RingTailTests(unittest.TestCase):
     def test_room_and_caps(self):
         c=self.c
         self.assertEqual([c.chain_tail_start(t,0.0) for t in (SHIMMER,FREEZE,REVERSE,PITCHDLY,LOFI,DUCKVERB,VERBITY2,CLEARCOAT)],
-                         [15360,17634,8192,16384,8192,4096,20520,9728])   # SHIMMER STD in 15,360, REVERSE STD in 8,192 (2026-12-20, option 1)
-        self.assertEqual([c.chain_tail_start(t,1.0) for t in (VERBITY2,CLEARCOAT,REVERSE,SHIMMER)],[8736,19424,16384,18432])   # VERBITY2 STD, CLEARCOAT HQ, REVERSE HQ, SHIMMER HQ
-        ms=lambda tail,start,rate=22.05:c.chain_tail_most(tail,start)/rate
-        self.assertAlmostEqual(ms(DIGI,4096),800.0,places=0)      # DUCKVERB: the full 800 ms
-        self.assertAlmostEqual(ms(DIGI,18432),165.6,places=0)     # SHIMMER HQ: ANT DELAY's room
-        self.assertAlmostEqual(ms(DIGI,15360),305.0,places=0)     # SHIMMER STD
-        self.assertGreater(ms(DIGI,8736),600.0)                   # VERBITY2 STD
-        self.assertGreater(ms(DIGI,9728),550.0)                   # CLEARCOAT STD
+                         [15360,17634,8192,16384,8192,4096,20520,10586])   # SHIMMER STD in 15,360, REVERSE STD in 8,192 (2026-12-20, option 1)
+        self.assertEqual([c.chain_tail_start(t,1.0) for t in (VERBITY2,CLEARCOAT,REVERSE,SHIMMER)],[8736,21142,16384,18432])   # VERBITY2 STD, CLEARCOAT HQ, REVERSE HQ, SHIMMER HQ
+        ms=lambda tail,start,rate=24.0:c.chain_tail_most(tail,start)/rate
+        self.assertAlmostEqual(ms(DIGI,4096),749.5,places=0)      # DUCKVERB: near the full 800 ms
+        self.assertAlmostEqual(ms(DIGI,18432),152.2,places=0)     # SHIMMER HQ: ANT DELAY's room
+        self.assertAlmostEqual(ms(DIGI,15360),280.2,places=0)     # SHIMMER STD
+        self.assertGreater(ms(DIGI,8736),550.0)                   # VERBITY2 STD
+        self.assertGreater(ms(DIGI,10586),475.0)                   # CLEARCOAT STD
         self.assertAlmostEqual(ms(BBD,8192),300.0,places=0)       # BBD's full 300 ms in its 8,192-word ring beside LOFI
         self.assertLess(ms(BBD,16384),200.0)                      # a 4,096-word ring beside REVERSE HQ
-        self.assertAlmostEqual(ms(PING,4096),400.0,places=0)
+        self.assertAlmostEqual(ms(PING,4096),374.8,places=0)
 
     def test_binding_and_role_changes(self):
         c=self.c;self.configure(SHIMMER,DIGI)
@@ -131,19 +131,24 @@ class RingTailTests(unittest.TestCase):
     def test_digi_beside_duckverb_keeps_full_time(self):
         d=self.tail_echo(DUCKVERB,DIGI,700);self.assertAlmostEqual(d/SR*1000,700,delta=2)
     def test_digi_beside_shimmer_follows_its_quality(self):
-        d=self.tail_echo(SHIMMER,DIGI,600);self.assertAlmostEqual(d/SR*1000,305.0,delta=2)   # STD: 15,360 words
-        d=self.tail_echo(SHIMMER,DIGI,600,lambda:self.param(0,SHIMMER,b'QUALITY',1));self.assertAlmostEqual(d/SR*1000,165.6,delta=2)   # HQ
+        d=self.tail_echo(SHIMMER,DIGI,600);self.assertAlmostEqual(d/SR*1000,280.2,delta=2)   # STD: 15,360 words
+        d=self.tail_echo(SHIMMER,DIGI,600,lambda:self.param(0,SHIMMER,b'QUALITY',1));self.assertAlmostEqual(d/SR*1000,152.2,delta=2)   # HQ
     def test_bbd_beside_reverse_follows_its_quality(self):
         d=self.tail_echo(REVERSE,BBD,300);self.assertAlmostEqual(d/SR*1000,300,delta=3)     # STD: BBD's whole 8,192-word ring
-        d=self.tail_echo(REVERSE,BBD,300,lambda:self.param(0,REVERSE,b'QUALITY',1));self.assertAlmostEqual(d/SR*1000,185.4,delta=3)   # HQ: 4,096
+        d=self.tail_echo(REVERSE,BBD,300,lambda:self.param(0,REVERSE,b'QUALITY',1));self.assertAlmostEqual(d/SR*1000,170.2,delta=3)   # HQ: 4,096
     def test_ping_beside_lofi_keeps_its_time(self):
-        d=self.tail_echo(LOFI,PING,300);self.assertAlmostEqual(d/SR*1000,300,delta=2)
+        d=self.tail_echo(LOFI,PING,280);self.assertAlmostEqual(d/SR*1000,280,delta=2)
+    def test_clearcoat_hq_starts_from_an_empty_ring(self):
+        """2026-12-23: the largest room's last line ends on an odd word, which was not cleared: an old sample sounded once."""
+        self.configure(CLEARCOAT);self.param(0,CLEARCOAT,b'SELECT',0);self.param(0,CLEARCOAT,b'QUALITY',1);self.param(0,CLEARCOAT,b'MIX',100);self.play([0.0]*SR)
+        self.c.chain_ring_fill(0x3000,21140,22088);self.param(0,CLEARCOAT,b'SELECT',16)
+        self.assertEqual(max(map(abs,self.play([0.0]*SR))),0.0)
     def test_tape_follows_verbity2_quality(self):
         c=self.c
         d=self.tail_echo(VERBITY2,TAPE,500,lambda:self.param(0,VERBITY2,b'QUALITY',1));self.assertAlmostEqual(d/SR*1000,500,delta=3)   # STD: room for 500 ms
-        self.param(0,VERBITY2,b'QUALITY',0)                                   # HQ: the room shrinks to ~71 ms
+        self.param(0,VERBITY2,b'QUALITY',0)                                   # HQ: the room shrinks to ~65 ms
         self.play([0.0]*SR);x=[0.0]*SR;x[2000]=1.0;y=self.play(x)
-        self.assertAlmostEqual((self.echo_at(y,2100)-2000)/SR*1000,71,delta=3)
+        self.assertAlmostEqual((self.echo_at(y,2100)-2000)/SR*1000,65,delta=3)
 
     def test_tail_delay_leaves_the_owner_alone(self):
         """SHIMMER's output is the same with a silent tail DIGI after it as with nothing after it."""
@@ -157,7 +162,7 @@ class RingTailTests(unittest.TestCase):
     def test_std_windows_stay_inside(self):
         """VERBITY2 and CLEARCOAT STD (with their clears) never write after their window, where a tail delay lives."""
         c=self.c
-        for owner,q,w in ((VERBITY2,1,8736),(CLEARCOAT,0,9728)):
+        for owner,q,w in ((VERBITY2,1,8736),(CLEARCOAT,0,10586),(CLEARCOAT,1,21142)):
             with self.subTest(owner=owner):
                 self.configure(owner);self.param(0,owner,b'QUALITY',q);self.param(0,owner,b'MIX',100)
                 c.chain_ring_fill(0x1234,w,22088)

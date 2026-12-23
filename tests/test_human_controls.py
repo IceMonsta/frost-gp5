@@ -90,6 +90,7 @@ class HumanControlsTests(unittest.TestCase):
         c=self.c
         for type in range(9):
             c.ge_init();self.settle()
+            if type==3:self.assertEqual(c.ge_type_change(3,255),1);self.settle()   # one cabinet in a chain
             self.assertEqual(c.ge_type_change(4,type),1);self.settle()
             self.assertEqual(c.ge_type(4),type)
             if type in (6,7):

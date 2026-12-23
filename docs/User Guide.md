@@ -4,13 +4,13 @@
 
 Website: [Frost GP-5 Studio](https://freelender.github.io/frost-gp5/)
 
-Frost provides a nine-slot signal chain, amp heads, converted capture models,
+Frost provides a nine-slot signal chain, amp heads, native NAM captures,
 cabinet IRs, editable presets, a tuner, and songs/setlist navigation. Once your
 sounds and setlist are saved, the pedal works without the website connected.
 
 The release firmware includes **USB audio and Bluetooth MIDI** alongside all
 effect, preset and IR changes; see the [build guide](Build%20Firmware.md).
-It adds stereo 16-bit recording/playback at 44.1 kHz and BLE MIDI control.
+It adds stereo 16-bit recording/playback at 48 kHz and BLE MIDI control.
 Short device checks cover USB recording/playback and BLE MIDI reception.
 USB audio/BLE remains experimental; long-session stability and heavy-chain load
 still need qualification. Bluetooth phone-audio streaming is not implemented.
@@ -32,7 +32,7 @@ browser tabs using the device.
 ### USB audio and BLE MIDI
 
 Frost enumerates as **GP-5 Open FW** for USB audio and MIDI. Select
-44,100 Hz / 16-bit stereo in the computer's recording/playback application.
+48,000 Hz / 16-bit stereo in the computer's recording/playback application.
 The recording contains Frost's finished stereo effects output, before the
 listening volume. Computer playback is mixed into the pedal outputs after
 the effects; it does not feed back into the recording. Leave headroom in
@@ -65,7 +65,7 @@ USB playback stream, the pedal's direct sound remains audible.
 
 Windows DAW/backend compatibility is still under test. WASAPI Exclusive
 failures have been reported, and DirectSound can add substantial monitoring
-latency. Selecting 44,100 Hz alone does not establish low-latency operation;
+latency. Selecting 48,000 Hz alone does not establish low-latency operation;
 verify the full input/VST/output path in your own DAW.
 
 The source utility `tools/probe_media.py --stage STAGE --direct off` (or
@@ -129,7 +129,7 @@ the current one, and the next tap brings the current one back: for example a
 clean and a lead sound. It does not matter how you loaded them (PARA, MIDI or
 the website): the pair is always the last two, and the pedal remembers it when
 you switch it off. With no previous preset yet, the first tap goes to the next
-stored preset. The footswitch light shows which side you are on: the LED ON
+stored preset. Empty slots you pass on the way do not count. The footswitch light shows which side you are on: the LED ON
 colour on the lower-numbered preset of the pair (A), the LED OFF colour on the
 other one (B). As with any preset change, knob changes you did not save are
 lost. A hold keeps its FOOTSWITCH → HOLD function.
@@ -241,8 +241,7 @@ at once (see [Two amps with SPLIT](#two-amps-with-split)). A chain over the limi
 select a lighter preset.
 
 Effects also share a fixed amount of effect memory on the audio processor.
-Most chains fit, but several of the largest effects together (NAM capture,
-OBSESS, OCTAVE, an amp head, ENVWAH, MOUSE) may not. The pedal then refuses the change
+Most chains fit, but several of the largest effects together (OBSESS, OCTAVE, an amp head, ENVWAH, MOUSE) may not. The pedal then refuses the change
 and shows **CHAIN TOO BIG**: the previous chain keeps playing, and a preset
 that does not fit is not loaded. Replace one of the larger effects.
 
@@ -251,12 +250,12 @@ costs measured for each effect while playing guitar. A chain estimated above
 about 83% of the DSP is refused with **DSP LIMIT**, so it does not overload,
 crackle or mute. The rest is kept for the work around the effects and for
 knob edits: on a fuller chain, turning a knob could make the cabinet IR drop out. The heaviest effects are
-REVERB (about 31% in STD, the default, or 42% in HQ), OCTAVE (about 40%), WHAMMY and HARMNY (see below),
-NAM capture (about 29% at ENHANCED, 16% at STANDARD) and the UK-800, CALI and BROWN heads (about 25%).
-Some effects cost more or less by one of their settings: SPACE by MODE (ROOM and HALL about 11%, PLATE 14%, MOD 17%),
-WHAMMY by INTERVAL (OCT UP, the default, about 34%, 2OCT UP 45%, the others 26%), HARMNY by VOICE (3RD UP, the
-default, about 33%, 5TH UP 37%, 6TH UP and OCT UP 42%, the lower voices 30%) and others by QUALITY (REVERSE STD, the
-default, about 6% against HQ's 11%; TAPE HQ, the default, about 12% against STD's 9%). Changing such a setting to a
+REVERB (about 23% in STD, the default, or 38% in HQ), OCTAVE (about 38%), WHAMMY and HARMNY (see below),
+the UK-800, CALI and BROWN heads (about 28%).
+Some effects cost more or less by one of their settings: SPACE by MODE (ROOM and HALL about 17%, PLATE 19%, MOD 23%),
+WHAMMY by INTERVAL (OCT UP, the default, about 36%, 2OCT UP 47%, the others 23 to 27%), HARMNY by VOICE (3RD UP, the
+default, about 37%, 5TH UP 42%, 6TH UP and OCT UP 46 to 47%, the lower voices 34%) and others by QUALITY (REVERSE STD, the
+default, about 6% against HQ's 11%; TAPE HQ, the default, about 10% against STD's 7%). Changing such a setting to a
 costlier one on a full chain is refused with DSP LIMIT and the old setting keeps
 playing. Both refusals appear as a popup for about 2.5 seconds.
 
@@ -286,20 +285,20 @@ effect leaves free, so its longest TIME depends on that effect:
 
 | Beside | Longest TIME (DIGI, TAPE) |
 |---|---|
-| DUCKVERB | 800 ms (all of it) |
-| LOFI, REVERSE in QUALITY STD | about 630 ms |
-| VERBITY2 / CLEARCOAT in QUALITY STD | about 605 / 560 ms |
-| SHIMMER in QUALITY STD | about 305 ms |
-| REVERSE in QUALITY HQ, PITCHDLY | about 258 ms |
-| FREEZE | about 200 ms |
-| SHIMMER in QUALITY HQ | about 165 ms |
-| CLEARCOAT / VERBITY2 in QUALITY HQ | about 120 / 70 ms |
+| DUCKVERB | about 750 ms |
+| LOFI, REVERSE in QUALITY STD | about 575 ms |
+| VERBITY2 / CLEARCOAT in QUALITY STD | about 555 / 480 ms |
+| SHIMMER in QUALITY STD | about 280 ms |
+| REVERSE in QUALITY HQ, PITCHDLY | about 235 ms |
+| FREEZE | about 185 ms |
+| SHIMMER in QUALITY HQ | about 150 ms |
+| CLEARCOAT / VERBITY2 in QUALITY HQ | about 39 / 65 ms |
 
-PING's longest TIME is half of these (its memory holds two hops, at most 400 ms), BBD
+PING's longest TIME is half of these (its memory holds two hops), BBD
 keeps its full 300 ms beside DUCKVERB, LOFI, SHIMMER STD, REVERSE STD and the STD reverbs, and TAPE in QUALITY
 STD reaches twice the time. TIME keeps its full range and its stored value: when it
 is set past the room, the screen shows the longest time with MAX (for example
-165MAX) and the delay plays that; with the other effect removed it plays the stored
+152MAX) and the delay plays that; with the other effect removed it plays the stored
 time again. A tap tempo that does not fit is halved (a quarter becomes an eighth) so
 the echoes stay on the beat. Switching VERBITY2, CLEARCOAT, SHIMMER or REVERSE between STD and HQ
 changes the room and restarts the delay empty, and the effect itself starts empty when a
@@ -332,7 +331,7 @@ feeds more octave back into the reverb, so it climbs octave by octave while the
 plain reverb stays the body, with a soft halo of the octave on top), **MIX** the balance between
 the guitar and the reverb (100 = reverb only), **TONE** how bright the tail stays (lower keeps the rising octaves
 soft), **SIZE** the size of the room. It uses the delay memory: DELAY cannot
-share a chain with it, and DIGI, TAPE, BBD or PING can, with TIME up to about 305 ms (165 ms in QUALITY HQ)
+share a chain with it, and DIGI, TAPE, BBD or PING can, with TIME up to about 280 ms (150 ms in QUALITY HQ)
 (see A delay beside a reverb that uses the delay memory; ANT DELAY, a short
 slapback, fits beside it too); it costs about 1.5 times
 TAPE's DSP. It starts about 23 ms after you switch it on (it clears its memory first). The octave
@@ -475,14 +474,14 @@ low; raise LEVEL or lower MIX. It needs no delay or modulation memory.
 
 **REVERSE** (REVERB) is a reverse reverb, the dream-pop and shoegaze sound:
 each note comes back as a wash that swells up and then stops dead, instead of
-fading away. **TIME** is how long the swell lasts (100 to 700 ms). **SHAPE**
+fading away. **TIME** is how long the swell lasts (100 to 650 ms). **SHAPE**
 sets how it grows: at 100 it starts almost silent and rises steeply to the
 end, a true reverse sound; at 0 it stays at one level and then cuts off (a
 gated reverb). **MIX** is the balance between the guitar and the wash (100 =
 wash only) and **TONE** how bright the wash is. Turning TIME while you play
 bends the wash rather than clicking. It has no feedback, so it never rings on
 past TIME. TIME follows tap tempo like a delay (footswitch, MIDI tap or MIDI Clock, the
-website's tempo): it takes one TAP NOTE, and a beat too slow for 700 ms is halved
+website's tempo): it takes one TAP NOTE, and a beat too slow for 650 ms is halved
 (at 60 BPM a quarter of 1,000 ms becomes an eighth, 500 ms), so the wash stays on the beat.
 Saved presets keep their TIME until you tap. **QUALITY** STD (the default) is a little darker and costs about
 60% of TAPE's DSP; HQ is denser and brighter and costs about 1.15 TAPE.
@@ -518,8 +517,8 @@ input's repeats into a dense, coloured tail. **SIZE** sets the room size,
 **DECAY** how long the tail rings, **TONE** how bright the tail stays (0 dark,
 100 bright) and **MIX** the dry/wet balance (100 = reverb only). With **TAIL**
 on, the tail rings out when you switch it off. **QUALITY** HQ (the default)
-runs the tank at 22,050 Hz; STD runs a lighter tank (three of the five
-groups) at 11,025 Hz with a darker top for about 35% of HQ's DSP (about 1.3
+runs the tank at 24,000 Hz; STD runs a lighter tank (three of the five
+groups) at 12,000 Hz with a darker top for about 35% of HQ's DSP (about 1.3
 TAPE; HQ costs about 3.8 TAPE). Switching QUALITY clears the tail (23 ms of dry guitar). With a
 STEREO output it spreads left and right while staying exactly mono when
 summed. It uses the delay memory, so it cannot share a chain with a delay,
@@ -552,8 +551,8 @@ groups cross-coupled by Householder matrices.
 (5 to 51 ms), the CLUBs (107 to 323 seats), THTR theatres (427 to 643) and
 HALLs (809, 984 and 1541 seats, up to 203 ms of delays). **MIX** is the dry/wet
 balance (0 dry, 100 reverb only). With **TAIL** on, the tail rings out when you
-switch it off. **QUALITY** STD (the default) runs the room at 22,050 Hz for
-about half the DSP (about 1.6 TAPE); HQ runs it at the full 44,100 Hz (about 3
+switch it off. **QUALITY** STD (the default) runs the room at 24,000 Hz for
+about half the DSP (about 1.6 TAPE); HQ runs it at the full 48,000 Hz (about 3
 TAPE). Changing SELECT or QUALITY fades the room out in about 1.5 ms and clears
 it (23 ms of dry guitar), then the new room starts. With a STEREO output it
 spreads left and right while staying exactly mono when summed. It uses the delay memory (so it cannot share a chain with a
@@ -682,9 +681,9 @@ and FBACK. With OUTPUT MODE **STEREO**, A comes out of the left only and B out
 of the right only (as with PING, put no amp, drive, cab, pitch or dynamics
 block after it, or it plays mono); in mono you hear both, each at half level.
 
-- Try TIME A 375 ms and TIME B 500 ms for a wide, rhythmic pair.
-- **QUALITY** STD (the default) is darker and reaches 1,000 ms; HQ is brighter
-  and stops at 500 ms (longer TIME settings play as 500 ms). Switching it
+- Try TIME A 375 ms and TIME B 500 ms (QUALITY STD) for a wide, rhythmic pair.
+- **QUALITY** STD (the default) is darker and reaches 915 ms; HQ is brighter
+  and stops at 457 ms (longer TIME settings play as 457 ms). Switching it
   empties both echoes.
 
 ### Auto panner
@@ -712,7 +711,7 @@ memory, so it takes the chain's one delay place.
 repeat of a 1950s tape machine, light enough to share the delay memory with a
 reverb: it lives in the free end that SHIMMER, FREEZE, REVERSE, LOFI, DUCKVERB
 and PITCHDLY leave unused, so SHIMMER then ANT DELAY works in one chain.
-**TIME** runs from 40 to 165 ms (110 by default), **LEVEL** is the echo's level
+**TIME** runs from 40 to 150 ms (110 by default), **LEVEL** is the echo's level
 (the guitar always passes at full level), **REPEAT** 0 is one slap and higher
 values add a few fading repeats, **TONE** goes from a dark, tape-like repeat to a
 bright one. Only one ANT DELAY fits a chain, and it cannot share one with DIGI,
@@ -852,7 +851,7 @@ play, and keeps it in the key of the song.
 ### Granular delay
 
 **GRAIN** (DELAY, GRANULAR DELAY) plays back small pieces, grains, of what
-you played about **TIME** ago (20 ms to 1 s; tap tempo sets it).
+you played about **TIME** ago (20 to 918 ms; tap tempo sets it).
 
 - **SIZE** is the length of a grain (20 to 200 ms) and **DENSITY** how many
   play at once (1 to 3).
@@ -861,7 +860,7 @@ you played about **TIME** ago (20 ms to 1 s; tap tempo sets it).
   (RND OCT). **REVERSE** is how many of them play backwards.
 - **SPRAY** scatters where the grains start; **FEEDBACK** records them back
   in so they pile up into a cloud.
-- **QUALITY** ECO reaches about 1 s and costs about half; HQ is brighter but
+- **QUALITY** ECO reaches 918 ms and costs about half; HQ is brighter but
   reaches 0.5 s (TIME stops at 480 ms). Changing it starts the grains again.
 - It needs the delay memory, so it cannot share a chain with DELAY, TAPE,
   FREEZE or the other delay-memory blocks. The first grains come TIME after
@@ -1061,22 +1060,22 @@ output balance. As a starting point for a newly added US-DLX or CHIME block,
 MASTER 60 and LEVEL 57 are the current defaults. High-gain models may need
 different levels. Match sounds by listening rather than copying knob values.
 
-The block labelled **NAM** uses Frost FCM capture models. Frost converts
-supported NAM A2 captures into approximations; it does not run native NAM.
-BASS, MIDDLE and TREBLE adjust the model output by -12 to +12 dB, with
-0 dB neutral. They are saved per preset and do not change the capture file.
-**QUALITY** chooses how the capture is computed. **ENHANCED** (default) runs
-the model's saturation at twice the sample rate with anti-alias filters.
-**STANDARD** runs it at the normal rate with antiderivative anti-aliasing: it
-costs about half the DSP, so a long chain with NAM fits more easily. In offline
-tone tests STANDARD folds back less digital harshness than ENHANCED at high
-gain; a treble correction gives it about the same top octave as ENHANCED.
-On very clean captures it can fold back a little more high treble than
-ENHANCED. Compare both by ear on your capture. (Earlier firmware called these 2X and LITE; saved presets
-keep their setting.)
-Switching QUALITY makes a short click, so set it before the gig rather than
-while playing. Switching back to ENHANCED on a full chain is refused with DSP
-LIMIT. A NAM block added to a chain with no room for ENHANCED starts in STANDARD.
+The **NAM** block plays NAM A2 captures natively: the pedal runs the A2 Lite part
+of the original `.nam` file, not a conversion. **MODEL** chooses the capture (01–30 are
+yours; 00 is none), **GAIN** the level into it, **LEVEL** the output and **BASS**,
+**MIDDLE** and **TREBLE** the tone after it. Add an **IR** block for the cabinet, or leave
+it out for a capture that includes one. A chain takes one NAM and one IR block, and the
+pedal keeps the IR block right after the NAM: together they add no more delay than one
+of them. Next to the two there is room for seven effects. A preset from regular 44.1 kHz
+Frost opens with its NAM block off and without a capture.
+
+Frost contains no capture: add your own as described below. Until then the NAM block passes
+the guitar through, still with GAIN, LEVEL and the tone, and an IR block after it keeps working.
+
+A NAM saved with a cab of its own by an earlier 48 kHz test build opens with an IR block
+set to the built-in cab. When all nine blocks are in use, the built-in cab stays in the NAM block, with its
+**CAB**, **CAB VOL**, **LOW CUT** and **HIGH CUT**; replace another effect with an IR
+block to move it there.
 
 ### Wah with an expression pedal
 
@@ -1091,22 +1090,15 @@ switched on, the same pedal is an input volume pedal.
 
 ### Add a capture model
 
-1. Open **NAMs & IRs → Amp models → Add model** on the website.
-2. Choose a supported `.nam` capture or a ready-made `.fcm` file.
-3. For a NAM conversion, optionally choose the recommended training `input.wav`
-   described on the page. Click **Convert** and allow a few minutes.
-4. Choose a name and MODEL number, then click **Write to pedal** and confirm.
-5. Choose **Use in this block** when offered, or select the model by name in
-   the Editor's NAM **MODEL** dropdown. Save the preset on the website or pedal.
+1. Open **NAMs & IRs → NAM captures** on the website.
+2. Choose a NAM A2 `.nam` file that includes the Lite part.
+3. Choose a name and one of the 55 positions, then write it to the pedal and confirm.
+4. Select it in the NAM block's **MODEL** list, on the website or the pedal, and
+   save the preset.
 
-MODEL 00 is built in; MODEL 01–63 are user model positions. Conversion quality
-depends on the capture. Replacing a model number changes all presets using it.
-
-To rename a stored capture, find it in **NAMs & IRs → Amp models**, click
-**Rename**, edit the prefilled name (up to 15 characters), and choose **Save**
-or **Cancel**. Renaming keeps its MODEL number and audio data, so existing
-presets keep using it. **Add a model…** in the Editor's MODEL dropdown opens
-the import form directly.
+Replacing a position changes all presets that use it. A NAM set to an empty
+position passes the guitar through. Cabinets have their own list: see
+[Cabinet IRs](#5-cabinet-irs).
 
 ## 5. Cabinet IRs
 
@@ -1128,10 +1120,6 @@ Presets saved before these controls existed load with both cuts off and sound
 unchanged. LOW CUT and HIGH CUT act on the cabinet sound before VOL and the
 bypass fade.
 
-Selecting the built-in cabinet briefly bypasses cabinet processing while the
-coefficients load in steps. The pedal restores the previous bypass setting
-when setup finishes.
-
 Cutoff changes glide to their new settings. Returning HIGH CUT to **20000 HZ**
 turns that filter off when the glide settles; the lowest active LOW CUT and
 HIGH CUT settings remain reachable after editing from an off setting.
@@ -1151,31 +1139,14 @@ The cabinet list also offers **Rename**: edit its prefilled name and choose
 references. **Add a cabinet…** in the Editor's CAB dropdown opens the import
 form directly. Names are limited to 15 characters.
 
-The website converts supported WAV files to a mono, 44.1 kHz, 512-tap response.
+The website converts supported WAV files to a mono, 44.1 kHz, 512-tap response, which the pedal plays at 48 kHz.
 Long reverberation tails are not retained as a full room impulse response.
 Replacing a CAB number changes every preset referencing it. If a referenced
 custom cabinet is missing, Frost uses the built-in cabinet until it is replaced.
 
-Preset recall uses the compact fast transaction even when custom IRs differ.
-Matching controller/DSP builds fade the final stereo output to silence before
-decoding and committing a preset, then warm the new path for two audio blocks
-and fade back in. This includes a brief silent gap and cuts effect tails.
-If the same unchanged custom IR is already loaded in the same block, its
-coefficients are reused with no upload. A different cabinet still transfers
-and prepares its coefficients after the preset route change; it does not
-repeat the slower multi-frame preset transaction first. Until the new IR is
-ready, the previous cabinet follows the established loading/fade behavior.
-Changed or missing files and older DSP firmware retain the normal recovery
-and loading paths. Preset changes still cut effect tails; this is not gapless
-switching and there is no multi-cabinet RAM cache.
-
-You can select another preset while an IR is loading using MIDI, website Load,
-or a footswitch tap or hold on the preset card. The latest selection
-wins; repeated next/previous actions advance from the queued selection. An
-obsolete transfer stops at a safe request boundary and restores a valid cabinet
-before handing off. An IR already finishing preparation/restoration is allowed
-to complete that final step. Loading the newly selected cabinet still takes
-time; the pedal no longer has to finish an obsolete full upload first.
+The cabinet runs on the pedal's second processor, straight from its file: a preset
+with another cabinet or capture is ready after a short silent fade. Preset changes
+cut effect tails; this is not gapless switching.
 
 If IR seems bypassed, check that the block is enabled and Global **CAB OVERRIDE**
 is OFF. If the tone is quiet, check amp level, IR VOL, Global OUTPUT LEVEL and
@@ -1188,18 +1159,14 @@ storage, slots 01–20 receive factory sounds and 21–60 remain empty. Factory
 sounds use ordinary slots: rename, overwrite or delete them to use all 60 for
 your own sounds. Updating firmware preserves an existing Frost bank.
 
-### Upgrading from six slots
+### Coming from an earlier Frost
 
-The first start of nine-slot firmware converts the stored presets once, before
-the first preset loads. **Back up everything first** (section 9).
-
-- All 60 presets keep their names, effects, settings and CTL choices; blocks
-  7–9 start empty.
-- Cabinet slots shrink from 63 to 42 to make room. **CAB 43–63 are erased**;
-  a preset that used one plays the built-in cabinet (CAB 00) instead.
-- Delay times are unchanged: DIGI and TAPE up to 800 ms, PING up to 400 ms.
-- Going back to a six-slot version finds no presets: restore your backup.
-  Presets that use blocks 7–9 cannot move back to six slots.
+Presets of regular nine-slot Frost load as they are, with a NAM block off (see
+[section 4](#4-amp-heads-and-capture-models)); longer times than the ones
+this version reaches play at its maximum. Six-slot presets (0.1) and the first nine-slot
+ones have to be converted by regular Frost 0.2 first: until then the pedal shows them as
+empty and refuses to save, so nothing is lost. Presets saved by this version look empty on regular Frost.
+**Back up everything first** (section 9).
 
 ### Save the current sound
 
@@ -1215,7 +1182,9 @@ the first preset loads. **Back up everything first** (section 9).
 SAVE PRESET is greyed out until a preset has been loaded or saved. To load
 through this list, choose the preset number, press PARA, select **LOAD** and
 press again. **BACK**, at the end of the list, closes it. The preset card
-offers quicker footswitch navigation: a tap loads the next preset.
+offers quicker footswitch navigation: a tap goes to the next of the 60 slots.
+An empty slot shows **EMPTY** and loads an empty chain, so your guitar passes
+through unchanged; build a sound there and SAVE PRESET keeps it in that slot.
 
 The website's **Presets** page can rename, reorder, duplicate, export and
 delete stored presets. To store Editor changes from the website, choose
@@ -1227,7 +1196,9 @@ The pedal remembers the preset you are on and starts with it after a power
 cycle. It stores your choice once you have stayed on a preset for about two
 seconds and stopped playing for a moment, because saving briefly interrupts
 the cabinet IR. Quickly browsing through presets stores only the one you stop
-on. Unsaved edits are not kept: SAVE the preset to keep them.
+on. An empty slot is not remembered: the pedal then starts with the last
+stored preset you used. A preset from regular Frost that used FCM is not
+started with either: the pedal then starts with NAM and IR. Unsaved edits are not kept: SAVE the preset to keep them.
 
 ### Factory sounds
 

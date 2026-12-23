@@ -5,7 +5,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(ROOT/'tools'),str(ROOT/'tests')]
 from host import build
-FS=44100
+FS=48000
 STUTTER,TAPESTOP,GLITCH=range(3)
 def sine(n,f=220.,a=.5):return [a*math.sin(2*math.pi*f*i/FS) for i in range(n)]
 def noise(n,a=1.5,seed=7):
@@ -93,7 +93,7 @@ class MomentaryTests(unittest.TestCase):
         x=sine(5*FS,440.)
         for curve in (0,1):
             for stop in (40,350,1200):
-                n=int(stop*44.1)
+                n=int(stop*48.0)
                 y=self.render(TAPESTOP,x,[(FS,tapestop(0,stop=stop,curve=curve)),(2*FS,tapestop(1,stop=stop,curve=curve)),(2*FS,tapestop(0,stop=stop,curve=curve))])
                 stopped=y[FS+n+200:3*FS]
                 self.assertEqual(max(map(abs,stopped)),0.,(curve,stop))   # silence, no DC
@@ -108,7 +108,7 @@ class MomentaryTests(unittest.TestCase):
 
     def test_glitch_loops_what_it_captured(self):
         x=noise(FS//2,.5)+[0.]*FS   # the guitar stops at the press
-        for size,pitch,period in ((45,50,2*992),(45,100,992),(8,50,2*176),(90,50,2*1984)):
+        for size,pitch,period in ((45,50,2*1080),(45,100,1080),(8,50,2*192),(90,50,2*2160)):
             y=self.render(GLITCH,x,[(FS//2,glitch(0,size=size,pitch=pitch)),(FS,glitch(1,size=size,pitch=pitch))])
             a=y[FS//2+1000:FS//2+1000+3*period]
             self.assertEqual(a[period:],a[:-period],(size,pitch))
@@ -120,7 +120,7 @@ class MomentaryTests(unittest.TestCase):
         self.assertNotEqual(y[6000:],f32(x[6000:]))
 
     def test_registry(self):
-        d=json.loads((ROOT/'web/effects.json').read_text())
+        d=json.loads((ROOT/'web/effects-48k.json').read_text())
         for t,short,params in ((91,'STUTTER',['HOLD','RATE','DUTY','SLEW','MODE','FOOT']),
                 (92,'TAPESTOP',['HOLD','STOP','START','TONE','CURVE','FOOT']),
                 (93,'GLITCH',['HOLD','SIZE','PITCH','SLIP','MIX','FOOT'])):

@@ -8,7 +8,7 @@
  * 6 envelope of the input, 7 flip-flop (+1/-1), 8 Schmitt armed (0/1),
  * 9 gate, 10/11 TONE low-pass, 12 TONE knob cached, 13 its coefficient. */
 #define BASS_UNSET (-1000.0f)
-#define BASS_RELEASE 0.99955f      /* peak followers: ~50 ms */
+#define BASS_RELEASE 0.999586555f      /* peak followers: ~50 ms */
 #define BASS_FLOOR 0.004f          /* below this input peak (about -48 dBFS) the sub fades out */
 #define BASS_ARM (-0.25f)          /* the fundamental must swing this far below zero before the next cycle counts */
 void frost_bass_reset(FrostBass *s)
@@ -16,8 +16,8 @@ void frost_bass_reset(FrostBass *s)
 FROST_HOT FROST_NOINLINE FROST_OVL(bass) float frost_bass_sample(FrostBass *s,float x,const float *p)
 {
     float *z=s->z,h,f,a,u,sub,y,ef,ei;
-    const float lp70=0.00987487f;  /* frost_onepole(70 Hz) */
-    h=frost_hp(&z[0],x,0.00566680f);   /* 40 Hz: hum and thumps out of the tracker */
+    const float lp70=0.00907978074f;  /* frost_onepole(70 Hz) */
+    h=frost_hp(&z[0],x,0.00520871499f);   /* 40 Hz: hum and thumps out of the tracker */
     f=frost_lp(&z[1],h,lp70);f=frost_lp(&z[2],f,lp70);f=frost_lp(&z[3],f,lp70);f=frost_lp(&z[4],f,lp70);
     a=frost_absf(f);ef=z[5]*BASS_RELEASE;if(a>ef)ef=a;z[5]=ef;
     a=frost_absf(h);ei=z[6]*BASS_RELEASE;if(a>ei)ei=a;z[6]=ei;
@@ -29,7 +29,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(bass) float frost_bass_sample(FrostBass *s,fl
     /* Every other cycle inverted: half the frequency, joined at the zero crossings;
      * 0.75 below brings it back to about the input level (Node model, 30/11). */
     sub=z[7]*u*ei;
-    z[9]+=0.0045f*((ei>BASS_FLOOR?1.0f:0.0f)-z[9]);   /* gate, ~5 ms */
+    z[9]+=0.00413513204f*((ei>BASS_FLOOR?1.0f:0.0f)-z[9]);   /* gate, ~5 ms */
     if(p[2]!=z[12]){z[12]=p[2];z[13]=frost_onepole(frost_taper_log(p[2],100.0f,4.32192809f));}   /* TONE 100 Hz .. 2 kHz */
     sub=frost_lp(&z[10],sub*z[9],z[13]);sub=frost_lp(&z[11],sub,z[13]);
     y=0.75f*p[0]*0.01f*sub+p[1]*0.01f*x;

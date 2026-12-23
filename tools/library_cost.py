@@ -23,7 +23,7 @@ NAMES={4:'overdrive(generic)',5:'delay(generic)',6:'chorus(generic)',8:'reverb(g
 def measure(seconds=4.,repeats=3):
     c=ct.CDLL(str(build(ROOT/('build/library_cost'+('.dll' if os.name=='nt' else '.so')),ROOT/'tests/library_host.c')))
     c.lib_set.argtypes=[ct.c_uint,ct.c_uint,ct.c_uint,ct.c_float]
-    n=int(44100*seconds);x=(ct.c_float*n)(*[.3*math.sin(i*.05)*math.exp(-(i%22050)/9000.) for i in range(n)]);y=(ct.c_float*n)()
+    n=int(48000*seconds);x=(ct.c_float*n)(*[.3*math.sin(i*.05)*math.exp(-(i%24000)/9000.) for i in range(n)]);y=(ct.c_float*n)()
     def run(t,mode=None):
         best=1e9
         for _ in range(repeats):

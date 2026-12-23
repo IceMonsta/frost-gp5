@@ -41,7 +41,7 @@ class AcousticTests(unittest.TestCase):
     def test_piezo_body_is_subdued_and_existing_mode_numbers_are_preserved(self):
         g = lambda m: self.h.gain(ne.ACOUSTIC, 235, {0: 100, 2: m})
         self.assertLess(g(2), g(0)*0.65)
-        d = json.loads((ne.ROOT/'web/effects.json').read_text())
+        d = json.loads((ne.ROOT/'web/effects-48k.json').read_text())
         self.assertEqual(d['effects']['44']['params'][2]['labels'],
                          ['STANDARD', 'JUMBO', 'PIEZO', 'ENHANCE'])
 
@@ -52,14 +52,14 @@ class AcousticTests(unittest.TestCase):
             self.assertLess(abs(20*math.log10(g(110, 100)/g(110, 0))), 1.0)
 
     def test_enhance_has_a_stronger_onset_relative_to_sustain(self):
-        x = [0.0]*4410 + ne.sine(3200, n=22050, a=.15)
+        x = [0.0]*4800 + ne.sine(3200, n=24000, a=.15)
         ys = [self.h.render(ne.ACOUSTIC, x, {2: m}) for m in (0, 3)]
-        ratios = [ne.rms(y[4450:4850])/ne.rms(y[-4410:]) for y in ys]
+        ratios = [ne.rms(y[4450:4850])/ne.rms(y[-4800:]) for y in ys]
         self.assertGreater(ratios[1], ratios[0]*1.08)
 
     def test_top_generates_gentle_upper_harmonics_with_no_dc(self):
         # Integer periods avoid measuring leakage as harmonic generation.
-        n = 22050
+        n = 24000
         x = ne.sine(1000, n=n*2, a=.3)
         def harmonic(y):
             y = y[-n:]
@@ -77,7 +77,7 @@ class AcousticTests(unittest.TestCase):
         for m in range(4):
             self.assertEqual(max(map(abs, self.h.render(ne.ACOUSTIC, [0.0]*5000, {2: m}))), 0)
             y = self.h.render(ne.ACOUSTIC, [.5]+[0.0]*22049, {0: 100, 2: m})
-            self.assertLess(max(map(abs, y[-4410:])), 1e-7)
+            self.assertLess(max(map(abs, y[-4800:])), 1e-7)
             self.assertEqual(max(map(abs, self.h.render(ne.ACOUSTIC, [0.0]*5000))), 0)
 
     def test_rapid_mode_control_edits_stay_bounded(self):

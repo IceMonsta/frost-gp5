@@ -53,20 +53,20 @@ class ChainTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[1]/'build') as d:
             source=Path(d)/'in.wav';out=Path(d)/'out.wav'
             with wave.open(str(source),'wb') as w:
-                w.setparams((1,2,44100,0,'NONE','not compressed'));w.writeframes(struct.pack('<129h',*([3000]*129)))
+                w.setparams((1,2,48000,0,'NONE','not compressed'));w.writeframes(struct.pack('<129h',*([3000]*129)))
             run(source,out)
             with wave.open(str(out),'rb') as w:
-                self.assertEqual(w.getnframes(),129);self.assertEqual(w.getframerate(),44100)
+                self.assertEqual(w.getnframes(),129);self.assertEqual(w.getframerate(),48000)
             with self.assertRaises(ValueError):run(source,source)
             with wave.open(str(source),'wb') as w:
-                w.setparams((1,2,48000,0,'NONE','not compressed'));w.writeframes(b'\0\0')
+                w.setparams((1,2,44100,0,'NONE','not compressed'));w.writeframes(b'\0\0')
             with self.assertRaises(ValueError):run(source,out)
 
     def test_wav_configurable_duplicate_gain_route(self):
         with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[1]/'build') as d:
             source=Path(d)/'in.wav';out=Path(d)/'out.wav'
             with wave.open(str(source),'wb') as w:
-                w.setparams((1,2,44100,0,'NONE','not compressed'))
+                w.setparams((1,2,48000,0,'NONE','not compressed'))
                 w.writeframes(struct.pack('<6000h',*([1000]*6000)))
             run(source,out,gain=2.,effects=['gain','gain'])
             with wave.open(str(out),'rb') as w:
@@ -81,7 +81,7 @@ class ChainTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[1]/'build') as d:
             source=Path(d)/'in.wav';out=Path(d)/'out.wav'
             with wave.open(str(source),'wb') as w:
-                w.setparams((1,2,44100,0,'NONE','not compressed'))
+                w.setparams((1,2,48000,0,'NONE','not compressed'))
                 w.writeframes(struct.pack('<6000h',*([1000]*6000)))
             run(source,out,gain=2.,effects=['gain','gain'],bypass_policy='cut')
             with wave.open(str(out),'rb') as w:

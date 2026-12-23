@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
 from host import build
-FS=44100
+FS=48000
 PARTNERS=6        # sl_type(0..5) share the ring with ANT DELAY; sl_type(6..15) fill it
 def music(n,seed=1):
     """Plucked chords: decaying partials with fresh attacks every 0.4 s (fills reverb rings)."""
@@ -41,7 +41,7 @@ class AntDelayTests(unittest.TestCase):
         self.assertEqual((self.OFF,self.WORDS,self.RING),(18432,3656,22088))
         self.assertLessEqual(c.sl_state_bytes(),c.sl_union_bytes())   # inside the slot state union (152 B on the pedal: tools/slap_arm_size)
     def test_echo_lands_at_time(self):
-        for ms in (40.,80.,110.,150.,165.):
+        for ms in (40.,80.,110.,130.,150.):
             x=[1.]+[0.]*int(.4*FS)
             y=self.run_(x,2,slap=(ms,100.,0.,100.))
             k=max(range(1,len(y)),key=lambda i:abs(y[i]))
@@ -49,7 +49,7 @@ class AntDelayTests(unittest.TestCase):
     def test_time_is_clamped_to_the_ring(self):
         x=[1.]+[0.]*int(.4*FS)
         y=self.run_(x,2,slap=(400.,100.,0.,100.))
-        k=max(range(1,len(y)),key=lambda i:abs(y[i]));self.assertLessEqual(abs(k-(165.*FS/1000.+4)),3)
+        k=max(range(1,len(y)),key=lambda i:abs(y[i]));self.assertLessEqual(abs(k-(150.*FS/1000.+4)),3)
     def test_single_slap_or_repeats(self):
         x=[1.]+[0.]*int(.6*FS);T=int(.1*FS)
         one=self.run_(x,2,slap=(100.,100.,0.,100.))
@@ -58,8 +58,8 @@ class AntDelayTests(unittest.TestCase):
         self.assertLess(e(one,T+T//2,len(x)),1e-6)                    # REPEAT 0: one echo only
         r=e(rep,2*T-200,2*T+200)/e(rep,T-200,T+200);self.assertTrue(.5<r<.65,r)   # REPEAT 100 = 0.6 a pass
     def test_silence_returns_to_exact_zero(self):
-        x=music(FS//2)+[0.]*(4*FS)        # longest loop: 165 ms, 0.6 a pass, truncating store
-        y=self.run_(x,2,slap=(165.,100.,100.,100.))
+        x=music(FS//2)+[0.]*(4*FS)        # longest loop: 150 ms, 0.6 a pass, truncating store
+        y=self.run_(x,2,slap=(150.,100.,100.,100.))
         self.assertTrue(all(v==0. for v in y[-FS:]))
     def test_block_equals_sample(self):
         x=music(FS)
@@ -70,7 +70,7 @@ class AntDelayTests(unittest.TestCase):
         dirty=self.run_(x,2,pre=lambda:self.c.sl_scramble_tail(7))
         self.assertEqual(clean,dirty)
     def test_slap_stays_in_the_tail(self):
-        self.run_(music(FS),2,slap=(165.,100.,100.,100.),pre=lambda:self.c.sl_fill(0x5A5A,0,self.OFF))
+        self.run_(music(FS),2,slap=(150.,100.,100.,100.),pre=lambda:self.c.sl_fill(0x5A5A,0,self.OFF))
         self.assertEqual(self.c.sl_count(0x5A5A,0,self.OFF),self.OFF)
     def test_partner_table(self):
         c=self.c
@@ -111,7 +111,7 @@ class AntDelayTests(unittest.TestCase):
         self.assertEqual(t,109);self.assertEqual(c.lib_name(t),b'ANTDLY');self.assertEqual(c.lib_parameter_count(t),4)
         self.assertEqual([c.lib_parameter_name(t,p) for p in range(4)],[b'TIME',b'LEVEL',b'REPEAT',b'TONE'])
         self.assertEqual([(c.lib_bound(t,p,0),c.lib_bound(t,p,1),c.lib_bound(t,p,2)) for p in range(4)],
-                         [(40.,165.,110.),(0.,100.,45.),(0.,100.,0.),(0.,100.,50.)])
+                         [(40.,150.,110.),(0.,100.,45.),(0.,100.,0.),(0.,100.,50.)])
         self.assertEqual(c.lib_workspace(t),0)                         # no class of its own: the chain hands it the delay ring
         self.assertEqual(c.lib_category(t),c.lib_category(c.sl_type(6)))   # DELAY, like DIGI
     def configure(self,types):

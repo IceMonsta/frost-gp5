@@ -3,14 +3,23 @@
 #include <stdint.h>
 
 /* Controller flash between this image and Frost's own files, unused by regular Frost. The build limits the flash
- * driver to FROST_STORE_BASE..FROST_STORE_END, so Frost and Valeton presets (from 0x13F000) are out of reach.
+ * driver to this range, so Frost and Valeton presets (from 0x13F000) are out of reach.
+ * Frost itself (FROST_CAPTURES_ONLY) keeps captures here and nothing else: its cabs are the IR files (preset_store.h).
  *
  * Every slot has two banks. The computer writes the older bank, its header last, so an interrupted write leaves the
  * previous file in place. The bank with the higher sequence counts. tools/native_nam_files.py is the writer. */
 #define FROST_STORE_BASE 0x060000u
+#ifdef FROST_CAPTURES_ONLY
+#define FROST_STORE_CABS 0x13C000u            /* the captures' end */
+#define FROST_CAPTURE_PLACES 55
+#define FROST_CAB_PLACES 0
+#else
 #define FROST_STORE_CABS 0x0D8000u
-#define FROST_STORE_SETTINGS 0x100000u
-#define FROST_STORE_END 0x102000u
+#define FROST_CAPTURE_PLACES 30
+#define FROST_CAB_PLACES 20
+#endif
+#define FROST_STORE_SETTINGS (FROST_STORE_CABS + FROST_CAB_PLACES * 0x2000u)
+#define FROST_STORE_END (FROST_STORE_SETTINGS + 0x2000u)
 
 enum {
     FROST_STORE_VERSION = 1,
@@ -18,8 +27,8 @@ enum {
     FROST_STORE_CAPTURE_BANK = 0x2000,
     FROST_STORE_CAB_BANK = 0x1000,
     FROST_STORE_HEADER = 64,
-    FROST_CAPTURE_SLOTS = 30,
-    FROST_CAB_SLOTS = 20,
+    FROST_CAPTURE_SLOTS = FROST_CAPTURE_PLACES,
+    FROST_CAB_SLOTS = FROST_CAB_PLACES,
     FROST_CAPTURE_BYTES = 4608,
     FROST_CAB_BYTES = 16 + 4 * 512,
     FROST_NAME = 24,

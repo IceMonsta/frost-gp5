@@ -6,7 +6,7 @@ import sys
 import unittest
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
-from host import build
+from host import FULL_IR,build
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import frost_layout as L
 EMPTY=255
@@ -15,7 +15,7 @@ IDENTITY=list(range(L.N))
 class RoutingTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.lib=ct.CDLL(str(build(ROOT/('build/routing.dll' if os.name=='nt' else 'build/routing.so'),ROOT/'tests/framework_host.c')))
+        cls.lib=ct.CDLL(str(build(ROOT/('build/routing.dll' if os.name=='nt' else 'build/routing.so'),ROOT/'tests/framework_host.c',flags=FULL_IR)))
         for name in ('fx_configure',):getattr(cls.lib,name).argtypes=[ct.c_uint,ct.POINTER(ct.c_uint),ct.c_uint]
         cls.lib.fx_request.argtypes=[ct.c_uint,ct.POINTER(ct.c_uint),ct.POINTER(ct.c_uint),ct.c_uint]
         cls.lib.fx_set.argtypes=[ct.c_uint,ct.c_uint,ct.c_uint,ct.c_float]
@@ -98,19 +98,21 @@ class RoutingTests(unittest.TestCase):
         self.process(0,[.2]*256,amp=1)
         self.assertEqual(self.lib.fx_amp_resets(0),resets+1)
         self.assertAlmostEqual(self.process(0,[.2],amp=1)[0],.2,places=4)
-    def test_ir_assets_retained_new_instances_independent_and_tails_cut(self):
-        self.configure(0,[3,3]);coeff=(ct.c_float*3)(.7,.2,.1)
+    def test_ir_asset_retained_or_new_and_tails_cut(self):
+        self.configure(0,[EMPTY,3]);coeff=(ct.c_float*3)(.7,.2,.1)
         self.lib.fx_ir(0,1,coeff,3);self.lib.fx_enable(0,1,1)
         self.process(0,[0.]*5000)
-        self.route(0,[0,3,3,EMPTY,EMPTY,EMPTY],[2,1,0,3,4,5],3)
+        self.assertEqual(self.route(0,[0,3,3,EMPTY,EMPTY,EMPTY]),0)   # one cabinet in a chain
+        self.assertEqual(self.route(0,[0,3,EMPTY,EMPTY,EMPTY,EMPTY],[2,1,0,3,4,5],3),1)
         self.assertEqual(self.lib.fx_ir(0,1,coeff,3),0) # asset replacement is busy too
         self.process(0,[0.]*256)
         self.assertEqual(self.lib.fx_ir_taps(0,1),3)
         self.assertAlmostEqual(self.lib.fx_ir_coefficient(0,1,0),.7,places=6)
+        self.assertEqual(self.lib.fx_enabled(0,1),1)
+        # an IR block in another slot is a new one: no old cabinet, and off
+        self.assertEqual(self.route(0,[0,EMPTY,3,EMPTY,EMPTY,EMPTY]),1);self.process(0,[0.]*256)
         self.assertEqual(self.lib.fx_ir_taps(0,2),1)
         self.assertEqual(self.lib.fx_ir_coefficient(0,2,0),1.)
-        self.assertTrue(self.lib.fx_ir_distinct(0,1,2))
-        self.assertEqual(self.lib.fx_enabled(0,1),1)
         self.assertEqual(self.lib.fx_enabled(0,2),0)
         self.lib.fx_init(0);self.configure(0,[3])
         delayed=(ct.c_float*201)(*([0.]*200+[1.]))

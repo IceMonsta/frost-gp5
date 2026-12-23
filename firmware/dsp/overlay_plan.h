@@ -13,9 +13,6 @@ FROST_XCODE_TAIL FROST_NOINLINE FROST_COLD __attribute__((aligned(8))) void fros
         uintptr_t start=(uintptr_t)src->start;
         dst->type=(uint8_t)src->type;dst->start8=(uint16_t)(start>>3);dst->size=(uint16_t)(((uintptr_t)src->end-start+7u)&~7u);
         dst->entry=(uint16_t)((uintptr_t)src->entry-start);
-#ifdef FROST_CONTROLLER_DELAY
-        if(frost_type_is_delay(dst->type))continue;   /* the controller already owns this kernel */
-#endif
         if(i<FROST_OVL_RING_FIRST)frost_ovl_plan_cache.index[dst->type]=(uint8_t)(i+1u);   /* a ring part is not its type's own module */
     }
     /* Clean amp heads share DELUXE's module, and lead amp heads share JCM800's. */
@@ -26,7 +23,6 @@ FROST_XCODE_TAIL FROST_NOINLINE FROST_COLD __attribute__((aligned(8))) void fros
     /* Retain the original flash tables and their addresses. */
     for(i=0;i<FROST_EFFECTS;++i)frost_load_cost_ram[i]=(uint16_t)FROST_LOAD_HUNDREDS(((const volatile uint32_t *)frost_load_cost)[i]);
     for(i=0;i<4u;++i)frost_load_rv6_ram[i]=FROST_LOAD_HUNDREDS(((const volatile uint32_t *)frost_load_rv6_mode)[i]);
-    for(i=0;i<2u;++i)frost_load_fcm_ram[i]=FROST_LOAD_HUNDREDS(((const volatile uint32_t *)frost_load_fcm_quality)[i]);
     for(i=0;i<2u;++i)frost_load_shimmer_ram[i]=FROST_LOAD_HUNDREDS(((const volatile uint32_t *)frost_load_shimmer_quality)[i]);
     for(i=0;i<2u;++i)frost_load_reverb_ram[i]=FROST_LOAD_HUNDREDS(((const volatile uint32_t *)frost_load_reverb_quality)[i]);
     for(i=0;i<2u;++i)frost_load_reverse_ram[i]=FROST_LOAD_HUNDREDS(((const volatile uint32_t *)frost_load_reverse_quality)[i]);
@@ -164,7 +160,7 @@ FROST_XCODE_TAIL FROST_NOINLINE FROST_COLD void frost_ovl_plan_load(const void *
      * per iteration, which is costly in the first silent commit block. */
     FrostOvlKernel volatile *kernel=frost_ovl_kernel;
     for(i=0;i<FROST_EFFECTS;++i)kernel[i]=0;
-    frost_fcm_block_kernel=0;frost_amphead_block_kernel=0;frost_sl100_block_kernel=0;
+    frost_nam_block_kernel=0;frost_amphead_block_kernel=0;frost_sl100_block_kernel=0;
     frost_ovl_plan_cache.first=FROST_OVL_MODULE_COUNT;
     /* Keep: wanted modules already intact in the pool stay where they are; each new
      * one goes into the first free gap. Modules no longer wanted stay usable until a
@@ -227,7 +223,7 @@ FROST_XCODE_TAIL FROST_NOINLINE FROST_COLD void frost_ovl_plan_load(const void *
             /* one amp block pointer: the clean block if ampheads is loaded (it hands lead voices to ampleads), else the lead block */
             if(o->type==FROST_DELUXE)frost_amphead_block_kernel=(FrostBlockFn)(uintptr_t)(at_pos+((uintptr_t)frost_amphead_block-start));
             if(o->type==FROST_JCM800 && !FROST_OVL_HAS(want,frost_ovl_plan_cache.index[FROST_DELUXE]-1u))frost_amphead_block_kernel=(FrostBlockFn)(uintptr_t)(at_pos+((uintptr_t)frost_amplead_block-start));
-            if(o->type==FROST_FCM)frost_fcm_block_kernel=(FrostFcmBlockFn)(uintptr_t)(at_pos+((uintptr_t)frost_fcm_block-start));
+            if(o->type==FROST_NAM)frost_nam_block_kernel=(FrostBlockFn)(uintptr_t)(at_pos+((uintptr_t)frost_nam_block-start));
             if(o->type==FROST_SL100)frost_sl100_block_kernel=(FrostBlockFn)(uintptr_t)(at_pos+((uintptr_t)frost_sl100_block-start));
             n+=frost_ovl_plan_cache.at[m];if(n>top)top=n;
         }

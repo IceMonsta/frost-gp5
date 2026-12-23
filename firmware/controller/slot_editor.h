@@ -9,9 +9,10 @@
 #include "preset_client.h"
 #include "capture_client.h"
 #include "bank_read.h"
-#include "fcm_client.h"
-#include "ir_file_client.h"
+#include "editor_client.h"
+#include "preset_store.h"
 #include "global_settings.h"
+#include "ir_file_client.h"
 #include "firmware/protocol/expression_wire.h"
 #ifdef FROST_FACTORY_PRESETS
 #include "factory_store.h"
@@ -75,7 +76,13 @@ enum { CHAIN, PARAMETERS, VALUE, PRESETS, PRESET_CONFIRM, VIEW_RETIRED_5, VIEW_R
 static FrostEditor editor;
 static FrostPresetClient preset_client;
 static FrostCaptureClient capture_client;
-static FrostFcmClient fcm_client;
+/* The first NAM block's MODEL: the capture the controller plays (ir_file_client.h). */
+static void nam_model_select(const FrostEditor *e)
+{
+    unsigned i;int v;
+    if(!editor_editable(e))return;
+    for(i=0;i<FROST_SLOT_COUNT;++i)if(e->types[e->order[i]]==FROST_NAM){v=editor_integer(e,e->order[i],0);nam_model_wanted=v>0 && v<=FROST_CAPTURE_SLOTS?(unsigned)v:0u;return;}
+}
 static FrostGlobalClient global_client;
 static FrostTunerClient tuner_client;
 /* Stage 2c: footswitch hold on a home screen opens the tuner, or steps back with FOOTSWITCH -> HOLD = BACK (docs/User%20Guide.md). */
@@ -102,21 +109,13 @@ enum { SE_AUDIO=32, SE_DISPLAY, SE_SYSTEM, SE_EQ, SE_TAP, SE_FOOT };
 static const uint8_t settings_menus[SM_MENUS][9]={
     {SE_AUDIO,SE_DISPLAY,SE_FOOT,SE_TAP,SE_SYSTEM,SET_BACK,255,255,255},
 #ifdef FROST_USB_AUDIO
-#ifndef FROST_NATIVE_48K
-    {SET_IN_GAIN,SET_OUT_LEVEL,SET_OUT_MODE,SET_CAB,SE_EQ,SET_DIRECT_MONITOR,SET_USB_REC,SET_INSTRUMENT,SET_BACK},
-#else
     {SET_IN_GAIN,SET_OUT_LEVEL,SET_OUT_MODE,SET_CAB,SE_EQ,SET_DIRECT_MONITOR,SET_INSTRUMENT,SET_BACK,255},
-#endif
 #else
     {SET_IN_GAIN,SET_OUT_LEVEL,SET_OUT_MODE,SET_CAB,SE_EQ,SET_INSTRUMENT,SET_BACK,255,255},
 #endif
     {SET_HOME,SET_CHAIN,SET_LIST,SET_BRIGHT,SET_BACK,255,255,255,255},
 #ifdef FROST_USB_AUDIO
-#ifndef FROST_NATIVE_48K
-    {SET_FIRMWARE,SET_VERSION,SET_BLUETOOTH,SET_RESET,SET_FACTORY,SET_BACK,255,255,255},
-#else
     {SET_FIRMWARE,SET_VERSION,SET_BLUETOOTH,SET_RESET,SET_BACK,255,255,255,255},
-#endif
 #else
     {SET_FIRMWARE,SET_VERSION,SET_RESET,SET_FACTORY,SET_BACK,255,255,255,255},
 #endif
@@ -127,9 +126,7 @@ static const uint8_t settings_menus[SM_MENUS][9]={
 static unsigned settings_submenu(unsigned entry){return entry==SE_EQ?SM_EQ:entry==SE_TAP?SM_TAP:entry==SE_FOOT?SM_FOOT:SM_AUDIO+entry-SE_AUDIO;}
 static unsigned settings_menu_entry(unsigned menu){return menu==SM_EQ?SE_EQ:menu==SM_TAP?SE_TAP:menu==SM_FOOT?SE_FOOT:SE_AUDIO+menu-SM_AUDIO;}
 static unsigned settings_menu,settings_pos;
-#ifdef FROST_NATIVE_48K
 static unsigned boot_nam_on;
-#endif
 static unsigned factory_stage,settings_row,settings_dirty,settings_confirm,para_down,para_long,current_preset,last_preset_dirty,boot_load_done;
 /* The website's looper (CC 42 on channel 16, midi_control.h): while the page keeps sending it, the footswitch light
  * shows the looper instead of the effect. 0 off, 1 loop mode (nothing recording), 2 recording, 3 overdubbing,
@@ -200,10 +197,8 @@ static uint32_t boot_mark;
 #endif
 static unsigned picker_count(unsigned category)
 {return (unsigned)(frost_picker_start[category+1]-frost_picker_start[category]);}
-#ifdef FROST_NATIVE_48K
 static unsigned picker_near(unsigned category,int by)
 {unsigned n=FROST_CATEGORIES+1u;do category=(unsigned)((int)category+by+(int)n)%n;while(category<FROST_CATEGORIES && !picker_count(category));return category;}
-#endif
 static unsigned picker_type(unsigned category,unsigned index)
 {return frost_picker_types[frost_picker_start[category]+index];}
 /* Model-specific footswitch modes are explicit parameters of the selected
@@ -246,28 +241,36 @@ enum { ROW_PARAM, ROW_CAB, ROW_TYPE, ROW_POSITION, ROW_REMOVE, ROW_BACK, ROW_PRE
 #define PRESET_ROWS (FROST_PRESETS+2u)
 static unsigned preset_row_pos(unsigned c){return c==PRESET_ROW_SAVE?0u:c>=FROST_PRESETS?FROST_PRESETS+1u:c+1u;}
 static unsigned preset_row_at(unsigned pos){return pos==0u?PRESET_ROW_SAVE:pos>FROST_PRESETS?FROST_PRESETS:pos-1u;}
-#ifndef FROST_NATIVE_48K
-static unsigned row_has_cab(void){return editor.types[selected]==FROST_IR;}
-#else
-static unsigned row_has_cab(void){return editor.types[selected]==FROST_IR || editor.types[selected]==FROST_FCM;}
-#endif
+/* A NAM has a CAB row only while it keeps a cab of its own (preset_store.h); the cabinet is the IR block. */
+static unsigned row_has_cab(void){return editor.types[selected]==FROST_IR || (editor.types[selected]==FROST_NAM && ir_cabs[selected]);}
 static unsigned row_has_remove(void){return editor.types[selected]!=FROST_EMPTY;}
-static unsigned row_total(const FrostControlEffect *e){return e->count+2u+row_has_cab()+3u*row_has_remove();}   /* POSITION, BACK (+ CAB, + REMOVE, CTL and ON/OFF) */
+/* The knobs shown: a NAM without a cab leaves out the cab's three (CAB VOL, LOW CUT, HIGH CUT; effects/nam). */
+static unsigned row_knobs(const FrostControlEffect *e){return editor.types[selected]==FROST_NAM && !ir_cabs[selected] && e->count==9u?6u:e->count;}
+static unsigned row_total(const FrostControlEffect *e){return row_knobs(e)+2u+row_has_cab()+3u*row_has_remove();}   /* POSITION, BACK (+ CAB, + REMOVE, CTL and ON/OFF) */
 static unsigned row_kind(const FrostControlEffect *e,unsigned row,unsigned *p)
 {
-#ifndef FROST_NATIVE_48K
-    if(row_has_cab()){if(!row)return ROW_CAB;--row;}   /* the cabinet: its IR selector first, then its knobs */
-#else
-    if(editor.types[selected]==FROST_FCM){if(row==1u)return ROW_CAB;if(row)--row;}   /* NAM: MODEL, CAB, GAIN, LEVEL */
+    if(editor.types[selected]==FROST_NAM && row_has_cab()){if(row==1u)return ROW_CAB;if(row)--row;}   /* NAM: MODEL, CAB, GAIN, LEVEL, tone, then the cab's knobs */
     else if(row_has_cab()){if(!row)return ROW_CAB;--row;}   /* the cabinet: its IR selector first, then its knobs */
-#endif
-    if(row<e->count){if(p)*p=row;return ROW_PARAM;}   /* the knobs, then POSITION, REMOVE, CTL, ON/OFF, BACK */
-    row-=e->count;
+    if(row<row_knobs(e)){if(p)*p=row;return ROW_PARAM;}   /* the knobs, then POSITION, REMOVE, CTL, ON/OFF, BACK */
+    row-=row_knobs(e);
     /* no TYPE row (the effect's block before the rows picks it), no PRESETS row */
     if(row==0)return ROW_POSITION;
     --row;
     if(row_has_remove()){if(!row)return ROW_REMOVE;--row;if(!row)return ROW_CTL;--row;if(!row)return ROW_ACTIVE;}
     return ROW_BACK;
+}
+/* A save: read back from the DSP into capture_client.words, held there until the writer is free, then written. */
+static unsigned save_held=255,save_writing=255;
+static int save_running(void){return save_held!=255u || save_writing!=255u;}
+/* Edited since loaded. A load touches the revision before it is through: not an edit. */
+static int sound_edited(void){return changed && !recall_pending;}
+/* The preset on the cards: its name; EMPTY at an empty place as loaded, UNSAVED once there is a sound to save. */
+static void current_name(char name[17])
+{
+    unsigned n;const char *u=current_preset<FROST_PRESETS && !sound_edited() && !save_running()?"EMPTY":"UNSAVED";
+    if(current_preset<FROST_PRESETS && store_preset(current_preset)){store_preset_name(current_preset,name);return;}
+    for(n=0;u[n];++n)name[n]=u[n];
+    name[n]=0;
 }
 static const char *editor_message(void)
 {
@@ -275,11 +278,8 @@ static const char *editor_message(void)
     if(factory_error)return "FACTORY SETUP FAILED";
 #endif
     if(capture_client.state)return "SAVING / WAIT";
-#ifndef FROST_NATIVE_48K
+    if(save_running())return "SAVING / WAIT";
     if(capture_client.error)return "SAVE FAILED";
-#else
-    if(capture_client.error)return "SAVING IS OFF";
-#endif
     if(preset_client.state)return "LOADING / WAIT";
     if(preset_client.error==2)return "CHAIN TOO BIG";
     if(preset_client.error==3)return "DSP LIMIT";
@@ -304,6 +304,7 @@ static const char *editor_message(void)
 #define FROST_POPUP_MS 2500u
 #endif
 static unsigned popup_kind,popup_seen;   /* popup_seen: editor.refusals already shown */
+static unsigned old_left_out,old_was_fcm;   /* popup 5: what a preset of regular Frost lost here */
 static uint32_t popup_until;
 static unsigned refusal_code(void)
 {return editor.error==4 || preset_client.error==2?1u:editor.error==5 || preset_client.error==3?2u:0u;}
@@ -355,6 +356,7 @@ static int tap_param(unsigned type)
 /* 2026-12-20: a tail delay beside a ring owner (engine/metadata.h frost_ring_tail_ok): the longest TIME it plays, in
  * ms, from the chain and the owner's QUALITY as the editor holds them; 0 when it is not capped. TIME keeps its full
  * range and the stored value; the screen shows the cap with MAX, and a tap halves to fit. */
+#define TAIL_RATE 480u   /* 48 kHz */
 static unsigned tail_cap_ms(unsigned slot)
 {
     unsigned i,t=editor.types[slot],o=FROST_SLOT_COUNT,delays=0,q,most,ms,st=0,duck=0;float qv=0.0f;const FrostControlEffect *e;
@@ -368,7 +370,7 @@ static unsigned tail_cap_ms(unsigned slot)
     if(delays!=2u || o==FROST_SLOT_COUNT || !frost_ring_owner_ok(editor.types[o]))return 0;
     q=frost_ring_owner_q(editor.types[o]);if(q<FROST_PARAMETERS)qv=(float)editor_integer(&editor,o,q);
     most=frost_ring_tail_most(t,frost_ring_tail_len(t,frost_ring_tail_start(editor.types[o],qv)));
-    ms=t==FROST_TAPE && editor_integer(&editor,slot,7u)==1?most*40u/441u:most*20u/441u;   /* TAPE STD: 11,025 Hz core, else 22,050 */
+    ms=t==FROST_TAPE && editor_integer(&editor,slot,7u)==1?most*40u/TAIL_RATE:most*20u/TAIL_RATE;   /* TAPE STD: 11,025 Hz core, else 22,050 */
     e=frost_control_find(t);i=frost_ring_tail_time_p(t);
     return e && i<e->count && (int)ms<e->p[i].maximum?ms:0u;
 }
@@ -383,6 +385,8 @@ static void tap_apply(unsigned slot,unsigned beat,uint32_t now)
     if(editor.types[slot]==FROST_REVERSE){while(period>(unsigned)p->maximum)period/=2u;while(period<(unsigned)p->minimum)period*=2u;}
     /* a tail delay beside a reverb: the note value that fits its room (a quarter becomes an eighth), on the beat */
     {unsigned cap=(unsigned)j==frost_ring_tail_time_p(editor.types[slot])?tail_cap_ms(slot):0u;while(cap && period>cap && period>=2u*(unsigned)p->minimum)period/=2u;}
+    /* the delay memory is shorter at 48 kHz (459 ms): a beat that does not fit plays as its half, not off the beat */
+    if(p->unit[0]=='M')while(period>(unsigned)p->maximum && period>=2u*(unsigned)p->minimum)period/=2u;
     v=p->unit[0]=='M'?(int)period:(int)((1000u*(unsigned)p->scale+period/2u)/period);
     if(v<p->minimum)v=p->minimum;if(v>p->maximum)v=p->maximum;
     if(editor_queue_parameter(&editor,slot,(unsigned)j,v)){changed=1;tap_beat[slot]=beat;tap_value[slot]=v;tap_phase[slot]=now;}
@@ -415,28 +419,10 @@ static unsigned tap_flash_beat(unsigned slot)
     if(v<=0)return 0;
     return p->unit[0]=='M'?(unsigned)v:(1000u*(unsigned)p->scale+(unsigned)v/2u)/(unsigned)v;
 }
-/* MODEL row of an AMP block: "NN NAME" from its file, "NN DEFAULT" without one.
- * Uppercase; characters the font lacks become '*'. */
-#if defined(__GNUC__) || defined(__clang__)
-__attribute__((unused))
-#endif
-static void fcm_model_label(char out[24],int index)
-{
-    char name[17];unsigned i,n=0;
-    out[n++]=(char)('0'+(unsigned)index/10u%10u);out[n++]=(char)('0'+(unsigned)index%10u);out[n++]=' ';
-    if(index<0 || !fcm_file_label((unsigned)index,name)){const char *d="DEFAULT";for(i=0;d[i];++i)name[i]=d[i];name[i]=0;}
-    for(i=0;name[i] && n<14u;++i){
-        char ch=name[i];
-        if(ch>='a' && ch<='z')ch=(char)(ch-'a'+'A');
-        if(!((ch>='A' && ch<='Z') || (ch>='0' && ch<='9') || ch==' ' || ch=='-' || ch=='.' || ch=='/' || ch==':' || ch=='+'))ch='*';
-        out[n++]=ch;
-    }
-    out[n]=0;
-}
-/* NAM model / IR names for the logos and lists: read from flash (a group CRC check each), so a few are cached,
+/* IR names for the logos and lists: read from flash (a group CRC check each), so a few are cached,
  * direct-mapped by index, and dropped whenever any flash file changes (files_epoch). Uppercase, font-safe, 10 letters. */
 #define NAME_CACHE 8u
-static struct {unsigned epoch;uint8_t kind,index,state;char name[11];} name_cache[NAME_CACHE];
+static struct {unsigned epoch;uint8_t index,state;char name[11];} name_cache[NAME_CACHE];
 static const char *list_notice;                         /* a refusal shown in the list's title until the next move */
 static unsigned list_pos;                               /* cursor row of NAM_LIST / IR_LIST */
 static char name_clean(char ch)
@@ -444,45 +430,41 @@ static char name_clean(char ch)
     if(ch>='a' && ch<='z')ch=(char)(ch-'a'+'A');
     return (ch>='A' && ch<='Z') || (ch>='0' && ch<='9') || ch==' ' || ch=='-' || ch=='.' || ch=='/' || ch==':' || ch=='+'?ch:'*';
 }
-/* 1 = a model (kind 0, NAM) or IR (kind 1) is stored at `index` and its name is in `out`; 0 = empty slot. */
-static int stored_name(unsigned kind,unsigned index,char out[11])
+/* 1 = an IR is stored at `index` and its name is in `out`; 0 = empty slot. */
+static int stored_name(unsigned index,char out[11])
 {
-    unsigned s=(index+kind*4u)%NAME_CACHE,n;
-    if(name_cache[s].state && name_cache[s].epoch==files_epoch && name_cache[s].kind==kind && name_cache[s].index==index){
+    unsigned s=index%NAME_CACHE,n;
+    if(name_cache[s].state && name_cache[s].epoch==files_epoch && name_cache[s].index==index){
         for(n=0;n<11u;++n)out[n]=name_cache[s].name[n];
         return name_cache[s].state==1u;
     }else{
         char raw[17];unsigned ok=0;uint32_t crc,a;const volatile uint8_t *q;
         raw[0]=0;
-        if(kind==0u)ok=(unsigned)fcm_file_label(index,raw);
-        else if((a=store_ir_record(index,&crc))){q=FROST_FILE_AT(a);for(n=0;n<16u && q[n];++n)raw[n]=(char)q[n];raw[n]=0;ok=1;}
+        if((a=store_ir_record(index,&crc))){q=FROST_FILE_AT(a);for(n=0;n<16u && q[n];++n)raw[n]=(char)q[n];raw[n]=0;ok=1;}
         n=0;
         if(ok){for(;raw[n] && n<10u;++n)out[n]=name_clean(raw[n]);while(n && out[n-1u]==' ')--n;
                if(!n){const char *u="UNNAMED";for(;u[n];++n)out[n]=u[n];}}
         out[n]=0;
-        name_cache[s].epoch=files_epoch;name_cache[s].kind=(uint8_t)kind;name_cache[s].index=(uint8_t)index;name_cache[s].state=ok?1u:2u;
+        name_cache[s].epoch=files_epoch;name_cache[s].index=(uint8_t)index;name_cache[s].state=ok?1u:2u;
         for(n=0;n<11u;++n)name_cache[s].name[n]=out[n];
         return (int)ok;
     }
 }
 /* The name of NAM model `row` (kind 0) or of cab `row` (kind 1: 0 = built in, k = user IR k-1): "DEFAULT" / "EMPTY" for an empty
- * slot. Returns 1 when something is there (or it is the built-in cab). */
+ * slot. Returns 1 when something is there (or it is row 0). */
 static unsigned pick_name(unsigned kind,unsigned row,char out[11])
 {
     const char *t;unsigned i,have;
-#ifdef FROST_NATIVE_48K
-    if(kind!=1u){   /* native files: NAM models (0 = built in) and the NAM block's cabs (kind 2: none, built in, stored) */
-        unsigned files=kind==0u?FROST_STORE_CAPTURE:FROST_STORE_CAB,n=kind==0u?row:row-1u;
-        if(kind==2u && !row){t="NONE";have=1u;}
-        else if(!n){t="BUILT-IN";have=1u;}
-        else{have=frost_store_crc(files,n)!=0u;t=have?frost_store_name(files,n):"EMPTY";}
+    if(kind!=1u){   /* native files: NAM models (0 = none) and the cab a NAM of an old full preset has (kind 2: none, built in) */
+        if(!row){t="NONE";have=1u;}
+        else if(kind==2u){t="BUILT-IN";have=1u;}
+        else{have=frost_store_crc(FROST_STORE_CAPTURE,row)!=0u;t=have?frost_store_name(FROST_STORE_CAPTURE,row):"EMPTY";}
         for(i=0;t[i] && i<10u;++i)out[i]=name_clean(t[i]);
         while(i && out[i-1u]==' ')--i;
         out[i]=0;return have;
     }
-#endif
-    if(kind==1u && row==0u){t="NONE";have=1u;}
-    else{have=(unsigned)stored_name(kind,kind?row-1u:row,out);if(have)return 1u;t=kind==0u && row==0u?"DEFAULT":"EMPTY";}
+    if(row==0u){t="BUILT-IN";have=1u;}
+    else{have=(unsigned)stored_name(row-1u,out);if(have)return 1u;t="EMPTY";}
     for(i=0;t[i];++i)out[i]=t[i];out[i]=0;return have;
 }
 /* One list row: "NN NAME". */
@@ -493,12 +475,8 @@ static unsigned pick_row(unsigned kind,unsigned row,char out[24])
     for(i=0;name[i];++i)out[n++]=name[i];
     out[n]=0;return have;
 }
-#ifndef FROST_NATIVE_48K
-static unsigned list_total(void){return view==NAM_LIST?FROST_FCM_MODELS+1u:FROST_IR_SLOTS+2u;}   /* + BACK */
-#else
-static unsigned list_kind(void){return view==NAM_LIST?0u:editor.types[selected]==FROST_FCM?2u:1u;}
-static unsigned list_total(void){return list_kind()==0u?FROST_CAPTURE_SLOTS+2u:list_kind()==2u?FROST_CAB_SLOTS+3u:FROST_IR_SLOTS+2u;}   /* + BACK */
-#endif
+static unsigned list_kind(void){return view==NAM_LIST?0u:editor.types[selected]==FROST_NAM?2u:1u;}
+static unsigned list_total(void){return list_kind()==0u?FROST_CAPTURE_SLOTS+2u:list_kind()==2u?3u:FROST_IR_SLOTS+2u;}   /* + BACK */
 static void list_open(unsigned kind,unsigned row){view=kind?IR_LIST:NAM_LIST;list_pos=row;list_notice=0;}
 /* Heavy letters for STOMP: the font at `scale` with every dot one pixel wider and taller, so the strokes are thick. */
 static void text_heavy_adv(int x,int y,const char *str,uint16_t color,int scale,int adv)
@@ -712,10 +690,9 @@ static void render_stage2b(const char *message)
         char num[4]="--",name[17];unsigned n;const uint16_t card=COLOR(0xEC,0xE6,0xD6),ink=COLOR(0x0E,0x0E,0x0E);
         round_fill(0,0,160,80,6,card);
         if(current_preset<FROST_PRESETS){num[0]=(char)('0'+(current_preset+1)/10);num[1]=(char)('0'+(current_preset+1)%10);}   /* an empty slot too: SAVE writes there */
-        if(current_preset<FROST_PRESETS && store_preset(current_preset))store_preset_name(current_preset,name);
-        else {const char *u="UNSAVED";for(n=0;u[n];++n)name[n]=u[n];name[n]=0;}
+        current_name(name);
         for(n=0;name[n];++n){unsigned c=(unsigned char)name[n];if(c>='a' && c<='z')c-=32;name[n]=(char)(c>=32 && c<=90?c:'*');}
-        if(changed){num[2]='*';num[3]=0;}   /* edited since loaded */
+        if(sound_edited()){num[2]='*';num[3]=0;}   /* edited since loaded */
         text_bold(5,3,num,ink);
 #ifdef FROST_DSP_USAGE
         {char dsp[16];const char *d;frost_dsp_usage_text(&dsp_usage,dsp);d=dsp[0]=='D' && dsp[3]==' '?dsp+4:dsp;   /* "DSP 42%" -> "42%" */
@@ -778,8 +755,7 @@ static void render_stage2b(const char *message)
         for(k=0;k<4;++k)line(79-k,73+k,79+k,73+k,have?INK:WIRE);
     }else if(chain_head){                        /* STOMP's first screen: the preset (its name and the DSP load); PARA press opens PRESETS */
         char name[17],l1[16],l2[16];unsigned n=0;int k,cut=-1,best=99,m,h,top;
-        if(current_preset<FROST_PRESETS && store_preset(current_preset))store_preset_name(current_preset,name);
-        else {const char *u="UNSAVED";for(n=0;u[n];++n)name[n]=u[n];name[n]=0;}
+        current_name(name);
         for(n=0;name[n];++n){unsigned c=(unsigned char)name[n];if(c>='a' && c<='z')c-=32;name[n]=(char)(c>=32 && c<=90?c:'*');}
         if(message)text_bold(5,3,message,LIST_ALERT);else {text_bold(5,3,"PRESET",INK);text_bold(155-5*7+1,3,"STOMP",INK);}
         round_box(3,15,154,63,5,BG,INK);
@@ -832,11 +808,9 @@ static void render_loop(void)
 static void render_popup(void)
 {
     if(loop_shown()){render_loop();return;}
-#ifndef FROST_NATIVE_48K
-    const char *title=popup_kind==1?"CHAIN TOO BIG":popup_kind==3?"MEMORY IN USE":"DSP LIMIT",*hint="REMOVE AN EFFECT";
-#else
-    const char *title=popup_kind==1?"CHAIN TOO BIG":popup_kind==3?"MEMORY IN USE":popup_kind==4?"ONLY ONE":"DSP LIMIT",*hint=popup_kind==4?"ONE NAM OR ONE IR":"REMOVE AN EFFECT";
-#endif
+    const char *title=popup_kind==1?"CHAIN TOO BIG":popup_kind==3?"MEMORY IN USE":popup_kind==4?"ONLY ONE":popup_kind==5?"OLD PRESET":"DSP LIMIT",*hint=popup_kind==4?"ONE NAM AND ONE IR":popup_kind==5?"PICK NAM AND IR":"REMOVE AN EFFECT";
+    char lost[12];
+    if(popup_kind==5 && old_left_out){char *q=number(lost,old_left_out);const char *t=" LEFT OUT";while(*t)*q++=*t++;*q=0;title=lost;if(!old_was_fcm)hint="NOT IN THIS VERSION";}
     char shares[24];
     if(popup_kind==3){   /* "SHARES WITH SHIMMER": the block that holds the memory (short name, at most 9 letters) */
         const FrostControlEffect *d=frost_control_find(editor.clash);const char *t="SHARES WITH ",*nm=d?d->short_name:"";
@@ -855,7 +829,7 @@ static void render_popup(void)
         stomp_name(4,12,152,66,big,BG);return;
     }
     if(!popup_kind)return;
-    {const uint16_t red=COLOR(255,69,69);   /* 2026-12-06: full screen like STOMP: red, the warning big */
+    {const uint16_t red=popup_kind==5?COLOR(240,212,82):COLOR(255,69,69);   /* a preset of regular Frost: a notice, not a refusal */
      rect(0,0,160,80,red);text_bold(5,3,hint,BG);
      stomp_name(4,12,152,66,title,BG);}
 }
@@ -914,13 +888,9 @@ static void render(void)
         /* the categories three across like the LARGE home chain: the chosen one ringed in the middle with its
          * neighbours either side (the list wraps), each a block in its colour with its short name; BACK at the end */
         static const char *const pick_tags[FROST_CATEGORIES]={"OD","DST","DLY","REV","MOD","EQ","CAB","AMP","PIT"};
-        unsigned n=FROST_CATEGORIES+1u,k;
+        unsigned k;
         for(k=0;k<3u;++k){
-#ifndef FROST_NATIVE_48K
-            unsigned c=(pick_category+n+k-1u)%n,back=c==FROST_CATEGORIES;int x=big_xs[k];
-#else
             unsigned c=k==1u?pick_category:picker_near(pick_category,k?1:-1),back=c==FROST_CATEGORIES;int x=big_xs[k];
-#endif
             if(k==1u)big_ring(x,back?FOCUS:category_focus(c));
             if(back)big_word(x,"BACK",BG,WIRE,INK);else big_word(x,pick_tags[c],category_color(c),category_color(c),category_ink(c));
         }
@@ -938,17 +908,9 @@ static void render(void)
         }
         if(message){rect(0,0,160,11,BG);text(80-(int)(length(message)*6u-1u)/2,2,message,LIST_ALERT);}
     }else if(view==NAM_LIST || view==IR_LIST){
-#ifndef FROST_NATIVE_48K
-        unsigned kind=view==IR_LIST,total=list_total(),first=list_pos>=3u?list_pos-2u:0u;
-#else
         unsigned kind=list_kind(),total=list_total(),first=list_pos>=3u?list_pos-2u:0u;
-#endif
         unsigned cur=kind?ir_cabs[selected]:(unsigned)editor_integer(&editor,selected,0);char label[24];
-#ifndef FROST_NATIVE_48K
-        list_title(kind?"CAB IR":"NAM MODELS",message?message:list_notice);
-#else
         list_title(kind==2u?"NAM CABS":kind?"CAB IR":"NAM MODELS",message?message:list_notice);
-#endif
         for(i=first;i<total && i<first+3u;++i){
             if(i+1u==total)list_row(i-first,"BACK",INK,i==list_pos,0);
             else{unsigned have=pick_row(kind,i,label);list_row(i-first,label,have?INK:WIRE,i==list_pos,i==cur);}
@@ -1046,23 +1008,19 @@ static void render(void)
                 }else if(rk==ROW_REMOVE){draw_dy=-2;icon_trash(cx,48,turning?COLOR(255,69,69):color);draw_dy=0;}   /* asking: red, SURE over it */
                 else if(rk==ROW_CTL){unsigned on=turning?choice:(ctl_mask>>selected)&1u;switch_draw(cx,2u,on,color,BG);word=on?"ON":"OFF";}
                 else if(rk==ROW_ACTIVE){unsigned on=editor.desired_enabled[selected];switch_draw(cx,2u,on,color,BG);word=on?"ON":"OFF";}   /* a press switches the block */
-#ifndef FROST_NATIVE_48K
-                else if(rk==ROW_CAB){draw_dy=-8;icon_ir(cx,color);draw_dy=0;(void)pick_name(1u,ir_cabs[selected],shown);word=shown;wc=sel?color:INK;}
-#else
-                else if(rk==ROW_CAB){draw_dy=-8;icon_ir(cx,color);draw_dy=0;(void)pick_name(editor.types[selected]==FROST_FCM?2u:1u,ir_cabs[selected],shown);word=shown;wc=sel?color:INK;}
-#endif
+                else if(rk==ROW_CAB){draw_dy=-8;icon_ir(cx,color);draw_dy=0;(void)pick_name(editor.types[selected]==FROST_NAM?2u:1u,ir_cabs[selected],shown);word=shown;wc=sel?color:INK;}
                 else {draw_dy=-6;icon_back(cx,50,22,INK);draw_dy=0;}   /* a circle as big as the knobs, where they are */
                 if(word[0])menu_word(cx,66,word,wc,46);
                 continue;
             }
             {
             const Parameter *p=&e->p[ip];int v=editor_integer(&editor,selected,ip);
-            if(!(editor.types[selected]==FROST_FCM && ip==0u))menu_word(cx,6,p->name,sel?color:INK,46);   /* the NAM logo fills the model's place */
+            if(!(editor.types[selected]==FROST_NAM && ip==0u))menu_word(cx,6,p->name,sel?color:INK,46);   /* the NAM logo fills the model's place */
             if(p->labels){   /* a switch (two words a slide toggle, more a rotary selector), the current word under it */
                 unsigned pos=(unsigned)(v-p->minimum),np=(unsigned)(p->maximum-p->minimum)+1u;
                 if(np>2u)draw_dy=-6;
                 switch_draw(cx,np,pos,color,BG);draw_dy=0;
-            }else if(editor.types[selected]==FROST_FCM && ip==0u){   /* the amp model: its word, not a knob */
+            }else if(editor.types[selected]==FROST_NAM && ip==0u){   /* the amp model: its word, not a knob */
                 draw_dy=-8;icon_nam(cx,color);draw_dy=0;(void)pick_name(0u,(unsigned)(v<0?0:v),shown);menu_word(cx,66,shown,sel?color:INK,46);continue;
             }else {draw_dy=-6;knob_draw(cx,50,(unsigned)((long)(v-p->minimum)*1000L/(long)(p->maximum>p->minimum?p->maximum-p->minimum:1)),color,BG,22);draw_dy=0;}
             formatted(shown,p,v);
@@ -1078,7 +1036,7 @@ void fw_init(void)
 {
     midi_boot();
 #ifdef FROST_FACTORY_PRESETS
-    factory_error=factory_checked=0;
+    factory_store_init();
 #endif
 #ifdef FROST_LINE_TEST
     frost_line_control_init(&line_control);
@@ -1087,11 +1045,7 @@ void fw_init(void)
     settings_menu=settings_pos=0;settings_row=settings_dirty=settings_confirm=para_down=para_long=last_preset_dirty=boot_load_done=0;current_preset=globals.last_preset;
     ab_preset=globals.ab_preset;ctl_mask=recall_ctl_mask=ctl_pending=0;{unsigned i;for(i=0;i<FROST_SLOT_COUNT;++i)ctl_types[i]=FROST_EMPTY;}
 #if FROST_SLOT_COUNT>6u
-#ifndef FROST_NATIVE_48K
-    store_migrate_done=store_migrate_group=0;   /* check the storage upgrade at every start */
-#else
-    store_migrate_done=1;store_migrate_group=0;   /* check the storage upgrade at every start */
-#endif
+    save_held=save_writing=255;store_job.step=0;store_job_failed=0;files_writing=0;files_busy=FROST_FILES_SECTORS;
 #endif
     para_down_ms=last_input_ms=gp5_ms();recall_pending=editor_transport_status=0;
     tuner_client_init(&tuner_client,gp5_ms());foot_down=foot_long=foot_pending=tuner_ref_dirty=tuner_ref_unlocked=0;foot_down_ms=gp5_ms();tuner_home=CHAIN;
@@ -1100,14 +1054,9 @@ void fw_init(void)
     preset_client_init(&preset_client);preset_choice=preset_action=0;
     ram_bank_init();capture_client_init(&capture_client);
     {unsigned i;for(i=0;i<FROST_SLOT_COUNT;++i)ir_cabs[i]=0;}ir_file_client_init(&editor);
-    fcm_client_init(&fcm_client,gp5_ms());
     generation=1;draw_generation=0;band=80;last_para=gp5_ms()-50u;foot_raw=foot_state=0;foot_edge_ms=foot_raw_ms=gp5_ms()-50u;popup_kind=0;popup_seen=editor.refusals;popup_until=0;tap_mode=tap_count=tap_pending=0;tap_mark=0;{unsigned k;for(k=0;k<FROST_SLOT_COUNT;++k){tap_beat[k]=0;tap_value[k]=0;tap_phase[k]=0;}}
 #ifdef FROST_IR_LINK
-#ifndef FROST_NATIVE_48K
-    if(!irl.started)irl_start();
-#else
     if(!irl.started){nam_start();irl_start();}
-#endif
 #endif
 #ifdef FROST_DSP_USAGE
     frost_dsp_usage_init(&dsp_usage,gp5_ms());dsp_usage_dirty=0;dsp_usage_band=16;
@@ -1124,7 +1073,7 @@ frost_dsp_usage_init(&dsp_usage,gp5_ms());dsp_usage_dirty=0;dsp_usage_band=16;
 #ifdef FROST_LINE_TEST
 frost_line_control_init(&line_control);
 #endif
-preset_client_init(&preset_client);capture_client_init(&capture_client);ir_file_client_init(&editor);fcm_client_init(&fcm_client,gp5_ms());global_client_init(&global_client,gp5_ms());tuner_client_init(&tuner_client,gp5_ms());foot_down=0;editor_reconnect(&editor,gp5_ms());view=start_view();parameter=0;boot_load_done=0;++generation;}
+preset_client_init(&preset_client);capture_client_init(&capture_client);ir_file_client_init(&editor);global_client_init(&global_client,gp5_ms());tuner_client_init(&tuner_client,gp5_ms());foot_down=0;editor_reconnect(&editor,gp5_ms());view=start_view();parameter=0;boot_load_done=0;++generation;}
 /* One coherent editor-state unit drives the platform startup indicator. */
 unsigned fw_setting_count(void){return 1;}
 unsigned fw_level(void){
@@ -1186,16 +1135,20 @@ frost_line_control_knob(&line_control,knob);
 }
 unsigned fw_editor_ready(void){return !ir_file_client.state && !ir_file_client.recover && !global_client_wanted(&global_client) && !capture_client.state && !preset_client.state && editor.ready && !editor_pending(&editor);}
 unsigned fw_editor_interval(void)
-{return preset_client.state || capture_client.state || ir_file_client.state || fcm_client.state?0u:20u;}
+{return preset_client.state || capture_client.state || ir_file_client.state?0u:20u;}
 void fw_editor_transport_status(unsigned status){editor_transport_status=status;}
-static void ab_note(unsigned before){if(before<FROST_PRESETS && before!=current_preset)ab_preset=before;}
+/* An empty place passed on the way is no side of the pair. */
+static void ab_note(unsigned before){if(before<FROST_PRESETS && before!=current_preset && store_preset(before))ab_preset=before;}
 static void fw_recall_finish(void)
 {
     unsigned i;if(!recall_pending){ctl_sync();return;}if(preset_client.state)return;
     if(preset_client.error){
         for(i=0;i<FROST_SLOT_COUNT;++i){ir_cabs[i]=recall_old_cabs[i];ir_file_client.held_cab[i]=64;}
         current_preset=recall_previous;ir_file_client.next_check=0;
-    }else {changed=0;ab_note(recall_previous);ctl_mask=recall_ctl_mask;for(i=0;i<FROST_SLOT_COUNT;++i)ctl_types[i]=editor.types[i];}
+        for(i=0;i<FROST_SLOT_COUNT;++i)ir_file_client.types[i]=editor.types[i];   /* keep the restored cabs */
+    }else {
+        if(old_left_out || old_was_fcm){popup_kind=5;popup_until=gp5_ms()+FROST_POPUP_MS;++generation;}
+        changed=0;ab_note(recall_previous);ctl_mask=recall_ctl_mask;for(i=0;i<FROST_SLOT_COUNT;++i)ctl_types[i]=editor.types[i];}
     recall_pending=0;
     ctl_sync();
 }
@@ -1210,26 +1163,48 @@ __attribute__((unused)) static int fw_ram_save(unsigned profile)
  * it to flash; LOAD uploads a stored record through the atomic recall. */
 static int capture_client_store(unsigned preset,const uint32_t *words)
 {
-    unsigned i,b=0;store_ir_refs[0]=store_ir_refs[1]=0xffffu;
-    for(i=0;i<FROST_SLOT_COUNT && b<2;++i)if(words[FROST_PW_TYPES+i]==FROST_IR)store_ir_refs[b++]=ir_cabs[i]?(uint16_t)(ir_cabs[i]-1u):0xffffu;
+    unsigned i,nam=0,ir=0;
+    for(i=0;i<FROST_SLOT_COUNT;++i){if(words[FROST_PW_TYPES+i]==FROST_NAM)nam=ir_cabs[i];if(words[FROST_PW_TYPES+i]==FROST_IR)ir=ir_cabs[i];}
+    store_write_cabs(words,nam,ir,store_ir_refs);
     ctl_sync();store_ctl_mask=ctl_mask;
-    if(!store_save_preset(preset,words,gp5_ms()))return 0;
+    save_held=preset;                       /* save_service writes it */
     {unsigned before=current_preset;current_preset=preset;ab_note(before);}
     if(globals.last_preset!=preset){globals.last_preset=preset;globals.ab_preset=ab_preset;last_preset_dirty=globals_save(gp5_ms())?0u:1u;}
     else last_preset_dirty=0; /* Explicit SAVE only; no duplicate global write. */
     return 1;
 }
-/* Next/previous STORED preset from `from` (255 = none yet); 255 if none stored. */
+/* Next/previous place from `from` (255 = none yet), empty ones too (user, 2026-12-23), around the end. */
+static unsigned preset_beside(unsigned from,int dir)
+{
+    if(from>=FROST_PRESETS)return dir>0?0u:FROST_PRESETS-1u;
+    return (unsigned)(((int)from+dir+(int)FROST_PRESETS)%(int)FROST_PRESETS);
+}
+/* The same over stored presets only (A/B); 255 if none stored. */
 static unsigned preset_step(unsigned from,int dir)
 {
-    unsigned k,i=from<FROST_PRESETS?from:(dir>0?FROST_PRESETS-1u:0u);
-    for(k=0;k<FROST_PRESETS;++k){i=(unsigned)(((int)i+dir+(int)FROST_PRESETS)%(int)FROST_PRESETS);if(store_preset(i))return i;}
+    unsigned k,i=from;
+    for(k=0;k<FROST_PRESETS;++k){i=preset_beside(i,dir);if(store_preset(i))return i;}
     return 255;
 }
 static int fw_flash_save(unsigned preset)
 {
+    if(save_running())return 0;
     if(preset>=FROST_PRESETS || ir_file_client.state || preset_client.state || !capture_client_start_compact(&capture_client,&editor,preset))return 0;
     preset_client.error=0;return 1;
+}
+/* Main loop, every pass: the background writer and whoever waits for it. */
+static void save_service(uint32_t now)
+{
+    store_job_tick();
+    if(store_job_failed==FROST_PST_FIRM){store_job_failed=0;save_writing=255;capture_client.error=1;capture_client.reason=CAPTURE_REASON_STORE;++generation;}
+    if(save_writing!=255u && (!store_job.step || store_job.step==STORE_FORGET)){save_writing=255;++generation;}   /* the new copy counts */
+    if(save_held!=255u && !store_job.step && !(files_host_written && (uint32_t)(now-files_host_write_ms)<FROST_STORE_GUARD_MS)){
+        unsigned preset=save_held;save_held=255;
+        if(store_save_preset(preset,capture_client.words,now))save_writing=preset;
+        else{capture_client.error=1;capture_client.reason=CAPTURE_REASON_STORE;store_save_label[0]=0;}
+        ++generation;
+    }
+    if(save_held==255u)globals_service(now);
 }
 static uint32_t load_words[FROST_PRESET_COMPACT_WORDS];
 /* An empty preset slot loads as a stored all-empty preset: every block EMPTY,
@@ -1242,14 +1217,15 @@ static void empty_record(uint8_t *rec)
 }
 static int fw_flash_load(unsigned preset)
 {
-    uint8_t rec[FROST_PST_BYTES];uint32_t r=store_preset(preset);unsigned k,retain_ir=0,reuse_ir=0,custom_ir=0,b=0;
+    uint8_t rec[FROST_PST_BYTES];uint32_t r=store_preset(preset);unsigned k,retain_ir=0,reuse_ir=0,custom_ir=0;
     fw_recall_finish();
     if(preset>=FROST_PRESETS || ir_file_client.state || capture_client.state || preset_client.state)return 0;
+    if(preset==save_held || preset==save_writing)return 0;     /* its new sound is not in the flash yet */
     if(!r)empty_record(rec);else for(k=0;k<FROST_PST_BYTES;++k)rec[k]=FROST_FILE_AT(r)[k];
     if(!store_record_to_words(rec,load_words))return 0;
-    for(k=0;k<FROST_SLOT_COUNT;++k)if(load_words[FROST_PW_TYPES+k]==FROST_IR && b<2u){
-        unsigned ref=rec[store_rec_refs(rec)+2*b]|rec[store_rec_refs(rec)+1+2*b]<<8;++b;
-        if(ref<FROST_IR_SLOTS){
+    for(k=0;k<FROST_SLOT_COUNT;++k)if(load_words[FROST_PW_TYPES+k]==FROST_IR){
+        unsigned ref=store_ir_cab-1u;
+        if(store_ir_cab){
             uint32_t crc=0,r=store_ir_record(ref,&crc);custom_ir|=1u<<k;
             /* Keep the previous cabinet during the route fade, as compact
              * legacy recall does. Changed cabinets still upload afterward. */
@@ -1259,17 +1235,17 @@ static int fw_flash_load(unsigned preset)
                ir_file_client.held_cab[k]==ref+1u && ir_file_client.held_crc[k]==crc)reuse_ir|=1u<<k;
         }
     }
+    old_left_out=store_left_out;old_was_fcm=store_was_fcm;
     if(!preset_client_start_quick_assets(&preset_client,&editor,load_words,editor.revision,retain_ir))return 0;
-    recall_ctl_mask=store_rec_ctl(rec)&((1u<<FROST_SLOT_COUNT)-1u);recall_pending=1;recall_previous=current_preset;for(k=0;k<FROST_SLOT_COUNT;++k)recall_old_cabs[k]=ir_cabs[k];
-    {unsigned b=0;for(k=0;k<FROST_SLOT_COUNT;++k){
-        unsigned ref=0xffffu;
-        if(load_words[FROST_PW_TYPES+k]==FROST_IR && b<2){ref=rec[store_rec_refs(rec)+2*b]|rec[store_rec_refs(rec)+1+2*b]<<8;++b;}
-        ir_cabs[k]=ref<FROST_IR_SLOTS?ref+1u:0;
+    recall_ctl_mask=store_rec_ctl(rec)&((1u<<FROST_SLOT_COUNT)-1u);if(store_ir_made<FROST_SLOT_COUNT && (recall_ctl_mask>>store_nam_slot)&1u)recall_ctl_mask|=1u<<store_ir_made;   /* one switch had both */
+    recall_pending=1;recall_previous=current_preset;for(k=0;k<FROST_SLOT_COUNT;++k)recall_old_cabs[k]=ir_cabs[k];
+    for(k=0;k<FROST_SLOT_COUNT;++k){
+        ir_cabs[k]=(uint16_t)(load_words[FROST_PW_TYPES+k]==FROST_IR?store_ir_cab:load_words[FROST_PW_TYPES+k]==FROST_NAM?store_nam_cab:0u);
         ir_file_client.types[k]=load_words[FROST_PW_TYPES+k];
         if(!(preset_client.quick && (reuse_ir&(1u<<k)))){
             ir_file_client.held_cab[k]=preset_client.quick && !(custom_ir&(1u<<k))?0u:64u;ir_file_client.held_crc[k]=0;
         }
-    }}
+    }
     ir_file_client.next_check=0;
     capture_client.error=0;
     if(current_preset!=preset){current_preset=preset;last_preset_dirty=1;}
@@ -1278,7 +1254,7 @@ static int fw_flash_load(unsigned preset)
 /* Power-cycle memory (beta.11): the preset you land on is the boot preset.
  * A settings write erases controller flash and pauses the IR link, so the
  * cabinet IR drops out while it runs. The write waits until the preset has
- * been kept FROST_LAST_PRESET_HOLD_MS, the editor is idle and, while an IR
+ * been kept FROST_LAST_PRESET_HOLD_MS (an empty place is not remembered), the editor is idle and, while an IR
  * stream is running, its input has stayed under -40 dBFS for
  * FROST_LAST_PRESET_QUIET_MS. Browsing several presets costs one write. */
 #define FROST_LAST_PRESET_HOLD_MS 2000u
@@ -1291,18 +1267,7 @@ static unsigned last_preset_seen=255u;
 /* Main loop only. The IRQ owns irl_in: a torn read misjudges one look. */
 static unsigned last_preset_loud(void)
 {
-#ifndef FROST_NATIVE_48K
-    uint32_t streams=irl.streams;unsigned j,n;
-    if(!irl.started)return 0;
-    for(j=0;j<FROST_IRL_STREAMS;++j)if(streams&(1u<<j))
-        for(n=0;n<FROST_IRL_BLOCK;++n){
-            int32_t v=irl_in[FROST_IRL_W_AUDIO+j*FROST_IRL_BLOCK+n];
-            if(v>FROST_LAST_PRESET_QUIET_Q23 || v<-FROST_LAST_PRESET_QUIET_Q23)return 1;
-        }
-    return 0;
-#else
     return irl.started && irl.loud;
-#endif
 }
 #else
 static unsigned last_preset_loud(void){return 0;}
@@ -1313,7 +1278,7 @@ static void last_preset_service(uint32_t now)
     if(last_preset_loud())last_preset_quiet=now;
     if(current_preset!=last_preset_seen){last_preset_seen=current_preset;last_preset_since=now;}
     if(!last_preset_dirty || !boot_load_done || recall_pending || !fw_editor_ready())return;
-    if(current_preset>=FROST_PRESETS || (current_preset==globals.last_preset && ab_preset==globals.ab_preset)){last_preset_dirty=0;return;}
+    if(current_preset>=FROST_PRESETS || !store_preset(current_preset) || (current_preset==globals.last_preset && ab_preset==globals.ab_preset)){last_preset_dirty=0;return;}
     if((uint32_t)(now-last_preset_since)<FROST_LAST_PRESET_HOLD_MS ||
        (uint32_t)(now-last_preset_quiet)<FROST_LAST_PRESET_QUIET_MS ||
        (int32_t)(now-last_preset_next)<0)return;
@@ -1379,14 +1344,14 @@ unsigned fw_editor_request(uint8_t *p)
     unsigned old=preset_client.state,saving=capture_client.state;
     unsigned n;
     fw_recall_finish();
-    if(!saving && !old && !fcm_client.state && !global_client.state && !tuner_client.awaiting){
+    if(!saving && !old && !global_client.state && !tuner_client.awaiting){
         n=ir_file_next(&editor,p,gp5_ms());
         if(n){ir_file_client.awaiting=1;return n;}
         if(ir_file_client.state)return 0;
     }
     /* The expression pedal next: a WAH sweep or volume swell must follow the foot (one light
      * command). A changed global bypass goes first (global_client_due). */
-    if(!saving && !old && !fcm_client.state && !global_client.state && !tuner_client.awaiting &&
+    if(!saving && !old && !global_client.state && !tuner_client.awaiting &&
        midi_bypass==((global_client.dsp_mode&FROST_GLOBAL_BYPASS)!=0) && (int32_t)(gp5_ms()-expr_next_ms)>=0){
         unsigned kind=0,v=midi_input_volume();   /* the volume first: it is the pedal's job while no WAH is on */
         if(v!=vol_sent){kind=2;vol_sending=v;}
@@ -1398,21 +1363,18 @@ unsigned fw_editor_request(uint8_t *p)
         }
     }
     /* The tuner first (while open, or until the DSP has stopped it). */
-    if(!saving && !old && !fcm_client.state && !global_client.state && (view==TUNER || tuner_client.dsp_active || !tuner_client.known) &&
+    if(!saving && !old && !global_client.state && (view==TUNER || tuner_client.dsp_active || !tuner_client.known) &&
        tuner_client_due(&tuner_client,gp5_ms())){
         tuner_client.want=view==TUNER;
         n=tuner_client_next(&tuner_client,&editor,p,gp5_ms());
         if(n){tuner_client.awaiting=1;return n;}
     }
-    /* Global audio settings first, then AMP model sync, only while nothing else is in flight. */
-    if(!saving && !old && !fcm_client.state && global_client_due(&global_client,&editor,gp5_ms())){
+    /* Global audio settings first, only while nothing else is in flight. */
+    if(!saving && !old && global_client_due(&global_client,&editor,gp5_ms())){
         n=global_client_next(&global_client,&editor,p,gp5_ms());
         if(n){global_client.awaiting=1;return n;}
     }
-    if(!saving && !old && fcm_client_due(&fcm_client,&editor,gp5_ms())){
-        n=fcm_client_next(&fcm_client,&editor,p,gp5_ms());
-        if(n){fcm_client.awaiting=1;return n;}
-    }
+    if(!saving && !old)nam_model_select(&editor);
     n=saving?capture_client_next(&capture_client,&editor,p,gp5_ms()):preset_client_next(&preset_client,&editor,p,gp5_ms());
     if(saving && !capture_client.state && !capture_client.error)changed=editor.revision!=capture_client.revision;
     if(old && !preset_client.state && !preset_client.error)changed=editor.revision!=preset_client.revision+1u;
@@ -1438,7 +1400,7 @@ unsigned fw_files_host(const uint8_t *request,unsigned bytes,uint8_t *reply,unsi
     /* Website recall uses the same mailbox as MIDI PC; no flash writes. */
     if(bytes>=2u && request[0]==0x7e && (request[1]==0x1c || request[1]==0x1d) && max>=10u){
         reply[0]=0x7e;reply[1]=request[1];reply[2]=0;
-        if(request[1]==0x1d && bytes==3u){reply[2]=(uint8_t)midi_load(request[2]);return 3;}
+        if(request[1]==0x1d && bytes==3u){reply[2]=(uint8_t)midi_go(request[2]);return 3;}
         if(request[1]==0x1c && bytes==2u){
             reply[2]=1;reply[3]=(uint8_t)current_preset;reply[4]=(uint8_t)midi_preset;
             reply[5]=(uint8_t)(preset_client.state || ir_file_client.state || ir_file_client.recover);
@@ -1481,7 +1443,9 @@ unsigned fw_files_host(const uint8_t *request,unsigned bytes,uint8_t *reply,unsi
      * (32q: reason 2 busy, 3 revision, 4 checksum, 5 storage, 1 other). */
     if(bytes>=2u && request[0]==0x7e && request[1]==0x20 && max>=8u){
         reply[0]=0x7e;reply[1]=0x20;
-        if(bytes==2u){reply[2]=1;reply[3]=(uint8_t)(capture_client.state!=0);reply[4]=(uint8_t)capture_client.error;reply[5]=(uint8_t)current_preset;
+        if(bytes==2u){reply[2]=1;reply[3]=(uint8_t)(capture_client.state!=0);
+            if(save_running())reply[3]=1;
+            reply[4]=(uint8_t)capture_client.error;reply[5]=(uint8_t)current_preset;
             reply[6]=(uint8_t)capture_client.reason;reply[7]=(uint8_t)capture_client.retries;return 8;}
         reply[2]=0;
         if(bytes<=19u && request[2]<FROST_PRESETS && !capture_client.state){
@@ -1562,7 +1526,6 @@ int fw_editor_reply(const uint8_t *p,unsigned n)
     }
     if(tuner_client.awaiting){result=tuner_client_reply(&tuner_client,p,n,globals.tuner_ref);if(result || view==TUNER)++generation;return result;}
     if(global_client.awaiting){result=global_client_reply(&global_client,p,n,gp5_ms());++generation;return result;}
-    if(fcm_client.awaiting){result=fcm_client_reply(&fcm_client,&editor,p,n,gp5_ms());++generation;return result;}
     if(preset_client.state==PRESET_QUICK_PROBE && editor_transport_status==0x14u){
         /* An explicit old-firmware ACK means this endpoint is unsupported.
          * A timeout alone must not disable fast recall for this whole boot. */
@@ -1634,14 +1597,12 @@ static unsigned ab_target(void)
     return ab_preset<FROST_PRESETS && ab_preset!=current_preset && store_preset(ab_preset)?ab_preset:preset_step(current_preset,1);
 }
 /* FOOTSWITCH -> HOLD = BACK: a footswitch hold on any home screen steps back once in the LIST: the previous
- * song part when LIST is SETLIST (or on the song card), else the previous stored preset. The view stays. At the
- * first part of the setlist, or with nothing stored, the hold does nothing (like a tap at the last part). */
+ * song part when LIST is SETLIST (or on the song card), else the previous place, empty or not. The view stays. At the
+ * first part of the setlist the hold does nothing (like a tap at the last part). */
 static void foot_hold_back(void)
 {
-    unsigned from,prev;
     if(view==SETLIST_HOME || (view!=PRESET_HOME && globals.list_mode==LIST_SETLIST)){setlist_step(-1,0);return;}
-    from=midi_preset<FROST_PRESETS?midi_preset:current_preset;prev=preset_step(from,-1);
-    if(prev!=255u)(void)midi_load(prev);
+    midi_step_preset(-1);
 }
 /* Footswitch hold, from fw_draw and again on release (a release can come
  * before the next draw). A hold (tuner or back) drops the pending bypass toggle, so
@@ -1672,7 +1633,7 @@ static void foot_release(void)
     if(foot_down){
         foot_hold_tick(gp5_ms());
         foot_down=0;
-        if(ctl_pending==FOOT_AB){ctl_pending=0;if(!foot_long && view==CHAIN && midi_load(ab_target()))++generation;foot_long=0;return;}
+        if(ctl_pending==FOOT_AB){ctl_pending=0;if(!foot_long && view==CHAIN && midi_go(ab_target()))++generation;foot_long=0;return;}
         if(ctl_pending){unsigned i,mask=0,targets=0;ctl_pending=0;
             if(!foot_long && (view==CHAIN || view==STOMP) && editor_editable(&editor)){ctl_sync();
                 for(i=0;i<FROST_SLOT_COUNT;++i)if(editor.types[i]!=FROST_EMPTY){
@@ -1687,7 +1648,7 @@ static void foot_release(void)
                     if(freeze_hold(slot,foot_parameter(slot,editor.types[slot],hold_index(editor.types[slot]))!=1)){changed=1;++generation;}}
                 else if(editor_queue_enable(&editor,slot,!editor.desired_enabled[slot])){changed=1;++generation;}}}
         if(!foot_long && view==SETLIST_HOME)setlist_step(1,0);
-        if(!foot_long && view==PRESET_HOME){unsigned from=midi_preset<FROST_PRESETS?midi_preset:current_preset;unsigned next=preset_step(from,1);if(next!=255u && midi_load(next))++generation;}
+        if(!foot_long && view==PRESET_HOME){midi_step_preset(1);++generation;}
         foot_long=0;return;
     }
     if(!foot_held)return;
@@ -1734,7 +1695,7 @@ static void settings_up(void)
 }
 static void settings_leave(void)
 {
-    if(settings_dirty || last_preset_dirty){globals.last_preset=current_preset;if(globals_save(gp5_ms()))settings_dirty=last_preset_dirty=0;}
+    if(settings_dirty || last_preset_dirty){if(current_preset>=FROST_PRESETS || store_preset(current_preset))globals.last_preset=current_preset;if(globals_save(gp5_ms()))settings_dirty=last_preset_dirty=0;}
     view=home_view();
 }
 static void settings_press(void)
@@ -1751,8 +1712,9 @@ static void settings_press(void)
         if(!settings_confirm){view=SETTINGS;return;}
         if(settings_row==SET_FACTORY && !factory_stage){factory_stage=1;settings_confirm=0;return;}   /* asks twice */
         if(settings_row==SET_FACTORY){globals_factory_erase();current_preset=255;
+            save_held=save_writing=255;
 #ifdef FROST_FACTORY_PRESETS
-            factory_error=factory_checked=0;boot_load_done=0;
+            factory_store_init();boot_load_done=0;
 #endif
         }
         else {unsigned keep=globals.last_preset,factory=globals.factory_state;globals_defaults(&globals);globals.last_preset=keep;globals.factory_state=factory;}
@@ -1823,7 +1785,10 @@ static void name_finish(void)
     for(k=0;k<n;++k)label[k]=name_text[k];label[n]=0;
     if(!n)store_auto_name(preset_choice,label);
     if(store_preset(preset_choice)){
-        if(store_rename_preset(preset_choice,label,gp5_ms()))view=PRESETS;
+        if(store_rename_preset(preset_choice,label,gp5_ms())){
+            view=PRESETS;
+            save_writing=preset_choice;
+        }
         else name_notice="NOT SAVED - TRY AGAIN";
         return;
     }
@@ -1875,15 +1840,12 @@ void fw_para_push(void)
         else if(fw_flash_save(preset_choice)){view=home_view();}
     }else if(view==PRESET_NAME)name_press();
     else if(view==NAM_LIST || view==IR_LIST){
-#ifndef FROST_NATIVE_48K
-        unsigned kind=view==IR_LIST;char label[24];list_notice=0;
-#else
         unsigned kind=list_kind();char label[24];list_notice=0;
-#endif
         if(list_pos+1u==list_total())view=PARAMETERS;                      /* BACK */
         else if(!pick_row(kind,list_pos,label))list_notice="EMPTY SLOT";    /* nothing stored there: refused */
         else{
-            if(kind){ir_cabs[selected]=(uint16_t)list_pos;ir_file_client.held_cab[selected]=64;ir_file_client.next_check=0;changed=1;}
+            if(kind){ir_cabs[selected]=(uint16_t)list_pos;ir_file_client.held_cab[selected]=64;ir_file_client.next_check=0;changed=1;
+                if(kind==2u && !list_pos)parameter=0;}   /* its CAB row is gone */
             else if(editor_editable(&editor) && editor_queue_parameter(&editor,selected,0,(int)list_pos))changed=1;
             view=PARAMETERS;
         }
@@ -1899,10 +1861,7 @@ void fw_para_push(void)
                 uint8_t types[FROST_SLOT_COUNT],order[FROST_SLOT_COUNT];unsigned i;
                 for(i=0;i<FROST_SLOT_COUNT;++i){types[i]=editor.types[i];order[i]=editor.order[i];}
                 types[selected]=(uint8_t)picker_type(pick_category,pick_model);
-#ifdef FROST_NATIVE_48K
-                {unsigned cabs=0;for(i=0;i<FROST_SLOT_COUNT;++i)cabs+=types[i]==FROST_FCM || types[i]==FROST_IR;
-                 if(cabs>1u){popup_kind=4;popup_until=gp5_ms()+FROST_POPUP_MS;++generation;view=PARAMETERS;return;}}   /* the controller runs one cab */
-#endif
+                if(!one_cab(types)){popup_kind=4;popup_until=gp5_ms()+FROST_POPUP_MS;++generation;view=PARAMETERS;return;}
                 if(editor_queue_route(&editor,types,order,editor.pre)){
                     changed=1;
                     arm_new_effect(selected,types[selected]);
@@ -1923,11 +1882,7 @@ void fw_para_push(void)
         else if(kind==ROW_ACTIVE){if(editor_editable(&editor) && editor_queue_enable(&editor,selected,!editor.desired_enabled[selected]))changed=1;}   /* a press switches the block */
         else if(kind==ROW_CTL){ctl_sync();choice=(ctl_mask>>selected)&1u;view=VALUE;}
         else if(kind==ROW_CAB)list_open(1u,ir_cabs[selected]<=FROST_IR_SLOTS?ir_cabs[selected]:0u);
-#ifndef FROST_NATIVE_48K
-        else if(kind==ROW_PARAM && editor.types[selected]==FROST_FCM && pk==0u){if(editor_editable(&editor)){int v=editor_integer(&editor,selected,0);list_open(0u,v<0?0u:(unsigned)v>=FROST_FCM_MODELS?FROST_FCM_MODELS-1u:(unsigned)v);}}
-#else
-        else if(kind==ROW_PARAM && editor.types[selected]==FROST_FCM && pk==0u){if(editor_editable(&editor)){int v=editor_integer(&editor,selected,0);list_open(0u,v<0?0u:(unsigned)v>FROST_CAPTURE_SLOTS?FROST_CAPTURE_SLOTS:(unsigned)v);}}
-#endif
+        else if(kind==ROW_PARAM && editor.types[selected]==FROST_NAM && pk==0u){if(editor_editable(&editor)){int v=editor_integer(&editor,selected,0);list_open(0u,v<0?0u:(unsigned)v>FROST_CAPTURE_SLOTS?FROST_CAPTURE_SLOTS:(unsigned)v);}}
         else if(kind==ROW_PRESETS){view=PRESETS;preset_choice=current_preset<FROST_PRESETS?current_preset:0u;}
         else if(kind==ROW_REMOVE){if(editor_editable(&editor))view=VALUE;}  /* asks first: CONFIRM? */
         else if(editor_editable(&editor)){
@@ -1986,11 +1941,7 @@ void fw_para_turn(int detents)
     else if(view==PRESET_CONFIRM)preset_action=(unsigned)(((int)preset_action+detents%4+4)%4);
     else if(view==PRESET_NAME){name_notice=0;name_pick=(unsigned)(((int)name_pick+detents%(int)NAME_ITEMS+(int)NAME_ITEMS)%(int)NAME_ITEMS);}
     else if(view==NAM_LIST || view==IR_LIST){int count=(int)list_total();list_notice=0;list_pos=(unsigned)(((int)list_pos+detents%count+count)%count);}
-#ifndef FROST_NATIVE_48K
-    else if(view==TYPE_CATEGORY){int count=FROST_CATEGORIES+1;pick_category=(unsigned)(((int)pick_category+detents%count+count)%count);}
-#else
     else if(view==TYPE_CATEGORY){int k=detents<0?-detents:detents;for(k%=FROST_CATEGORIES+1;k>0;--k)pick_category=picker_near(pick_category,detents<0?-1:1);}
-#endif
     else if(view==TYPE_MODEL){int count=(int)picker_count(pick_category)+1;pick_model=(unsigned)(((int)pick_model+detents%count+count)%count);}
     else if(view==PARAMETERS){   /* the title bar, then the rows, round again */
         int count=(int)row_total(e)+1,pos=param_head?0:(int)parameter+1;pos=(pos+detents%count+count)%count;
@@ -2038,9 +1989,7 @@ int fw_draw(unsigned knob,int force)
 #ifdef FROST_IR_LINK
         irl_poll(now);
 #endif
-#if FROST_SLOT_COUNT>6u
-        if(fw_editor_ready() && store_migrate_tick(now)){++generation;return 1;}   /* six-slot storage upgrade */
-#endif
+        save_service(now);
 #ifdef FROST_FACTORY_PRESETS
         if(!factory_checked && fw_editor_ready()){
             if(factory_store_tick(now)){++generation;return 1;}
@@ -2065,24 +2014,19 @@ int fw_draw(unsigned knob,int force)
         if(view==SETLIST_HOME && !set_loaded && !set_pending && !set_error && set_count && fw_editor_ready())(void)setlist_start(set_order,set_part);
         if(!boot_load_done && fw_editor_ready()){
             boot_load_done=1;
+            /* a preset of regular Frost with an FCM loses its amp here: start with the NAM and a cabinet instead */
+            if(store_preset_was_fcm(globals.last_preset))globals.last_preset=current_preset=255;
             if(view==SETLIST_HOME && set_count){(void)setlist_start(set_order,set_part);last_preset_dirty=0;}
             else if(globals.last_preset<FROST_PRESETS && store_preset(globals.last_preset) && fw_flash_load(globals.last_preset)){last_preset_dirty=0;++generation;}
 #ifdef FROST_EMPTY_BOOT_CHAIN
             /* 2026-11-18 (user): without a saved preset to recall, start with an
              * empty chain (all six slots empty) instead of the built-in demo chain. */
-#ifndef FROST_NATIVE_48K
-            else{uint8_t types[FROST_SLOT_COUNT],order[FROST_SLOT_COUNT];unsigned i;for(i=0;i<FROST_SLOT_COUNT;++i){types[i]=(uint8_t)FROST_EMPTY;order[i]=(uint8_t)i;}
-                if(editor_queue_route(&editor,types,order,editor.pre))++generation;}
-#else
-            else{uint8_t types[FROST_SLOT_COUNT],order[FROST_SLOT_COUNT];unsigned i;for(i=0;i<FROST_SLOT_COUNT;++i){types[i]=(uint8_t)(i?FROST_EMPTY:FROST_FCM);order[i]=(uint8_t)i;}
+            else{uint8_t types[FROST_SLOT_COUNT],order[FROST_SLOT_COUNT];unsigned i;for(i=0;i<FROST_SLOT_COUNT;++i){types[i]=(uint8_t)(i==0u?FROST_NAM:i==1u?FROST_IR:FROST_EMPTY);order[i]=(uint8_t)i;}
                 if(editor_queue_route(&editor,types,order,editor.pre)){boot_nam_on=1;++generation;}}
 #endif
-#endif
         }
-#ifdef FROST_NATIVE_48K
-        /* A new block starts off; the NAM of the starting chain is switched on once it is there. */
-        if(boot_nam_on && editor.types[0]==FROST_FCM && editor_editable(&editor) && editor_queue_enable(&editor,0,1u)){boot_nam_on=0;changed=1;++generation;}
-#endif
+        /* A new block starts off; the NAM and the cabinet of the starting chain are switched on once they are there. */
+        if(boot_nam_on && editor.types[0]==FROST_NAM && editor_editable(&editor) && editor_queue_enable(&editor,0,1u) && editor_queue_enable(&editor,1,1u)){boot_nam_on=0;changed=1;++generation;}
         last_preset_service(now);
     }
 #ifdef FROST_DSP_USAGE

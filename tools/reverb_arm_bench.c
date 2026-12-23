@@ -23,7 +23,7 @@ void bench_fill(unsigned kind)
     for(i=0;i<64u;++i,++bench_t){
         float v=0.0f;
         if(kind){
-            float t=(float)bench_t*(1.0f/44100.0f),a=82.41f*t,b=123.47f*t,c=164.81f*t;
+            float t=(float)bench_t*(1.0f/48000.0f),a=82.41f*t,b=123.47f*t,c=164.81f*t;
             v=0.12f*(frost_sin01(a-(float)(int)a)+0.8f*frost_sin01(b-(float)(int)b)+0.6f*frost_sin01(c-(float)(int)c));
             if(kind==2 && bench_t%17640u<200u){bench_rng=bench_rng*1664525u+1013904223u;v+=0.2f*((float)(int32_t)bench_rng*(1.0f/2147483648.0f));}
         }

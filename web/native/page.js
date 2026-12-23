@@ -1,11 +1,11 @@
 // native.html: convert .nam and .wav files in the browser, and list, load, play and remove them on the pedal.
 import { MidiPedal, PedalFiles } from '../pedal.js?v=1.18.19';
 import { KINDS, NAME, NativePedal, cleanName } from './files.js?v=1.18.19';
+import { convertFile } from './convert.js?v=1.18.19';
 
 const $ = id => document.getElementById(id);
 const WORDS = { nam: { one: 'capture', built: 'Built-in capture' }, cab: { one: 'cabinet', built: 'Built-in cabinet' } };
-const MOST_BYTES = 20e6;
-let midi = null, pedal = null, names = { nam: new Map(), cab: new Map() }, values = [0, 0, 0, 0], busy = '', queue = [], nextId = 0;
+let midi = null, pedal = null, names = { nam: new Map(), cab: new Map() }, values = [0, 0, 0, 0], busy = '', queue = [];
 
 function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -60,35 +60,8 @@ setInterval(async () => {
 }, 1500);
 
 // ---- files to load ----
-function convert(item, bytes) {
-  const worker = new Worker(new URL('./worker.js?v=1.18.19', import.meta.url), { type: 'module' });
-  const done = result => {
-    worker.terminate();
-    if (!queue.includes(item)) return;
-    if (result.error) { item.state = 'failed'; item.note = result.error; } else {
-      item.state = 'ready'; item.data = result.file;
-      if (result.kept !== undefined) {
-        const percent = Math.floor(result.kept * 100);
-        item.warn = percent < 90;
-        item.note = `Keeps ${percent}% of the cabinet's energy in the 10.7 ms the pedal plays.` + (item.warn ? ' It can sound different from the full file.' : '');
-      } else item.note = 'Converted. Its level is matched to the other captures.';
-    }
-    render();
-  };
-  worker.onmessage = e => done(e.data);
-  worker.onerror = () => done({ error: 'The converter could not start. Reload the page and try again.' });
-  worker.postMessage({ kind: item.kind, name: item.name, bytes }, [bytes.buffer]);
-}
 async function take(files) {
-  for (const file of files) {
-    const kind = /\.nam$/i.test(file.name) ? 'nam' : /\.wav$/i.test(file.name) ? 'cab' : '';
-    const item = { id: nextId++, kind, file: file.name, name: cleanName(file.name.replace(/\.[^.]+$/, '')), slot: 0, state: 'converting', note: 'Converting…' };
-    queue.push(item);
-    if (!kind) Object.assign(item, { state: 'failed', note: 'Only .nam captures and .wav cabinets can be loaded.' });
-    else if (file.size > MOST_BYTES) Object.assign(item, { state: 'failed', note: 'This file is too large for a capture or a cabinet.' });
-    else try { convert(item, new Uint8Array(await file.arrayBuffer())); } catch { Object.assign(item, { state: 'failed', note: 'This file could not be read.' }); }
-  }
-  render();
+  for (const file of files) { queue.push(await convertFile(file, render)); render(); }
 }
 $('pick').onchange = e => { const files = [...e.target.files]; e.target.value = ''; take(files); };
 for (const type of ['dragenter', 'dragover']) $('drop').addEventListener(type, e => { e.preventDefault(); $('drop').classList.add('over'); });

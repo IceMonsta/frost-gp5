@@ -6,7 +6,7 @@ import sys
 import unittest
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
-from host import build
+from host import FULL_IR,build
 sys.path.insert(0,str(ROOT/'tests'))
 import frost_layout as L
 OK,REPLAY,BAD_FRAME,BAD_VERSION,BAD_ID,STALE,EXHAUSTED,BUSY,BAD_ROUTE,ACCEPTED=0,1,2,3,4,7,11,12,13,15
@@ -24,7 +24,7 @@ class RouteWireTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.lib=ct.CDLL(str(build(ROOT/('build/route_wire.dll' if os.name=='nt' else 'build/route_wire.so'),
-            ROOT/'tests/chain_connected_host.c',includes=[ROOT/'tests/stubs'])))
+            ROOT/'tests/chain_connected_host.c',includes=[ROOT/'tests/stubs'],flags=FULL_IR)))
         cls.lib.connected_wire.argtypes=[ct.c_uint32,ct.POINTER(ct.c_uint8),ct.c_uint]
         cls.lib.connected_route_inplace.argtypes=[ct.POINTER(ct.c_uint8),ct.c_uint]
         cls.lib.connected_force_revision.argtypes=[ct.c_uint32]

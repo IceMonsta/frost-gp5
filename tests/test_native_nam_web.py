@@ -35,6 +35,10 @@ class NativeNamWeb(unittest.TestCase):
             self.assertEqual((head[0], head[3]), (2, name))
             self.assertEqual(pedal.read(address + files.HEADER, head[1]), data)
 
+    def test_editor_with_the_48_khz_firmware(self):
+        run = subprocess.run(["node", str(ROOT / "tests/js/native_editor.mjs")], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(run.returncode, 0, run.stderr)
+
     def test_page_modules_share_the_site_version(self):
         version = re.search(r"VERSION = '([^']+)'", (ROOT / "web/app.js").read_text(encoding="utf-8"))[1]
         for path in (ROOT / "web/native.html", *(ROOT / "web/native").glob("*.js")):

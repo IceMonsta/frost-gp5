@@ -23,6 +23,7 @@ See [Build Firmware](Build%20Firmware.md) for source builds.
 ## 2. Back up your sounds
 
 1. For stock Valeton firmware, use Valeton's editor to back up stock presets.
+   Frost leaves them in the pedal but cannot show or play them.
 2. For an existing Frost installation, connect in Frost Studio, open
    **Presets → Back up everything**, and keep the `.frostbackup` file.
 3. Keep stock and Frost backups separately; they are different formats.
@@ -89,7 +90,8 @@ immediately repeating a completed flash.
 6. Change Chain → Preset and Preset → Chain.
    Confirm audio resumes after saving the home-screen setting.
 
-First use with empty Frost storage supplies 20 editable factory presets.
+First use with empty Frost storage supplies 20 editable factory presets. They
+use Frost's own amp heads, so they play before you load a NAM capture.
 An existing Frost bank is retained. A firmware update does not need a factory
 reset; that reset erases user data.
 

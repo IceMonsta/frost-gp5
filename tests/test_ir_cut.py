@@ -6,7 +6,7 @@ import sys
 import unittest
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
-from host import build
+from host import FULL_IR,build
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import frost_layout as L
 
@@ -19,7 +19,7 @@ class IRCutTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         suffix='.dll' if os.name=='nt' else '.so'
-        cls.c=c=ct.CDLL(str(build(ROOT/('build/ir_cut_fft_host'+suffix),ROOT/'tests/ir_fft_host.c',includes=[ROOT/'tests/stubs'])))
+        cls.c=c=ct.CDLL(str(build(ROOT/('build/ir_cut_fft_host'+suffix),ROOT/'tests/ir_fft_host.c',includes=[ROOT/'tests/stubs'],flags=FULL_IR)))
         c.c_set.argtypes=[ct.c_uint,ct.c_uint,F]
         c.c_ir_values.argtypes=[ct.c_uint,ct.POINTER(F),ct.c_uint]
         c.c_block.argtypes=[ct.POINTER(F),ct.POINTER(F),ct.POINTER(F),ct.c_uint,ct.c_uint]
@@ -43,7 +43,7 @@ class IRCutTests(unittest.TestCase):
     def routed_gain_db(self,hz,blocks=200):
         c=self.c;n=64;out=[];inp=[]
         for b in range(blocks):
-            x=[0.25*math.sin(2*math.pi*hz*(b*n+i)/44100) for i in range(n)]
+            x=[0.25*math.sin(2*math.pi*hz*(b*n+i)/48000) for i in range(n)]
             a=(F*n)(*x);ya=(F*n)();yb=(F*n)();c.c_block(a,ya,yb,n,0)
             if b>=blocks//2:out+=list(ya);inp+=x
         self.assertTrue(c.c_fft_slot(0));self.assertEqual(c.c_faults(),0)

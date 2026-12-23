@@ -18,7 +18,7 @@ if (proto_req_len >= 2 && proto_req[0] == 0x7e && proto_req[1] == 0x46) {
     }
     return;
 }
-/* AMP model files (fcm_files.h): 7E 05/07/08/0D/0E, OpenGP5 0.5 wire, run A only. */
+/* AMP model files (flash_files.h): 7E 05/07/08/0D/0E, OpenGP5 0.5 wire, run A only. */
 {
     extern unsigned fw_files_host(const uint8_t *,unsigned,uint8_t *,unsigned);
     unsigned bytes;

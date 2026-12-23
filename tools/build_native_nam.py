@@ -37,31 +37,18 @@ def replace_once(text, old, new):
     return text.replace(old, new)
 
 
-def adapt_panel_and_storage(platform):
-    controller = platform / "platform/nds32"
-    main = controller / "main.c"
-    source = main.read_text()
-    source = replace_once(source, "0x36, 1, 0xA0,", "0x36, 1, 0xA8,")
-    source = replace_once(source, "/* 0x36 = 0xA0: rotation; colour order bit clear (0xA8 swapped red and blue) */",
-                          "/* Frost RGB565 panel configuration */")
-    source = replace_once(source, "((b >> 3) << 11) | ((g >> 2) << 5) | (r >> 3)",
-                          "((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3)")
-    # The upstream storage claim can erase a previous owner's area, and its settings store lies between Frost's files
-    # and Valeton's presets. This profile keeps its own files elsewhere and never touches either.
-    source = replace_once(source,
-        "    gp5_storage_claim();                             /* gp5_files.c: storage belongs to this firmware (0.5) */\n",
-        "")
-    tidy = source.index("        gp5_store_tidy();")
-    diagnose = source.index("        {   static uint32_t wait_logged;", tidy)
-    source = replace_once(source, source[tidy:diagnose], "")
-    main.write_text(source)
-
-    base, end = storage_range()
+def adapt_flash(controller, base, end, also=None):
+    """The flash driver writes only base..end, and the second range `also`, in pieces that fit between two audio blocks."""
     flash = controller / "hal/flash.c"
     source = replace_once(flash.read_text(),
         "#define WRITABLE      GP5_FLASH_AREA                  /* files A, store, files B: 0x13F000 .. 0x16FFFF */\n"
         "#define WRITABLE_SIZE GP5_FLASH_AREA_SIZE\n",
         f"#define WRITABLE      0x{base:06X}u\n#define WRITABLE_SIZE 0x{end - base:X}u\n")
+    if also:
+        first, last = also
+        source = replace_once(source, "static int in_store(uint32_t addr, unsigned len)\n{\n",
+            "static int in_store(uint32_t addr, unsigned len)\n{\n"
+            f"    if (addr >= 0x{first:06X}u && addr < 0x{last:06X}u) return len <= 0x{last:06X}u - addr;\n")
     # An erase or program holds every interrupt while the flash is busy. The audio handler uses up to 93% of a block with
     # USB audio, and the link loses frames once its interrupt comes a tenth of a block late, so each piece of flash work
     # starts right after the handler and ends before the next interrupt. When even the shortest piece may not fit, the
@@ -123,6 +110,28 @@ int gp5_flash_program(uint32_t addr,""")
         "int gp5_flash_program_begin(uint32_t addr, const uint32_t *src, unsigned len, uint32_t budget_us);\n"
         "int gp5_flash_program(uint32_t addr,"))
     flash.write_text(source)
+
+
+def adapt_panel_and_storage(platform):
+    controller = platform / "platform/nds32"
+    main = controller / "main.c"
+    source = main.read_text()
+    source = replace_once(source, "0x36, 1, 0xA0,", "0x36, 1, 0xA8,")
+    source = replace_once(source, "/* 0x36 = 0xA0: rotation; colour order bit clear (0xA8 swapped red and blue) */",
+                          "/* Frost RGB565 panel configuration */")
+    source = replace_once(source, "((b >> 3) << 11) | ((g >> 2) << 5) | (r >> 3)",
+                          "((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3)")
+    # The upstream storage claim can erase a previous owner's area, and its settings store lies between Frost's files
+    # and Valeton's presets. This profile keeps its own files elsewhere and never touches either.
+    source = replace_once(source,
+        "    gp5_storage_claim();                             /* gp5_files.c: storage belongs to this firmware (0.5) */\n",
+        "")
+    tidy = source.index("        gp5_store_tidy();")
+    diagnose = source.index("        {   static uint32_t wait_logged;", tidy)
+    source = replace_once(source, source[tidy:diagnose], "")
+    main.write_text(source)
+
+    adapt_flash(controller, *storage_range())
 
     font = controller / "text.c"
     source = replace_once(font.read_text(), "((b >> 3) << 11) | ((g >> 2) << 5) | (r >> 3)",
@@ -292,8 +301,7 @@ def write_array(path, ctype, name, values):
     path.write_text(f"static const {ctype} {name}[] = {{\n    " + "\n    ".join(lines) + "\n};\n")
 
 
-def read_assets(options):
-    capture = options.capture.read_bytes()
+def check_capture(capture):
     require(68 <= len(capture) <= 4608 and len(capture) % 4 == 0,
             "Expected a word-aligned NAM-Loader A2R capture of at most 4608 bytes.")
     magic, length, crc = struct.unpack_from("<4sII", capture)
@@ -301,13 +309,17 @@ def read_assets(options):
             and crc == zlib.crc32(capture[12:]), "Bad A2R1 header or checksum.")
     require(all(math.isfinite(x) for x in struct.unpack_from("<ff", capture, 36)),
             "Non-finite native capture output parameters.")
-    cabinet = options.cab.read_bytes()
+    return capture
+
+
+def read_cab(path):
+    cabinet = path.read_bytes()
     require(len(cabinet) == 16 + 512 * 4 and struct.unpack_from("<4sIII", cabinet) == (b"CAB1", 512, 48000, 0),
             "Expected a 512-tap CAB1 file at 48 kHz.")
     taps = struct.unpack_from("<512f", cabinet, 16)
     require(all(math.isfinite(x) for x in taps) and 0 < sum(map(abs, taps)) <= 32,
             "Cabinet coefficients are silent, non-finite or outside profile headroom.")
-    return capture, cabinet, taps
+    return cabinet, taps
 
 
 def main():
@@ -317,7 +329,8 @@ def main():
     parser.add_argument("--capture", required=True, type=Path, help="NAM-Loader A2R1 file")
     parser.add_argument("--cab", required=True, type=Path, help="512-tap 48 kHz CAB1 file")
     options = parser.parse_args()
-    capture, cabinet, taps = read_assets(options)
+    capture = check_capture(options.capture.read_bytes())
+    cabinet, taps = read_cab(options.cab)
     work = options.work.resolve()
     tools = options.toolchains.resolve()
     reference, platform, platform_commit = stage_reference(work, tools)

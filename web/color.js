@@ -43,18 +43,20 @@ export function colorLayout(eff, graphicEq) {
   params.forEach((p, i) => {
     if (eff.short === 'NAM' && i === 0) return;   // the model: live.js modelField, in the "more" popover
     if (i === pick) return;   // on the screen (live.js colorKit)
+    if (eff.short === 'NAM' && params.length === 9 && i >= 6 && !eff.ownCab) return;   // gear.js isCabKnob
     // a choice that is not a two-way switch (or a third two-way one) is a lever on the pedal (LEVER), up to three of them
     (!p.labels || stepped(p) ? (knobs.length < 8 ? knobs : rest) : p.labels.length === 2 && toggles.length < maxSw ? toggles : selectors.length < 3 ? selectors : rest).push(i);
   });
   // three switches: those that print only their name (OFF / ON) first, the one with its two positions printed at the right
   if (toggles.length === 3) toggles.sort((a, b) => onOff(params[a]) === onOff(params[b]) ? a - b : onOff(params[a]) ? -1 : 1);
+  const namCab = !!eff?.ownCab;   // a 48 kHz NAM with a cab of its own (live.js faceEff): five knobs, the cab on a second screen and its three knobs
   const choices = selectors.map(i => ({ name: leverName(params[i]), labels: params[i].labels }));
   // the NAM capture: its model is picked on a wide screen at the top of the pedal (live.js colorKit), not in the popover
   // five or six knobs and no screen (CALIEQ, MEGA, TAPESAT): the narrow box, the knobs in the delays' grid
   // (three over three, as on TAPE) at the top of the pedal, where the screen would be; up to two switches under them
   // (SHIMMER, with TAIL, QUALITY and CLOUD, is wide instead: two switches and the CLOUD lever)
   const stack = display < 0 && eff?.short !== 'NAM' && eff?.category !== 7 && (knobs.length === 5 || knobs.length === 6) && toggles.length <= 2 && !choices.length;
-  return { knobs, toggles, rest, selectors, choices, sliders: [], size: display >= 0 || pick >= 0 ? (choices.length > 1 || knobs.length > 6 ? 'W' : 'N') : stack ? 'N' : knobs.length > 4 ? 'W' : knobs.length === 1 && toggles.length <= 1 ? 'S' : 'N', display, pick, model: eff?.short === 'NAM', stack };
+  return { knobs, toggles, rest, selectors, choices, sliders: [], size: namCab ? 'W' : display >= 0 || pick >= 0 ? (choices.length > 1 || knobs.length > 6 ? 'W' : 'N') : stack ? 'N' : knobs.length > 4 ? 'W' : knobs.length === 1 && toggles.length <= 1 ? 'S' : 'N', display, pick, model: eff?.short === 'NAM', namCab, stack };
 }
 /** A lever (a multi-way choice on the pedal): the toggle's photo turned towards the choice, the choices listed beside it.
  *  mm: name / option text sizes, the bat's width, its pivot and the options' x from the block's left, the name's height. */
@@ -102,6 +104,8 @@ export function wideKnobs(n, W) {
 // top and 9.4 mm tall, then 13 mm knobs in rows whose names (all above the knobs) sit on one line 2.5 mm under the screen.
 // The wide screens keep mm clear of each side: x on the NAM capture (99 mm), cab on the cabinet (66 mm). The second knob row has its names under the knobs.
 export const SCREEN = { x: 14, cab: 9, y: 3.4, h: 9.4 };
+const NAM_CAB = 38;   // the second screen's top, between the knob rows (centres NAM_CAB_ROW, knobs 10.5 mm)
+const NAM_CAB_ROW = [27.6, 61.6];
 const NAM_ROW = [29.5, 48], NAM_SW = 13 * KB * .69 + 4.7 - 10.4;
 export function colorFace(lay) {
   // the controls start 4 mm lower than the edge allows, so the names above the top knobs keep a margin
@@ -114,9 +118,11 @@ export function colorFace(lay) {
   const col = lay.size === 'W' && d && !lay.model && (lay.choices?.length || 0) > 1, levers = leverSpots(lay, W, T, d, low, col), sLed = lay.size === 'S' && levers.length;
   const L = col ? Math.max(...levers.map(v => v.x + v.w)) + 3 : 0, cx = (L + W) / 2;
   const xs = m => (m === 1 ? [.5] : m === 2 ? [.3, .7] : m === 3 ? [.2, .5, .8] : [.14, .38, .62, .86]).map(f => L + f * (W - L));
-  if (lay.model) {   // under the screen, three columns: the top row ends with the switch(es), every name above its knob
+  if (lay.namCab) knobs = [.12, .31, .5, .69, .88].map(f => at(f * W, NAM_CAB_ROW[0], 10.5, true)).concat([.25, .5, .75].map(f => at(f * W, NAM_CAB_ROW[1], 10.5, true)));
+  else if (lay.model) {   // under the screen, three columns: the top row ends with the switch(es), every name above its knob
     const top = Math.max(0, 3 - lay.toggles.length), c3 = xs(3);
-    knobs = lay.knobs.map((_, i) => (i < top ? at(c3[i], NAM_ROW[0], 13, true) : at(c3[(i - top) % 3], NAM_ROW[1], 13, false)));
+    if (!lay.toggles.length && n === 5) knobs = [...xs(2).map(x => at(x, NAM_ROW[0], 13, true)), ...c3.map(x => at(x, NAM_ROW[1], 13, false))];   // 48 kHz: no QUALITY; GAIN and LEVEL over the tone
+    else knobs = lay.knobs.map((_, i) => (i < top ? at(c3[i], NAM_ROW[0], 13, true) : at(c3[(i - top) % 3], NAM_ROW[1], 13, false)));
   }
   else if (d && n <= 3) knobs = xs(n).map(x => at(x, NAM_ROW[0], 13, true));
   else if (d || st) { const a = Math.ceil(n / 2); knobs = [...xs(a).map(x => at(x, NAM_ROW[0] - up, 13, true)), ...xs(n - a).map(x => at(x, NAM_ROW[1] - up, 13, false))]; }
@@ -139,10 +145,10 @@ export function colorFace(lay) {
   if (t === 2 && !d && !st && !lay.model && levers.length) { const r = W / 2 + 7.5 + 1, g = (W - 2 - r) / 2; sw.forEach((s, i) => { s.x = r + g * (i + .5); s.y = CTOP + 73; }); }
   // a knob in the middle of the lower row takes the LED's place: the LED goes lower; every pictogram sits on one line (71 mm), over the footswitch
   const wideOn = lay.size === 'W' && !d, mid = !wideOn && !low && knobs.some(k => Math.abs(k.x - W / 2) < 8 && !k.up);
-  return { W, swH: 10, knobs, switches: sw, levers, slider: lay.sliders.length ? (wideOn ? { top: 10.5, h: 42, w: 8 } : { top: T + 9, h: 34, w: 6.4 }) : null, display: d ? (lay.model ? { x: SCREEN.x, y: T + SCREEN.y, w: W - 2 * SCREEN.x, h: SCREEN.h } : lay.pick >= 0 ? { x: SCREEN.cab, y: T + SCREEN.y, w: W - 2 * SCREEN.cab, h: SCREEN.h } : { x: cx - 13, y: T + SCREEN.y, w: 26, h: SCREEN.h }) : null,
+  return { W, swH: 10, knobs, cab: lay.namCab ? { x: SCREEN.x, y: T + NAM_CAB, w: W - 2 * SCREEN.x, h: SCREEN.h } : null, switches: sw, levers, slider: lay.sliders.length ? (wideOn ? { top: 10.5, h: 42, w: 8 } : { top: T + 9, h: 34, w: 6.4 }) : null, display: d ? (lay.model ? { x: SCREEN.x, y: T + SCREEN.y, w: W - 2 * SCREEN.x, h: SCREEN.h } : lay.pick >= 0 ? { x: SCREEN.cab, y: T + SCREEN.y, w: W - 2 * SCREEN.cab, h: SCREEN.h } : { x: cx - 13, y: T + SCREEN.y, w: 26, h: SCREEN.h }) : null,
     // the LED: between the knobs when there is room, else beside the footswitch (wide pedals, and pedals full of knobs);
     // under a screen with two rows of knobs the pictogram sits a little lower
-    led: wideOn || low || mid || t === 3 ? { x: W / 2 + 14, y: CTOP + 90.6 } : sLed ? { x: W - 9, y: T + 51.5 } : { x: W / 2 + 0.2, y: T + 51.5 }, icon: { x: W / 2, y: CTOP + (low ? 74 : 71), k: 15 }, feet: [{ x: wideOn ? W / 2 : W / 2 + 0.2, y: CTOP + 90.6, k: 17 }], title: { x: 4.6, y: CTOP + 109.2, w: lay.size === 'S' ? W - 12 : W / 2 - 13, full: W - 12 } };
+    led: lay.namCab || wideOn || low || mid || t === 3 ? { x: W / 2 + 14, y: CTOP + 90.6 } : sLed ? { x: W - 9, y: T + 51.5 } : { x: W / 2 + 0.2, y: T + 51.5 }, icon: { x: W / 2, y: CTOP + (low ? 74 : 71), k: 15 }, feet: [{ x: wideOn ? W / 2 : W / 2 + 0.2, y: CTOP + 90.6, k: 17 }], title: { x: 4.6, y: CTOP + 109.2, w: lay.size === 'S' ? W - 12 : W / 2 - 13, full: W - 12 } };
 }
 /** The cabinet's controls (live.js cabKit), in 1/100 of its width: three knobs and the IR selector. */
 const CK = 13 * KB / 66 * 100, CKY = (CTOP + 4 + 29.5 - 13 * KB / 2) / 66 * 100;   // the knob row of every pedal with a screen
@@ -238,6 +244,7 @@ export function colorPedal(eff, color, on, bare, lay) {
   if (eff.short === 'IR') art += wideDisplay(cabScreen) + (bare ? '' : `<svg x="${cabScreen.x}" y="${cabScreen.y}" width="${cabScreen.w}" height="${cabScreen.h}">${modelSvg(0, 'Built in', cabScreen.w, cabScreen.h)}</svg>`);
   if (lay.screen) art += tallDisplay(lay.screen);   // the tuner pedal's own screen (tuner_view.js draws on it)
   if (F.display) art += lay.model || lay.pick >= 0 ? wideDisplay(F.display) : img(pic('display'), F.display.x, F.display.y, F.display.w, F.display.h);
+  if (F.cab) art += wideDisplay(F.cab) + (bare ? '' : `<svg x="${F.cab.x}" y="${F.cab.y}" width="${F.cab.w}" height="${F.cab.h}">${modelSvg(0, 'Built-in cab', F.cab.w, F.cab.h)}</svg>`);
   if (!bare) {
     art += K.map((c, j) => {
       const p = eff.params[lay.knobs[j]], a = -135 + 270 * ((p.initial - p.min) / ((p.max - p.min) || 1)), k = c.k * KS, x = c.x - k / 2, y = c.y - k / 2, px = x + CAP.x * k, py = y + CAP.y * k;

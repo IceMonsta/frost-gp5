@@ -9,13 +9,13 @@ sys.path.insert(0,str(ROOT/'tools'))
 from host import build
 SD1,MT2,HM2,FZ2=62,63,64,65
 TS,OCD,DISTPLUS,MUFF,CRUSH=9,13,16,56,54
-FS=44100
+FS=48000
 def sine(f,n,a=.05):return [a*math.sin(2*math.pi*f*i/FS) for i in range(n)]
 def rms(x):return math.sqrt(sum(v*v for v in x)/len(x))
 def tone(x,f):
     s=sum(v*cmath.exp(-2j*math.pi*f*i/FS) for i,v in enumerate(x));return 2*abs(s)/len(x)
 def guitar(n,a=.3):
-    return [a*math.exp(-(i%22050)/9000.)*(math.sin(2*math.pi*110*i/FS)+.5*math.sin(2*math.pi*165*i/FS)+.3*math.sin(2*math.pi*220.5*i/FS))/1.8 for i in range(n)]
+    return [a*math.exp(-(i%24000)/9000.)*(math.sin(2*math.pi*110*i/FS)+.5*math.sin(2*math.pi*165*i/FS)+.3*math.sin(2*math.pi*220.5*i/FS))/1.8 for i in range(n)]
 class Drives2Tests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -42,7 +42,7 @@ class Drives2Tests(unittest.TestCase):
         self.assertEqual([c.lib_bound(MT2,3,i) for i in range(3)],[200.,5000.,1000.])
         for p in (1,2,4):self.assertEqual([c.lib_bound(MT2,p,i) for i in range(3)],[-15.,15.,0.])
         self.assertEqual([c.lib_bound(FZ2,4,i) for i in range(4)],[0.,2.,1.,1.])   # MODE stepped, I by default
-        d=json.loads((ROOT/'web/effects.json').read_text())
+        d=json.loads((ROOT/'web/effects-48k.json').read_text())
         self.assertEqual([p['name'] for p in d['effects'][str(MT2)]['params']],['DIST','LOW','MIDDLE','MID FREQ','HIGH','LEVEL','INSTR'])
         self.assertEqual([p['name'] for p in d['effects'][str(FZ2)]['params']],['GAIN','BASS','TREBLE','LEVEL','MODE','INSTR'])
         od,dist=d['picker'][0],d['picker'][1]

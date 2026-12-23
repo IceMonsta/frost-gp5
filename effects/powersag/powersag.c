@@ -21,7 +21,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(powersag) void frost_powersag_block(void *sta
     FrostPowersag *s=(FrostPowersag *)state;unsigned i,cnt=s->count;
     const float A=frost_clampf(p[0]*0.01f,0.0f,1.0f),A2=A*A,
         win=(float)((int)(A2*A2*16383.0f)+1),          /* the original's offset: 1..16384 samples */
-        coef=2.0f/(win+1.0f),
+        coef=2.0f/(1.08843537f*win+1.0f),
         floor_=frost_exp2(-0.5f*frost_log2(win)),     /* 1 / sqrt(window): where the sag starts */
         wet=frost_clampf(p[1]*0.01f,-1.0f,1.0f),
         level=frost_level(p[2]),

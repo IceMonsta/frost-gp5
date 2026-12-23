@@ -20,7 +20,7 @@ Start here: [Load a preset](#load-a-preset) ·
 ## Load a preset
 
 Choose **PC / Program Change**, channel **1**. PC selects a saved preset or
-navigates between stored presets. CC changes controls and performance settings.
+navigates between presets. CC changes controls and performance settings.
 
 | Saved preset / action | Program number sent over MIDI |
 |---|---|
@@ -42,9 +42,9 @@ While a custom IR is loading, a new Program Change queues the latest selected
 preset and cancels obsolete upload work at a safe boundary. Changed IRs still
 take time to load, and preset changes include a silent gap with no tail spillover.
 
-For navigation buttons, use **PC 100** for the previous stored preset,
-or **PC 101** for the next one, on channel 1. Navigation skips empty positions
-and wraps at the end. Send one Program Change per press; no release message is needed.
+For navigation buttons, use **PC 100** for the previous preset position,
+or **PC 101** for the next one, on channel 1. Navigation stops at empty positions too
+(an empty position is an empty chain) and wraps at the end. Send one Program Change per press; no release message is needed.
 
 For a relative encoder, send **CC 113** on channel 1 with **1** for Next
 or **127** for Previous (one step in 7-bit two's complement). All other values,
@@ -290,7 +290,7 @@ dotted eighth or an eighth). Modulation RATE/SPEED controls in Hz (for example
 TREM, H-TREM, VIBE, WARM, PHASE) run one cycle per that note. Each control is
 clamped to its supported range; a BBD delay cannot exceed its 300 ms maximum.
 The REVERSE reverb's TIME also follows the tap, halved until it fits its
-100–700 ms so it stays on the beat.
+100–650 ms so it stays on the beat.
 Reverb decay, vibrato rise, envelope release and the ring modulator frequency
 are not tempo targets.
 
@@ -351,8 +351,8 @@ controller's switches; save the resulting state as a normal preset if needed.
 
 ## Preset recall, busy operations and saving
 
-Program Change ignores empty preset positions. Preset up/down skips them and
-wraps around stored positions. Recall uses one latest-request mailbox: if several recalls arrive
+Program Change ignores empty preset positions. Preset up/down stops at them, with an
+empty chain, and wraps from 60 to 01. Recall uses one latest-request mailbox: if several recalls arrive
 while busy, the newest replaces the queued request. A queued recall waits for
 the tuner to close and current storage/asset/editor work to finish. A manual
 MIDI/website recall leaves the song card (LIST: SETLIST) for the chain to avoid automatic song-part recall.
@@ -545,13 +545,13 @@ For example, DELAY **2 MIX** is the third control, so use the **Param 2** row.
 |---|---|
 | DIGI | **0 E.LEVEL** (0–100); **1 F.BACK** (0–100); **2 TIME** (13–800 ms); **3 HOLD** (OFF / ON); **4 FOOT** (BYPASS / HOLD); **5 TAIL** (OFF / ON) |
 | BBD | **0 RATE** (20–300 ms); **1 ECHO** (0–100); **2 INTENS** (0–100); **3 TAIL** (OFF / ON) |
-| DELAY | **0 TIME** (1–500 ms); **1 REPEAT** (0–100); **2 MIX** (0–100) |
+| DELAY | **0 TIME** (1–459 ms); **1 REPEAT** (0–100); **2 MIX** (0–100) |
 | TAPE | **0 TIME** (20–800 ms); **1 REPEAT** (0–100); **2 MIX** (0–100); **3 WOW** (0–100); **4 AGE** (0–100); **5 DRIVE** (0–100); **6 TAIL** (OFF / ON); **7 QUALITY** (HQ / STD) |
 | PING | **0 TIME** (20–400 ms); **1 F.BACK** (0–100); **2 E.LEVEL** (0–100); **3 WIDTH** (0–100); **4 TAIL** (OFF / ON) |
-| DUALECHO | **0 TIME A** (20–1000 ms); **1 TIME B** (20–1000 ms); **2 FBACK A** (0–100); **3 FBACK B** (0–100); **4 TONE** (0–100); **5 MIX** (0–100); **6 TAIL** (OFF / ON); **7 QUALITY** (STD / HQ) |
+| DUALECHO | **0 TIME A** (20–915 ms); **1 TIME B** (20–915 ms); **2 FBACK A** (0–100); **3 FBACK B** (0–100); **4 TONE** (0–100); **5 MIX** (0–100); **6 TAIL** (OFF / ON); **7 QUALITY** (STD / HQ) |
 | PITCHDLY | **0 TIME** (0–100); **1 REGEN** (0–100); **2 FREQ** (0–100); **3 RESO** (0–100); **4 PITCH** (0–100); **5 MIX** (0–100) |
-| ANTDLY | **0 TIME** (40–165 ms); **1 LEVEL** (0–100); **2 REPEAT** (0–100); **3 TONE** (0–100) |
-| GRAIN | **0 TIME** (20–1000 ms); **1 SIZE** (20–200 ms); **2 DENSITY** (1 / 2 / 3); **3 PITCH** (0.5X / 1X / 2X / RND OCT); **4 REVERSE** (0–100); **5 SPRAY** (0–100); **6 FEEDBACK** (0–100); **7 QUALITY** (ECO / HQ); **8 MIX** (0–100) |
+| ANTDLY | **0 TIME** (40–150 ms); **1 LEVEL** (0–100); **2 REPEAT** (0–100); **3 TONE** (0–100) |
+| GRAIN | **0 TIME** (20–918 ms); **1 SIZE** (20–200 ms); **2 DENSITY** (1 / 2 / 3); **3 PITCH** (0.5X / 1X / 2X / RND OCT); **4 REVERSE** (0–100); **5 SPRAY** (0–100); **6 FEEDBACK** (0–100); **7 QUALITY** (ECO / HQ); **8 MIX** (0–100) |
 
 ### Reverb
 
@@ -562,7 +562,7 @@ For example, DELAY **2 MIX** is the third control, so use the **Param 2** row.
 | REVERB | **0 DECAY** (0–100); **1 TONE** (0–100); **2 MIX** (0–100); **3 QUALITY** (STD / HQ) |
 | FREEZE | **0 HOLD** (OFF / ON); **1 RISE** (0–100); **2 FALL** (0–100); **3 TONE** (0–100); **4 LEVEL** (0–100); **5 FOOT** (BYPASS / LATCH / MOMENT); **6 STACK** (OFF / ON) |
 | PAD | **0 HOLD** (OFF / ON); **1 RISE** (0–100); **2 FALL** (0–100); **3 TONE** (0–100); **4 LEVEL** (0–100); **5 FOOT** (BYPASS / LATCH / MOMENT); **6 STACK** (OFF / ON); **7 AUTO** (OFF / ON); **8 SWEEP** (0–100); **9 SPEED** (0–100) |
-| REVERSE | **0 TIME** (100–700 ms); **1 SHAPE** (0–100); **2 MIX** (0–100); **3 TONE** (0–100); **4 QUALITY** (STD / HQ) |
+| REVERSE | **0 TIME** (100–650 ms); **1 SHAPE** (0–100); **2 MIX** (0–100); **3 TONE** (0–100); **4 QUALITY** (STD / HQ) |
 | LOFI | **0 DECAY** (0–100); **1 WEAR** (0–100); **2 TONE** (0–100); **3 MIX** (0–100); **4 SIZE** (0–100); **5 TAIL** (OFF / ON); **6 QUALITY** (STD / HQ) |
 | VERBITY2 | **0 SIZE** (0–100); **1 DECAY** (0–100); **2 TONE** (0–100); **3 MIX** (0–100); **4 TAIL** (OFF / ON); **5 QUALITY** (HQ / STD) |
 | DUCKVERB | **0 DECAY** (0–100); **1 TONE** (0–100); **2 DUCK** (0–100); **3 RELEASE** (0–100); **4 MIX** (0–100); **5 TAIL** (OFF / ON) |
@@ -599,7 +599,7 @@ For example, DELAY **2 MIX** is the third control, so use the **Param 2** row.
 | FILTRAMP | **0 SWEEP** (0–100); **1 RES** (0–100); **2 SPEED** (25–1200 ms); **3 MODE** (WAH / LOWPASS / HIGHPASS); **4 HOLD** (OFF / ON); **5 FOOT** (BYPASS / LATCH / MOMENT); **6 INSTR** (GTR / BASS) |
 | FORMANT | **0 VOWEL** (0–100: A 0, E 25, I 50, O 75, U 100); **1 TARGET** (0–100); **2 GLIDE** (10–2000 ms); **3 RES** (0–100); **4 HOLD** (OFF / ON); **5 FOOT** (BYPASS / LATCH / MOMENT); **6 SHIFT** (-12–12 semitones); **7 MODE** (MORPH / ENGAGE / TOUCH); **8 MIX** (0–100); **9 LEVEL** (0–100) |
 | STEPS | **0 STEPS** (4 / 8 / 16); **1 PATTERN** (RAMP UP / RAMP DN / TRIANGLE / OCTAVES / PULSE / ARP / STAIRS / TECHNO / FUNK / GALLOP / RANDOM / RND LOOP); **2 RATE** (0.50–5.00 Hz, beats a second); **3 FREQ** (0–100); **4 DEPTH** (0–100); **5 RESO** (0–100); **6 GLIDE** (0–100); **7 TYPE** (LOWPASS / BANDPASS); **8 MIX** (0–100) |
-| HAVOC | **0 TIME** (20–90 ms); **1 CHAOS** (0–100); **2 TONE** (0–100); **3 TAIL** (0–100); **4 HOLD** (OFF / ON); **5 FOOT** (BYPASS / LATCH / MOMENT) |
+| HAVOC | **0 TIME** (20–85 ms); **1 CHAOS** (0–100); **2 TONE** (0–100); **3 TAIL** (0–100); **4 HOLD** (OFF / ON); **5 FOOT** (BYPASS / LATCH / MOMENT) |
 | ENSEMBLE | **0 SPEED** (0–100); **1 DEPTH** (0–100); **2 MIX** (0–100); **3 INSTR** (GTR / BASS) |
 | FLUTTER | **0 FLUTTER** (0–100); **1 SPEED** (0–100); **2 MIX** (0–100); **3 INSTR** (GTR / BASS) |
 
@@ -651,7 +651,10 @@ For example, DELAY **2 MIX** is the third control, so use the **Param 2** row.
 | BROWN | **0 GAIN** (0–100); **1 BASS** (0–100); **2 MID** (0–100); **3 TREBLE** (0–100); **4 PRESENCE** (0–100); **5 MASTER** (0–100); **6 LEVEL** (0–100) |
 | SL-100 | **0 MODE** (CLEAN / CLEAN BRT / CRUNCH / CRUNCH BRT / LEAD); **1 GAIN** (0–100); **2 BASS** (0–100); **3 MID** (0–100); **4 TREBLE** (0–100); **5 PRESENCE** (0–100); **6 MASTER** (0–100); **7 LEVEL** (0–100) |
 | BASSAMP | **0 DRIVE** (0–100); **1 BLEND** (0–100); **2 BASS** (0–100); **3 MID** (0–100); **4 TREBLE** (0–100); **5 LEVEL** (0–100) |
-| NAM | **0 MODEL** (0–63); **1 GAIN** (-12–12 dB); **2 LEVEL** (0–100); **3 BASS**, **4 MIDDLE**, **5 TREBLE** (-12–12 dB each); **6 QUALITY** (0 ENHANCED, 1 STANDARD) |
+| NAM | **0 MODEL** (0–30); **1 GAIN** (-12–12 dB); **2 LEVEL** (0–100); **3 BASS** (-12–12 dB); **4 MIDDLE** (-12–12 dB); **5 TREBLE** (-12–12 dB); **6 CAB VOL** (0–100); **7 LOW CUT** (0–400 hz); **8 HIGH CUT** (1000–20000 hz) |
+
+NAM's CAB VOL, LOW CUT and HIGH CUT act only in a full preset of an earlier 48 kHz
+build whose NAM still has a cab of its own. Otherwise use the IR block's controls.
 
 ### Pitch
 

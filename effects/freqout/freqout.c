@@ -5,8 +5,8 @@
 #include "../../engine/overlay_far_on.h"
 
 #define FO_HYST 0.004f        /* detector hysteresis */
-#define FO_PMIN 42            /* 1050 Hz */
-#define FO_PMAX 640           /* 69 Hz */
+#define FO_PMIN 46            /* 1050 Hz */
+#define FO_PMAX 697           /* 69 Hz */
 #define FO_NOTE 0.0045f       /* note on above this envelope */
 #define FO_PICK 0.015f        /* a fresh pick: envelope above this and 2.1 x the slow one */
 #define FO_DAMP 0.085f        /* SVF damping: Q about 11.8 */

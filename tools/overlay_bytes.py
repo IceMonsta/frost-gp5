@@ -1,6 +1,6 @@
 """Effect code sizes for the website: what each effect takes of the pedal's effect memory (firmware.h FROST_OVL_POOL;
 a chain over it is refused with CHAIN TOO BIG). They are known only after an ARM build, so this reads the module table
-in a finished image and writes tools/overlay_bytes.json; tools/export_effects.py copies it into web/effects.json.
+in a finished image and writes tools/overlay_bytes_48k.json; tools/export_effects.py copies it into web/effects-48k.json.
     python tools/overlay_bytes.py build/GP5_Frost_line_test.bin
 """
 import json,re,struct,sys
@@ -35,7 +35,7 @@ for at in range(0,len(image)-row.size*(len(types)+len(ring_types)),4):
         table=rows(at)
         if table:found.append(table)
 if len(found)!=1:raise SystemExit(f'module table not found ({len(found)} matches): is this image built from this source?')
-out=ROOT/'tools/overlay_bytes.json'
+out=ROOT/'tools/overlay_bytes_48k.json'
 pools={key:int(size.group(1)) for key,name in (('pool','POOL'),('pool2','POOL2')) if (size:=re.search(rf'#define FROST_OVL_{name} (\d+)u',source))}
 out.write_text(json.dumps({**pools,'bytes':found[0][0],'ring':found[0][1]})+'\n',encoding='utf-8')   # ring: a tail delay's code beside an owner
 print('wrote',out,len(types),'modules')

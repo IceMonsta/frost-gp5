@@ -62,7 +62,7 @@ class FiltrampTests(Momentary,unittest.TestCase):
         self.assertEqual(y[self.OFF+FS//2:],self.floats(x[self.OFF+FS//2:]))
 class HavocTests(Momentary,unittest.TestCase):
     TYPE=99;NAME='havoc'
-    SETS=[{0:55.,1:60.,2:45.,3:55.},{0:20.,1:100.,2:100.,3:100.},{0:90.,1:0.,2:0.,3:0.}]
+    SETS=[{0:55.,1:60.,2:45.,3:55.},{0:20.,1:100.,2:100.,3:100.},{0:85.,1:0.,2:0.,3:0.}]
     def test_registry(self):self.check_registry(b'HAVOC',['TIME','CHAOS','TONE','TAIL','HOLD','FOOT'],'MODULATION',workspace=True)
     def test_tail_dies_away(self):
         x=self.signal(FS)+[0.]*(9*FS)

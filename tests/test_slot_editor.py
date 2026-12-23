@@ -257,7 +257,7 @@ class SlotEditorTests(unittest.TestCase):
         c.ge_turn(-3);c.ge_turn(-1)                      # opens on 03; back to 00 and one more wraps to BACK (the last row)
         c.ge_press();self.assertEqual(c.ge_view(),1);self.assertEqual(c.ge_ir_cab(3),3)   # BACK: no change
     def test_nam_model_list_sets_parameter_zero(self):
-        c=self.lib;self.settle();c.ge_plant_amp(5,b'jcm800');c.ge_plant_amp(6,b'Fender')
+        c=self.lib;self.settle();c.ge_plant_native(0,5,b'jcm800');c.ge_plant_native(0,6,b'Fender')
         self.assertEqual(c.ge_type_change(3,33),1);self.settle();self.select(3);c.ge_press();self.assertEqual(c.ge_row_kind(0),self.ROW_PARAM)
         self.assertEqual(c.ge_parameter(),0);c.ge_press();self.assertEqual(c.ge_view(),self.NAM_LIST);self.assertEqual(c.ge_paint(),0)
         c.ge_turn(5);c.ge_press();self.assertEqual(c.ge_view(),1);self.settle();self.assertEqual(c.ge_value(3,0),5)
@@ -316,10 +316,10 @@ class SlotEditorTests(unittest.TestCase):
         self.remote_route(pre=0);c.ge_deliver();c.ge_pump(50);self.settle()
         self.assertEqual(c.ge_type(4),255);self.assertEqual(c.ge_route_state(),0)
         self.assertEqual(c.ge_error(),2)
-        c.ge_init();self.settle();self.assertEqual(c.ge_type_change(4,3),1);self.settle()
-        mutations=c.ge_mutations();self.assertEqual(c.ge_type_change(5,3),0)
-        c.ge_pump(10);self.assertEqual(c.ge_mutations(),mutations)
-        self.assertEqual(c.ge_error(),3)
+        c.ge_init();self.settle();mutations=c.ge_mutations()              # slot 3 has the one cabinet a chain can have
+        q=(ct.c_uint8*4)(0x7e,0x17,4,3);o=(ct.c_uint8*100)();c.ge_host.argtypes=[ct.POINTER(ct.c_uint8),ct.c_uint,ct.POINTER(ct.c_uint8)]
+        self.assertEqual(c.ge_host(q,4,o),3);self.assertEqual(o[2],0)
+        c.ge_pump(10);self.assertEqual(c.ge_mutations(),mutations);self.assertEqual(c.ge_type(4),255)
     def test_noop_route_and_lost_parameter_reply_complete_once(self):
         c=self.lib;self.settle();revision=c.ge_actual_revision()
         self.assertEqual(c.ge_type_change(0,0),1);self.settle()

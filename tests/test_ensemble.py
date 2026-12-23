@@ -11,15 +11,15 @@ SPEED,DEPTH,MIX=range(3)
 def params(speed=50,depth=67,mix=80):return [float(speed),float(depth),float(mix)]
 def pcm(v):
     v=max(-3.9998,min(3.9998,v))*8192.0;return (int(v+.5) if v>=0 else int(v-.5))/8192.0
-def reference(x,p):
+def reference(x,p):   # the original's 44.1 kHz times and rates, at 48 kHz
     A=max(0,min(1,p[0]/100));B=max(0,min(1,p[1]/100));wet=max(0,min(1,p[2]/100))
-    speed=A**3*.001;rng=B**3*400;mod=rng*wet
+    speed=A**3*.00091875;rng=min(408,B**3*435.37415);mod=rng*wet
     d=[0.0]*2048;wr=0;sweep=math.pi/2;ap=ae=ao=0.0;out=[]
     for n,xi in enumerate(x):
         af=ap-xi
         if n%2==0:ae+=af;ao-=af;af=ae
         else:ao+=af;ae-=af;af=ao
-        ao=(ao-(ao-ae)/256)/1.0001;ae=(ae-(ae-ao)/256)/1.0001;ap=xi
+        ao=(ao-(ao-ae)*.00358943751)*.999908134;ae=(ae-(ae-ao)*.00358943751)*.999908134;ap=xi
         d[wr]=pcm(xi+af*wet);t=0.0
         for k in range(4):
             off=min(2040,max(1,rng*(k+1)+mod*math.sin(sweep+k)));n0=int(off);f=off-n0

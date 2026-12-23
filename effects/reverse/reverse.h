@@ -3,8 +3,8 @@
 /* REVERSE: a reverse reverb, the late-80s rack sound behind dream-pop and shoegaze. Each note
  * comes back as a wash that swells up over TIME and stops dead, instead of decaying.
  * Frost's own code: no feedback anywhere, so it can never run away or ring on.
- *  - Rates (QUALITY): HQ runs the wash at 22,050 Hz on the delay-class ring's half-rate path
- *    (frost_dr_*, delay.h); STD at 11,025 Hz (two poles at 3.8 kHz, each pair's mean in, back
+ *  - Rates (QUALITY): HQ runs the wash at 24,000 Hz on the delay-class ring's half-rate path
+ *    (frost_dr_*, delay.h); STD at 12,000 Hz (two poles at 3.8 kHz, each pair's mean in, back
  *    out by linear interpolation and one pole at 5 kHz, as LOFI), about half the work and a
  *    darker top. Both take the chain's one delay memory (int16, as TAPE and SHIMMER).
  *  - Diffusion: two allpasses before the line (HQ 5, 10 ms; STD 5, 10 ms; g 0.68) turn each

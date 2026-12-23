@@ -10,7 +10,7 @@ POINT,SPEED,LEVEL=range(3)
 def params(point=40,speed=30,level=50):return [float(point),float(speed),float(level)]
 def reference(x,p):
     pt=max(-1,min(1,p[0]/100));C=max(0,min(1,p[1]/100));lev=(p[2]*.02)**2
-    nibdiv=1/(C+.2)**7;nobdiv=nibdiv/(1.001-pt) if pt>0 else nibdiv*(1.001-(pt*.75)**2)
+    nibdiv=1/(.91875*(C+.2)**7);nobdiv=nibdiv/(1.001-pt) if pt>0 else nibdiv*(1.001-(pt*.75)**2)
     nib=[0.0,0.0];nob=[0.0,0.0];out=[]
     for i,v in enumerate(x):
         b=i&1;a=abs(v)

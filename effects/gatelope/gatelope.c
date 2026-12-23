@@ -18,10 +18,10 @@ FROST_HOT FROST_NOINLINE FROST_OVL(gatelope) void frost_gatelope_block(void *sta
     const float A=frost_clampf(p[0]*0.01f,0.0f,1.0f),B=1.0f-frost_clampf(p[1]*0.01f,0.0f,1.0f),C=1.0f-frost_clampf(p[2]*0.01f,0.0f,1.0f),
         D=frost_clampf(p[3]*0.01f,0.0f,1.0f),wet=frost_clampf(p[4]*0.01f,0.0f,1.0f),dry=1.0f-wet,
         threshold=A*A*A,
-        et=B*B*(1.0f/4196.0f),eb=C*C*(1.0f/8192.0f),
+        et=B*B*(1.0f/4567.07483f),eb=C*C*(1.0f/8916.46259f),
         tdec=1.0f/(1.0f+et),bstep=eb/(1.0f+eb),        /* the original's divisors 1 + e, inverted per block; bstep = 1 - 1 / (1 + eb) */
         dgap=tdec/(1.0f+eb),bgap=tdec*bstep,
-        slow=D*D*D*3.0f+0.003f;
+        slow=D*D*D*2.75625f+0.00275625f;
     float bass=s->bass,gap=s->gap;
     (void)p_start;
     for(i=0;i<n;++i){

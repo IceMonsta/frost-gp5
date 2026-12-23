@@ -1,11 +1,11 @@
-"""docs/MIDI Command.md 'Effect control lookup': one row per effect of web/effects.json, in its category's
+"""docs/MIDI Command.md 'Effect control lookup': one row per effect of web/effects-48k.json, in its category's
 section, with the effect's controls in order (the positions a MIDI controller addresses)."""
 import json,re,unittest
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 class MidiTableTests(unittest.TestCase):
     def test_every_effect_has_its_controls_in_order(self):
-        cat=json.loads((ROOT/'web/effects.json').read_text(encoding='utf-8'))
+        cat=json.loads((ROOT/'web/effects-48k.json').read_text(encoding='utf-8'))
         doc=(ROOT/'docs/MIDI Command.md').read_text(encoding='utf-8')
         lookup=doc.split('## Effect control lookup',1)[1].split('\n## ',1)[0]
         parts=re.split(r'(?m)^### .*$',lookup)[1:]

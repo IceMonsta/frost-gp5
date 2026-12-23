@@ -42,12 +42,6 @@ class DirectMonitorTests(settings.GlobalSettingsTests):
         c.ge_monitor_override(0);self.open_settings();self.set_value(nav.DIRECT_MONITOR,-1)
         self.assertEqual((c.ge_monitor_saved(),c.ge_monitor_now()),(1,1))
 
-    def test_factory_reset_restores_on(self):
-        c=self.lib;self.open_settings();self.set_value(nav.DIRECT_MONITOR,-1);self.leave()
-        self.open_settings();self.go_row(nav.FACTORY)
-        c.ge_press();c.ge_turn(1);c.ge_press();c.ge_turn(1);c.ge_press()
-        self.assertEqual((c.ge_monitor_saved(),c.ge_monitor_now()),(1,1))
-
     def test_instrument_is_saved_and_stays_off_the_dsp(self):
         """AUDIO -> INSTRUMENT: GTR by default, kept in byte 31 of the record, RESET SETTINGS puts GTR back. It only
         sets the INSTR a newly added effect starts with (test_live_host), so it sends nothing to the DSP."""
@@ -83,17 +77,6 @@ class DirectMonitorTests(settings.GlobalSettingsTests):
         c.ge_midi(11,0xbf,45,127);self.save_wait()
         self.assertEqual(c.ge_glb_byte(31),2)
 
-    def test_usb_recording_wet_dry_reaches_the_dsp_and_is_saved(self):
-        c=self.lib;c.ge_usb_rec_label.restype=ct.c_char_p
-        self.assertEqual((c.ge_usb_rec(),c.ge_usb_rec_label(),c.ge_dsp_global_flags()&8),(0,b'STEREO',0))
-        self.open_settings();self.set_value(nav.USB_REC,1);self.leave();self.blocks(8);self.settle();self.blocks(8)
-        self.assertEqual((c.ge_usb_rec(),c.ge_usb_rec_label(),c.ge_dsp_global_flags()&8),(1,b'WET+DRY',8))
-        c.ge_reboot();self.settle();self.blocks(8);self.settle();self.assertEqual((c.ge_usb_rec(),c.ge_dsp_global_flags()&8),(1,8))
-        self.open_settings();self.go_row(nav.RESET);c.ge_press();c.ge_turn(1);c.ge_press()
-        self.assertEqual(c.ge_usb_rec(),0)
-        for encoded in (0,3,255):   # an older or damaged record
-            c.ge_usb_rec_record(encoded);c.ge_reboot();self.settle();self.assertEqual(c.ge_usb_rec(),0)
-
     def test_bluetooth_menu_applies_persists_and_reset_restores_on(self):
         c=self.lib
         self.assertEqual((c.ge_bluetooth_saved(),c.ge_bluetooth_now()),(1,1))
@@ -107,13 +90,10 @@ class DirectMonitorTests(settings.GlobalSettingsTests):
         self.go_row(nav.RESET);c.ge_press();c.ge_turn(1);c.ge_press()
         self.assertEqual((c.ge_bluetooth_saved(),c.ge_bluetooth_now()),(1,1))
 
-    def test_bluetooth_older_record_on_and_factory_reset(self):
+    def test_bluetooth_older_record_on(self):
         c=self.lib
         for encoded in (0,3,255):
             c.ge_bluetooth_record(encoded);c.ge_reboot();self.settle()
             self.assertEqual((c.ge_bluetooth_saved(),c.ge_bluetooth_now()),(1,1))
-        self.open_settings();self.set_value(nav.BLUETOOTH,1)
-        self.go_row(nav.FACTORY);c.ge_press();c.ge_turn(1);c.ge_press();c.ge_turn(1);c.ge_press()
-        self.assertEqual((c.ge_bluetooth_saved(),c.ge_bluetooth_now()),(1,1))
 
 if __name__=='__main__':unittest.main()

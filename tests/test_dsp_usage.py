@@ -24,26 +24,26 @@ class DSPUsageTests(unittest.TestCase):
     def test_refreshes_every_2500ms_and_uses_peak(self):
         c=self.c;c.du_init(0);self.send(100000,100);self.send(234000,2000)
         self.assertEqual(c.du_text(),b'DSP --%');self.assertEqual(c.du_tick(2499),0)
-        self.assertEqual(c.du_tick(2500),1);self.assertEqual(c.du_text(),b'DSP 84%')
+        self.assertEqual(c.du_tick(2500),1);self.assertEqual(c.du_text(),b'DSP 91%')
         self.send(100000,3000);self.assertEqual(c.du_tick(4999),0);self.assertEqual(c.du_tick(5000),1)
-        self.assertEqual(c.du_text(),b'DSP 36%')
+        self.assertEqual(c.du_text(),b'DSP 39%')
     def test_stale_or_unavailable_is_unknown_not_zero(self):
-        c=self.c;c.du_init(0);self.send(200000,100);c.du_tick(2500);self.assertEqual(c.du_text(),b'DSP 72%')
-        c.du_tick(5000);self.assertEqual(c.du_text(),b'DSP 72%');c.du_tick(7500);self.assertEqual(c.du_text(),b'DSP --%')
+        c=self.c;c.du_init(0);self.send(200000,100);c.du_tick(2500);self.assertEqual(c.du_text(),b'DSP 78%')
+        c.du_tick(5000);self.assertEqual(c.du_text(),b'DSP 78%');c.du_tick(7500);self.assertEqual(c.du_text(),b'DSP --%')
         c.du_init(0);self.send(None,100);c.du_tick(2500);self.assertEqual(c.du_text(),b'DSP --%')
     def test_fault_invalidates_and_malformed_frames_are_ignored(self):
         c=self.c;c.du_init(0);self.send(200000,100);c.du_tick(2500)
         for p in (b'',report(1000)[:-1],b'\x02'+report(1000)[1:]):c.du_report(p,len(p),2600)
-        c.du_tick(5000);self.assertEqual(c.du_text(),b'DSP 72%')
+        c.du_tick(5000);self.assertEqual(c.du_text(),b'DSP 78%')
         p=struct.pack('<HH6I',0x4001,28,0x31544c46,0,0,0,0,0);c.du_report(p,len(p),5100)
         c.du_tick(7500);self.assertEqual(c.du_text(),b'DSP --%')
     def test_clock_wrap_and_over_budget_display(self):
         c=self.c;start=0xffffff00;c.du_init(start);self.send(301000,start)
-        self.assertEqual(c.du_tick((start+2500)&0xffffffff),1);self.assertEqual(c.du_text(),b'DSP 108%')
+        self.assertEqual(c.du_tick((start+2500)&0xffffffff),1);self.assertEqual(c.du_text(),b'DSP 118%')
     def test_real_zero_differs_from_unavailable(self):
         c=self.c;c.du_init(0);self.send(0,50);c.du_tick(2500);self.assertEqual(c.du_text(),b'DSP 0%')
     def test_wire_extension_preserves_all_existing_diagnostic_fields(self):
-        for cycles in (None,0,100000,278494,1044480,0xffffffff):
+        for cycles in (None,0,100000,255808,1044480,0xffffffff):
             p=report(cycles);rx,service=struct.unpack_from('<II',p,16)
             self.assertEqual((rx&1023,(rx>>10)&1023,(rx>>20)&1023),(17,3,40))
             self.assertEqual(((service>>7)&7,(service>>10)&255,service>>18),(2,13,9))

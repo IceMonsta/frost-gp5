@@ -90,7 +90,7 @@ The card is always light (the paper colour of the Flat Lite skin), with black te
 
 | Control | Action |
 |---|---|
-| Push the footswitch | Load the next preset. After the last preset, the first preset loads. |
+| Push the footswitch | Go to the next preset slot. After slot 60 comes slot 01. An empty slot shows **EMPTY** and loads an empty chain. |
 | Push and hold the footswitch | Open the tuner, or load the previous preset. GLOBAL SETTINGS → FOOTSWITCH → **HOLD** sets this (**TUNER** or **BACK**). |
 | Push PARA | Open the preset list. |
 | Turn PARA | Go back to the blocks of the chain. |

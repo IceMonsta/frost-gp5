@@ -94,7 +94,7 @@ class FlashWizardTests(unittest.TestCase):
 
     def test_changed_storage_after_flash_is_reported(self):
         ok, msg, _ = self.run_flash(fake_gp(OPEN_LINES), ['AAAA', 'AAAA', 'ZZZZ'])
-        self.assertFalse(ok); self.assertIn('fcm_files.py restore', msg)
+        self.assertFalse(ok); self.assertIn('pedal_files.py restore', msg)
 
     def test_pedal_left_in_update_mode_is_reported(self):
         ok, msg, _ = self.run_flash(fake_gp(OPEN_LINES, after='update mode'), ['AAAA', 'AAAA'])

@@ -139,7 +139,7 @@ def patch_flash(text):
     """31s: the pinned driver erases/programs only the 8 KB settings store.
     Frost also allows files run A, 0x13F000..0x15FFFF (OpenGP5 0.5 layout:
     after every app, unused by Valeton's firmware), for AMP model files
-    (firmware/controller/fcm_files.h). Everything else stays refused."""
+    (firmware/controller/flash_files.h). Everything else stays refused."""
     old="""static int in_store(uint32_t addr, unsigned len)
 {
     return addr >= GP5_FLASH_STORE && len <= GP5_FLASH_STORE_SIZE && addr - GP5_FLASH_STORE <= GP5_FLASH_STORE_SIZE - len;

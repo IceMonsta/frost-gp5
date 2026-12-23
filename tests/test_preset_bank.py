@@ -54,18 +54,18 @@ class PresetBankTests(unittest.TestCase):
         self.assertTrue(c.protocol_callback_has_no_reply())
     def test_native_validation_bounds_types_padding_params_ir_and_resource_limits(self):
         bad=[(0,2),(1,48000),(2,L.N+1),(3,99),(9,0),(15,2),(21,2),(27,bits(float('nan'))),
-             (28,bits(401.)),(29,bits(20001.)),(45,0),(45,513),(47,bits(float('inf'))),(47,bits(9.)),(8,5)]
+             (28,bits(401.)),(29,bits(20001.)),(45,0),(45,9),(47,bits(float('inf'))),(47,bits(9.)),(8,5)]
         for i,v in bad:
             words=self.body();words[L.at(i)]=v   # six-slot word positions, mapped to this layout
             # Route slot0 is IR: order index9 already3, setting0 duplicates position1.
             with self.subTest(index=i,value=v),self.assertRaises(ValueError):bank.Capture('Bad',words)
-        words=self.body();words[L.at(3)]=0;words[L.at(45)]=0;words[L.at(47):L.at(47)+512]=[0]*512 # Only stable slot3 remains IR; unused bank1 must zero.
+        words=self.body();words[L.at(3)]=0;words[L.at(45)]=0;words[L.at(47):L.at(47)+8]=[0]*8 # Only stable slot3 remains IR; unused bank1 must zero.
         with self.assertRaises(ValueError):bank.Capture('Unused bank',words)
         words=self.body();words[L.at(45)]=1;words[L.at(48)]=bits(-0.)
         with self.assertRaises(ValueError):bank.Capture('Unused tail',words)
-        words=self.body();words[L.at(47):L.at(47)+512]=[bits(1/64)]*512
+        words=self.body();words[L.at(47):L.at(47)+8]=[bits(1.)]*8
         self.assertEqual(bank.Capture('Exact sum8',words).words,tuple(words))
-        words[L.at(47)]=bits(1/64+1/1024)
+        words[L.at(47)]=bits(1.+1/1024)
         with self.assertRaises(ValueError):bank.Capture('Excess sum',words)
         for badwords in (self.body()[:-1],self.body()+[0],[-1]*L.PRESET_WORDS,[True]*L.PRESET_WORDS):
             with self.assertRaises(ValueError):bank.Capture('Bad',badwords)
@@ -153,7 +153,7 @@ class PresetBankTests(unittest.TestCase):
         self.assertEqual(path.read_bytes(),original)
     def test_existing_json_import_is_self_contained_after_assets_change(self):
         ir=self.folder/'ir.wav'
-        with wave.open(str(ir),'wb') as f:f.setparams((1,2,44100,0,'NONE',''));f.writeframes(struct.pack('<3h',20000,1000,-200))
+        with wave.open(str(ir),'wb') as f:f.setparams((1,2,48000,0,'NONE',''));f.writeframes(struct.pack('<3h',20000,1000,-200))
         slots=[dict(id=i,type=t,enabled=t!='empty') for i,t in enumerate(['gain','gate','eq','ir','delay','empty'])]
         slots[3]['asset']='ir.wav';slots[4]['parameters']={'TIME':23.5};slots[4]['bypass']='cut'
         source=self.folder/'old.json';source.write_text(json.dumps(dict(format='frost-preset',version=1,name='Imported',sample_rate=44100,

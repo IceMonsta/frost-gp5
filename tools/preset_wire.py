@@ -30,10 +30,10 @@ def snapshot_words(preset):
     values += [0]*(3*extra);extension += [0]*((L.PARAMETERS-3)*extra)
     irs=[]
     for s in slots:
-        if s['type']=='ir':irs.append(list(preset.assets.get(s['id'],(1.,))))
+        if s['type']=='ir':irs.append(list(preset.assets.get(s['id'],(1.,)))[:L.IR_SAMPLES])   # the controller plays the whole cabinet
     irs += [[] for _ in range(2-len(irs))]
     values += [len(ir) for ir in irs]
-    for ir in irs:values += [bits(v) for v in ir]+[0]*(512-len(ir))
+    for ir in irs:values += [bits(v) for v in ir]+[0]*(L.IR_SAMPLES-len(ir))
     if version==6:values += extension
     elif any(extension):raise ValueError('version-1 preset cannot carry extended parameters')
     if len(values)!=words_for(version):raise ValueError('preset word count differs from protocol')

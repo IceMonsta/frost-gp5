@@ -48,7 +48,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(nasty) void frost_nasty_block(void *state,con
         wet=frost_clampf(p[4]*0.01f,0.0f,1.0f),
         level=frost_level(p[5]),gw=level*wet,gd=level*(1.0f-wet);
     /* the original's width: samples per middle-C cycle over 2^(whole semitones / 12) */
-    const unsigned width=(unsigned)(168.577982f*frost_exp2(-(float)((int)(grind*72.0f)-36)*(1.0f/12.0f)));
+    const unsigned width=(unsigned)(183.486239f*frost_exp2(-(float)((int)(grind*72.0f)-36)*(1.0f/12.0f)));
     const float fwidth=(float)width;
     unsigned in=s->in;float out=s->out,sw=s->sw,fb=s->fb;int tr=s->transition;
     (void)p_start;

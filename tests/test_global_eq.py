@@ -17,7 +17,7 @@ class GlobalEqTests(unittest.TestCase):
     def run_audio(self,x):
         a=(ct.c_float*len(x))(*x);self.assertEqual(self.c.eq_process(a,len(x)),1);return list(a)
     def amplitude(self,x,hz):
-        return 2*abs(sum(v*cmath.exp(-2j*math.pi*hz*i/44100) for i,v in enumerate(x)))/len(x)
+        return 2*abs(sum(v*cmath.exp(-2j*math.pi*hz*i/48000) for i,v in enumerate(x)))/len(x)
     def test_neutral_is_exact_and_return_to_neutral_settles(self):
         x=[.2*math.sin(i*.19) for i in range(12000)]
         self.assertEqual(self.run_audio(x),[ct.c_float(v).value for v in x])
@@ -29,12 +29,12 @@ class GlobalEqTests(unittest.TestCase):
                 with self.subTest(band=band,db=db):
                     self.c.eq_init();g=[1.]*3;g[band]=10**(db/20);knobs=[0]*3;knobs[band]=db;self.command(knobs)
                     self.run_audio([0.]*8192)
-                    x=[.03*math.sin(2*math.pi*hz*i/44100) for i in range(44100)]
+                    x=[.03*math.sin(2*math.pi*hz*i/48000) for i in range(48000)]
                     y=self.run_audio(x)
-                    z=cmath.exp(-2j*math.pi*hz/44100)
-                    lo=.034994/(1-(1-.034994)*z);hi=.29966/(1-(1-.29966)*z)
+                    z=cmath.exp(-2j*math.pi*hz/48000)
+                    lo=.03219703/(1-(1-.03219703)*z);hi=.27909576/(1-(1-.27909576)*z)
                     expected=abs(1+lo*(g[0]-1)+(hi-lo)*(g[1]-1)+(1-hi)*(g[2]-1))
-                    measured=self.amplitude(y[22050:],hz)/self.amplitude(x[22050:],hz)
+                    measured=self.amplitude(y[24000:],hz)/self.amplitude(x[24000:],hz)
                     self.assertAlmostEqual(20*math.log10(measured/expected),0,delta=.03)
     def test_malformed_or_invalid_write_is_atomic(self):
         self.assertEqual(self.command((4,-3,2))[4],0)

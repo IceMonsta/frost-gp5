@@ -8,7 +8,7 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(ROOT/'tools')]
 from host import build
 DUALECHO,TAPE,PINGPONG=80,42,60
-FS=44100
+FS=48000
 TA,TB,FA,FB,TONE,MIX,TAIL,QUALITY=range(8)
 STD,HQ=0.,1.
 REST=1
@@ -55,11 +55,11 @@ class DualEchoTests(unittest.TestCase):
         self.assertEqual([c.lib_parameter_name(DUALECHO,p) for p in range(8)],
             [b'TIME A',b'TIME B',b'FBACK A',b'FBACK B',b'TONE',b'MIX',b'TAIL',b'QUALITY'])
         self.assertEqual([c.lib_bound(DUALECHO,p,2) for p in range(8)],[375.,500.,35.,35.,60.,35.,0.,0.])   # TAIL OFF, STD
-        for p in (TA,TB):self.assertEqual((c.lib_bound(DUALECHO,p,0),c.lib_bound(DUALECHO,p,1)),(20.,1000.))
+        for p in (TA,TB):self.assertEqual((c.lib_bound(DUALECHO,p,0),c.lib_bound(DUALECHO,p,1)),(20.,915.))
         self.assertEqual(c.lib_workspace(DUALECHO),c.lib_workspace(TAPE))      # the delay ring
         self.assertEqual(c.lib_category(DUALECHO),c.lib_category(PINGPONG))    # DELAY
     def test_catalog(self):
-        e=json.loads((ROOT/'web/effects.json').read_text())['effects'][str(DUALECHO)]
+        e=json.loads((ROOT/'web/effects-48k.json').read_text())['effects'][str(DUALECHO)]
         self.assertEqual(e['short'],'DUALECHO')
         self.assertEqual([p['name'] for p in e['params']],['TIME A','TIME B','FBACK A','FBACK B','TONE','MIX','TAIL','QUALITY'])
 
@@ -70,7 +70,7 @@ class DualEchoTests(unittest.TestCase):
 
     def test_a_is_left_b_is_right_and_mono_is_their_mean(self):
         x=click(2*FS)
-        for q,ta,tb in ((STD,375.,500.),(HQ,375.,500.),(STD,600.,950.),(HQ,120.,230.)):
+        for q,ta,tb in ((STD,375.,500.),(HQ,375.,450.),(STD,600.,900.),(HQ,120.,230.)):
             p={TA:ta,TB:tb,FA:0.,FB:0.,MIX:100.,QUALITY:q}
             self.start(p,stereo=True);L,R=self.stereo(x)
             for side,own,other in ((L,ta,tb),(R,tb,ta)):
@@ -93,10 +93,10 @@ class DualEchoTests(unittest.TestCase):
         self.start(p);m=self.mono(x)
         self.c.ne_stereo(1,0);self.c.ne_reset(DUALECHO);self.set(p);L,R=self.stereo(x)
         self.assertEqual((bits(L),bits(R)),(bits(m),bits(m)))
-    def test_hq_stops_at_500_ms_std_reaches_1000(self):
+    def test_hq_stops_at_457_ms_std_reaches_915(self):
         x=click(2*FS)
-        for q,want in ((HQ,500),(STD,1000)):
-            self.start({TA:1000.,TB:1000.,FA:0.,FB:0.,MIX:100.,QUALITY:q});y=self.mono(x)
+        for q,want in ((HQ,457),(STD,915)):
+            self.start({TA:915.,TB:915.,FA:0.,FB:0.,MIX:100.,QUALITY:q});y=self.mono(x)
             k=max(range(len(y)),key=lambda i:abs(y[i]))
             self.assertLess(abs(k-4000-ms(want+1)),ms(3),q)
 
@@ -134,7 +134,7 @@ class DualEchoTests(unittest.TestCase):
             self.start({TA:20.,TB:47.,FA:100.,FB:100.,TONE:100.,MIX:100.,QUALITY:q},stereo=True);L,R=self.stereo(x)
             for y in (L,R):
                 self.assertEqual(peak(y[-FS:]),0.,q)
-                self.assertLess(abs(sum(y[FS:2*FS])/FS),1e-3,q)                       # no DC left behind
+                self.assertLess(abs(sum(y[2*FS:3*FS])/FS),1e-3,q)                       # no DC left behind
     def test_silence_stays_silent(self):
         for q in (STD,HQ):
             self.start({MIX:100.,FA:100.,FB:100.,QUALITY:q},stereo=True);L,R=self.stereo([0.]*FS)
@@ -159,7 +159,7 @@ class DualEchoTests(unittest.TestCase):
         self.c.ne_render(a,y,2*FS)
     def test_another_effects_ring_is_never_heard(self):
         for q in (STD,HQ):
-            for t in (20.,500.,1000.):
+            for t in (20.,500.,915.):
                 self.dirty_ring()
                 self.start({TA:t,TB:t,FA:100.,FB:100.,MIX:100.,QUALITY:q},stereo=True)
                 L,R=self.stereo([0.]*(2*FS))

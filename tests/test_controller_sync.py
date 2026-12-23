@@ -7,7 +7,7 @@ import sys
 import unittest
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
-from host import build
+from host import FULL_IR,build
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import frost_layout as L
 OK,REPLAY,BAD_FRAME,BAD_VERSION,BAD_ID,BAD_OP,BAD_SLOT,STALE,WRONG_TYPE,BAD_PARAMETER,BAD_VALUE,EXHAUSTED,BUSY,BAD_ROUTE,BAD_SETTING=range(15)
@@ -18,7 +18,7 @@ class ControllerSyncTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.lib=ct.CDLL(str(build(ROOT/('build/controller_sync.dll' if os.name=='nt' else 'build/controller_sync.so'),
-            ROOT/'tests/chain_connected_host.c',includes=[ROOT/'tests/stubs'])))
+            ROOT/'tests/chain_connected_host.c',includes=[ROOT/'tests/stubs'],flags=FULL_IR)))
         cls.lib.connected_wire.argtypes=[ct.c_uint32,ct.POINTER(ct.c_uint8),ct.c_uint]
         cls.lib.connected_route.argtypes=[ct.POINTER(ct.c_uint),ct.POINTER(ct.c_uint),ct.c_uint]
         cls.lib.connected_route_reply.argtypes=[ct.POINTER(ct.c_uint8),ct.c_uint]

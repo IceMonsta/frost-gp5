@@ -10,7 +10,7 @@ Status: **implemented experimental native-rate baseline**, type ID **4**. This i
 
 The chain smooths all targets and handles bypass. Each instance owns three floats: previous input, DC-blocker state and tone state (12 bytes); no workspace, allocation, IO or blocking. This fits the existing state union, so per-slot/chain storage does not grow. Reset clears exactly three floats. The kernel requires finite input and valid smoothed parameters, supplied by the chain contract.
 
-At 44.1 kHz, processing is:
+At 48 kHz, processing is:
 
 1. DC blocker: `h[n] = x[n] - x[n-1] + 0.995 h[n-1]`.
 2. Drive: `u = DRIVE * h[n]`.

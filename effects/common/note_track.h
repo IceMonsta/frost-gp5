@@ -1,5 +1,6 @@
 #ifndef FROST_NOTE_TRACK_H
 #define FROST_NOTE_TRACK_H
+#include "frost_dsp.h"
 /* A guitar note tracker for SYNTH and HARMNY: two of SUBOCT's comparator detectors, one with a 4-pole 180 Hz
  * Butterworth low-pass (the fundamental of the low strings, clear of their 2nd and 3rd harmonics), one with a
  * 700 Hz one (the high notes, which the 180 Hz filter leaves too weak). Each squares its signal with hysteresis
@@ -16,10 +17,10 @@
 #include <stdint.h>
 #define FROST_NT_HYST 0.15f
 #define FROST_NT_FLOOR 3e-5f       /* hysteresis on a silent detector */
-#define FROST_NT_MINPER 24u        /* 1.8 kHz: a shorter period is a stray crossing */
-#define FROST_NT_MAXPER 1100u      /* 40 Hz: a longer one is a pause, not a note */
+#define FROST_NT_MINPER 26u        /* 1.8 kHz: a shorter period is a stray crossing */
+#define FROST_NT_MAXPER 1197u      /* 40 Hz: a longer one is a pause, not a note */
 #define FROST_NT_WEAK 0.05f        /* the low detector's level, of the high one's, under which the high one may take over */
-#define FROST_NT_SPLIT (330.0f/44100.0f)   /* ... if it hears a note above 330 Hz (cycles a sample) */
+#define FROST_NT_SPLIT (330.0f/FROST_FS)   /* ... if it hears a note above 330 Hz (cycles a sample) */
 typedef struct {
     float z[4];            /* the two low-pass biquads */
     float fe;              /* detector level (sets the hysteresis) */
@@ -42,7 +43,7 @@ static inline __attribute__((always_inline)) unsigned frost_nt_step(FrostNoteTra
 {
     unsigned up=0u;float hy;
     d=frost_nt_lp(t->z,d,b0,a1,a2);d=frost_nt_lp(t->z+2,d,c0,c1,c2);
-    t->fe+=(1.0f/(0.01f*44100.0f))*((d<0.0f?-d:d)-t->fe);
+    t->fe+=(1.0f/(0.01f*FROST_FS))*((d<0.0f?-d:d)-t->fe);
     ++t->count;hy=FROST_NT_HYST*t->fe+FROST_NT_FLOOR;
     if(t->sq<0.0f){
         if(d>hy){
@@ -59,8 +60,8 @@ static inline __attribute__((always_inline)) unsigned frost_nt_step(FrostNoteTra
     if(t->count>4u*FROST_NT_MAXPER)t->count=4u*FROST_NT_MAXPER;
     return up;
 }
-#define FROST_NT_LOW(t,d) frost_nt_step((t),(d),0.000160610896f,-1.95307263f,0.953715069f,0.00016281818f,-1.97991381f,0.980565085f)    /* 180 Hz */
-#define FROST_NT_HIGH(t,d) frost_nt_step((t),(d),0.00227531094f,-1.82242066f,0.831521903f,0.00239341856f,-1.91701949f,0.926593168f)   /* 700 Hz */
+#define FROST_NT_LOW(t,d) frost_nt_step((t),(d),0.000135828398f,-1.95685128f,0.957394597f,0.000137544797f,-1.98157908f,0.982129258f)    /* 180 Hz */
+#define FROST_NT_HIGH(t,d) frost_nt_step((t),(d),0.00193403935f,-1.83636964f,0.8441058f,0.00202657341f,-1.9242307f,0.932336991f)   /* 700 Hz */
 /* Which detector names the note: 1 = the high one. */
 static inline __attribute__((always_inline)) unsigned frost_nt_use_high(const FrostNoteTrack *lo,const FrostNoteTrack *hi)
 {return lo->fe<FROST_NT_WEAK*hi->fe && hi->target>FROST_NT_SPLIT;}

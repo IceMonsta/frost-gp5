@@ -95,7 +95,7 @@ class IRTests(unittest.TestCase):
     def test_converter_and_wav_tail(self):
         with tempfile.TemporaryDirectory(dir=ROOT/'build') as d:
             ir=Path(d)/'ir.wav';src=Path(d)/'src.wav';out=Path(d)/'out.wav';header=Path(d)/'ir.h'
-            def wav(path,values,rate=44100):
+            def wav(path,values,rate=48000):
                 with wave.open(str(path),'wb') as w:
                     w.setparams((1,2,rate,0,'NONE','not compressed'));w.writeframes(struct.pack('<'+'h'*len(values),*values))
             wav(ir,[16384,-8192,4096]);values=coefficients(ir);self.assertEqual(values,[.5,-.25,.125])
@@ -105,7 +105,7 @@ class IRTests(unittest.TestCase):
             with wave.open(str(out),'rb') as w:self.assertEqual(w.getnframes(),131)
             wav(ir,[0]*513)
             with self.assertRaises(ValueError):coefficients(ir)
-            wav(ir,[1],48000)
+            wav(ir,[1],44100)
             with self.assertRaises(ValueError):coefficients(ir)
 
 if __name__=='__main__':unittest.main()

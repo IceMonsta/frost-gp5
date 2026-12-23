@@ -19,7 +19,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(deess) void frost_deess_block(void *state,con
         thr=frost_exp2((-10.0f-0.4f*frost_clampf(p[1],0.0f,100.0f))*0.16609640f),   /* THRESH: -10 .. -50 dBFS */
         max_cut=0.75f*frost_clampf(p[2],0.0f,100.0f)*0.01f,
         slope=max_cut/thr,   /* a full cut 6 dB over the threshold */
-        att=1.0f/(0.0015f*FROST_FS),rel=1.0f/(0.035f*FROST_FS);   /* 1.5 ms attack, 35 ms release at 44.1 kHz */
+        att=1.0f/(0.0015f*FROST_FS),rel=1.0f/(0.035f*FROST_FS);   /* 1.5 ms attack, 35 ms release at 48 kHz */
     const unsigned wide=p[3]>0.5f;   /* MODE: 0 SPLIT, 1 WIDE */
     float z0=s->z0,z1=s->z1,env=s->env;
     (void)p_start;

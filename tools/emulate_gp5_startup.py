@@ -40,9 +40,7 @@ class Target:
                            (0x40000000, 0x50000), (0x50000000, 0x20000),
                            (0xe0000000, 0x100000), (0x01000000, 0x1000)]:
             u.mem_map(addr, size)
-        # FCM: the DSP-readable models flash region (section 0x66 at 0x114000,
-        # proven readable on the pedal) up to 0x160000, modeled as erased/foreign
-        # (0xFF): no valid FCB1 bank, so the AMP block uses its default model.
+        # The DSP-readable flash behind the DSP's own sections, up to 0x160000, as erased (0xFF).
         u.mem_map(0x80000, 0xE0000);u.mem_write(0x80000, b'\xff' * 0xE0000)
         for s in self.elf.sections:
             if s[1] != 8 and s[2] & 2 and s[5]:

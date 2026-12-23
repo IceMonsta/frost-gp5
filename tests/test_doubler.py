@@ -7,7 +7,7 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
 from host import build
 DOUBLER=77;CE2=22
-FS=44100
+FS=48000
 TIGHT,DETUNE,MIX,WIDTH=range(4)
 def rms(x):return math.sqrt(sum(v*v for v in x)/max(1,len(x)))
 def note(n,f=196.0):return [.3*math.sin(2*math.pi*f*i/FS)*math.exp(-i/(1.2*FS)) for i in range(n)]
@@ -33,7 +33,7 @@ class DoublerTests(unittest.TestCase):
         self.assertEqual(c.lib_workspace(DOUBLER),c.lib_workspace(CE2))      # the modulation ring
         self.assertEqual(c.lib_category(DOUBLER),c.lib_category(CE2))        # MODULATION
     def test_catalog(self):
-        e=json.loads((ROOT/'web/effects.json').read_text())['effects'][str(DOUBLER)]
+        e=json.loads((ROOT/'web/effects-48k.json').read_text())['effects'][str(DOUBLER)]
         self.assertEqual(e['short'],'DOUBLER');self.assertEqual([p['name'] for p in e['params']],['TIGHT','DETUNE','MIX','WIDTH'])
     def test_mix_zero_is_dry(self):
         x=note(FS//2);y=self.render(x,{MIX:0.})

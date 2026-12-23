@@ -8,9 +8,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(ROOT/'tools'),str(ROOT/'tests')]
 from host import build
-import fcm_bank as B
-import fcm_files as F
-from test_fcm import model
+import pedal_files as F
 import frost_layout as L
 PST0=L.PRESET_PREFIX+'0'
 PRESETS,CONFIRM,CHAIN,PARAMS=3,4,0,1
@@ -23,8 +21,6 @@ class FlashPresetTests(unittest.TestCase):
         c=cls.lib=ct.CDLL(str(build(ROOT/('build/flash_presets.dll' if os.name=='nt' else 'build/flash_presets.so'),ROOT/'tests/slot_editor_host.c',includes=[ROOT/'tests/stubs'])))
         c.ge_host.argtypes=[ct.POINTER(ct.c_uint8),ct.c_uint,ct.POINTER(ct.c_uint8)];c.ge_preset_label.restype=ct.c_char_p
         c.ge_actual_value.restype=ct.c_float;c.ge_preset_record.argtypes=[ct.c_uint,ct.POINTER(ct.c_uint8)]
-        for f in ('ge_dsp_rx','ge_fcm_ws'):getattr(c,f).restype=ct.c_uint
-        c.ge_fcm_label.restype=ct.c_char_p;c.ge_fcm_label.argtypes=[ct.c_int]
     def setUp(self):self.lib.ge_init();self.settle()
     def settle(self,n=300):
         for _ in range(n):
@@ -88,7 +84,7 @@ class FlashPresetTests(unittest.TestCase):
         c.ge_turn(2);c.ge_press();self.settle()                             # SAVE preset 05
         self.assertEqual(c.ge_capture_error(),0);self.assertEqual(c.ge_store_preset(4),1)
         self.assertEqual(c.ge_preset_label(4),b'05 PRESET 05');self.assertEqual(c.ge_actual_revision(),before+1)  # only the earlier edit
-        r=self.record(4);n=L.RECORD_BYTES-4;self.assertEqual(r[:3],b'FP'+bytes([1 if L.N==6 else 3]));self.assertEqual(struct.unpack_from('<I',r,n)[0],zlib.crc32(r[:n]))
+        r=self.record(4);n=L.RECORD_BYTES-4;self.assertEqual(r[:3],b'FP'+bytes([1 if L.N==6 else 4]));self.assertEqual(struct.unpack_from('<I',r,n)[0],zlib.crc32(r[:n]))
         c.ge_queue_raw(1,0,2250);self.settle();self.assertNotEqual(self.chain(),saved)
         c.ge_reboot();self.settle();self.assertNotEqual(self.chain(),saved)  # power cycle: defaults again
         self.assertEqual(c.ge_store_preset(4),1)                             # ...but the preset is still stored
@@ -139,15 +135,9 @@ class FlashPresetTests(unittest.TestCase):
         self.assertEqual(names,['glb-0']+[L.PRESET_PREFIX+str(g) for g in sorted({i//L.RECORDS_PER_FILE for i in (0,1,14,15,59)})])   # one copy per group file, no leaks
     def test_pedal_save_waits_after_a_usb_write(self):
         c=self.lib;self.assertEqual(self.host([0x7e,0x07,*struct.pack('<I',0x15f000)])[2],1)
-        self.assertEqual(c.ge_flash_save(0),1);self.settle();self.assertEqual(c.ge_capture_error(),1);self.assertEqual(c.ge_store_preset(0),0)
-        c.ge_advance(2500);self.assertEqual(c.ge_flash_save(0),1);self.settle();self.assertEqual(c.ge_store_preset(0),1)
-    def test_packed_amp_files_are_used_before_legacy_files(self):
-        c=self.lib;old=B.pack_record('OLD',model(gain=1.2));new=B.pack_record('PACKED',model(gain=2.2))
-        ped=F.Pedal(lambda q:self.host(bytes(q)));ped.add(3,old,say=lambda *_:None)
-        c.ge_advance(3000);self.settle();self.assertEqual(c.ge_fcm_label(3),b'03 OLD')
-        data=bytearray(4000);data[3*400:4*400]=new;h=F.header(99,F.FIRM,'amp-0',bytes(data))
-        s=20;ped.erase(F.BASE+s*F.SECTOR);ped.program(F.BASE+s*F.SECTOR+64,bytes(data));ped.program(F.BASE+s*F.SECTOR,h[:60])
-        self.assertEqual(c.ge_fcm_label(3),b'03 PACKED');self.assertEqual(c.ge_fcm_label(4),b'04 DEFAULT')
+        self.assertEqual(c.ge_flash_save(0),1);c.ge_pump(20);self.assertEqual((c.ge_capture_error(),c.ge_store_preset(0),c.ge_ready()),(0,0,0))   # held, not refused
+        self.assertEqual(c.ge_flash_save(1),0)                                       # one save at a time
+        c.ge_advance(2500);self.settle();self.assertEqual((c.ge_capture_error(),c.ge_store_preset(0)),(0,1))
     def test_power_cut_at_every_flash_step_leaves_old_or_new_preset(self):
         c=self.lib;c.ge_queue_raw(1,0,1250);self.settle();self.assertEqual(c.ge_flash_save(0),1);self.settle()
         old=self.record(0);c.ge_queue_raw(1,0,2750);self.settle()
@@ -158,7 +148,7 @@ class FlashPresetTests(unittest.TestCase):
             for part in (0,4,60,2048):
                 c.ge_init();self.settle();c.ge_queue_raw(1,0,1250);self.settle();self.assertEqual(c.ge_flash_save(0),1);self.settle()
                 self.assertEqual(self.record(0),old)
-                c.ge_queue_raw(1,0,2750);self.settle();c.ge_flash_cut(cut,part);c.ge_flash_save(0);self.settle()
+                c.ge_queue_raw(1,0,2750);self.settle();c.ge_flash_cut(cut,part);c.ge_flash_save(0);c.ge_pump(100)
                 c.ge_flash_cut(0,0);c.ge_reboot();self.settle()
                 r=self.record(0);self.assertIn(r,(old,new),(cut,part));seen.add(r==new)
                 self.assertEqual(c.ge_flash_save(1),1);self.settle();self.assertEqual(c.ge_store_preset(1),1)   # store still writable
@@ -167,7 +157,7 @@ class FlashPresetTests(unittest.TestCase):
         c=self.lib;self.assertEqual(c.ge_flash_save(0),1);self.settle()
         c.ge_flash_cut(0,0);c.ge_queue_raw(1,0,2750);self.settle();c.ge_flash_save(0);self.settle();ops=c.ge_flash_ops()
         c.ge_init();self.settle();self.assertEqual(c.ge_flash_save(0),1);self.settle()
-        c.ge_queue_raw(1,0,2750);self.settle();c.ge_flash_cut(ops,0);c.ge_flash_save(0);self.settle();c.ge_flash_cut(0,0)   # cut exactly at the old-copy erase
+        c.ge_queue_raw(1,0,2750);self.settle();c.ge_flash_cut(ops,0);c.ge_flash_save(0);c.ge_pump(100);c.ge_flash_cut(0,0)   # cut exactly at the old-copy erase
         ped=F.Pedal(lambda q:self.host(bytes(q)))
         self.assertEqual(len([f for f in ped.files() if f['name']==PST0]),2)          # two copies after the cut
         c.ge_reboot();self.settle();self.assertEqual(c.ge_flash_save(0),1);self.settle()

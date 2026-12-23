@@ -16,11 +16,11 @@ from host import build
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import frost_layout as L
 
-FS=44100
+FS=48000
 EMPTY=255
 (TS,BD2,KLON,BB,OCD,DS1,RAT,DISTPLUS,DD3,DM2,RV6,SPRING,PH90,CE2,MISTRESS,M117,VIBE,VB2,TR2,POG,
  DYNA,COMPPLUS,GE9,NS2)=range(9,33)
-FCM=33   # EXPERIMENTAL AMP (Frost Capture Model)
+NAM=33   # native NAM
 DRIVES=(TS,BD2,KLON,BB,OCD,DS1,RAT,DISTPLUS)
 
 def rms(x):return math.sqrt(sum(v*v for v in x)/max(1,len(x)))
@@ -77,7 +77,7 @@ class LibraryTests(unittest.TestCase):
                 PH90:3,CE2:4,   # CE2 +MIX (2026-12-11), +INSTR; PH90 +INSTR
                 MISTRESS:5,M117:5,VIBE:5,VB2:5,   # +INSTR (BASS mode)
                 TR2:3,POG:3,DYNA:3,COMPPLUS:5,   # DYNA +INSTR
-                GE9:10,NS2:3,FCM:7}   # 9-slot work: NAM +QUALITY
+                GE9:10,NS2:3,NAM:9}   # NAM: MODEL, GAIN, LEVEL, tone, the cab's volume and cuts
         self.assertEqual({t:c.lib_parameter_count(t) for t in counts},counts)
         for t in counts:
             names=[c.lib_parameter_name(t,p) for p in range(counts[t])]
@@ -90,7 +90,7 @@ class LibraryTests(unittest.TestCase):
     def test_workspace_classes_and_categories(self):
         c=self.c
         self.assertEqual({t for t in range(52) if c.lib_workspace(t)==2},{5,DD3,DM2,42})
-        self.assertEqual({t for t in range(52) if c.lib_workspace(t)==3},{6,7,CE2,MISTRESS,M117,VB2,POG,FCM,34})
+        self.assertEqual({t for t in range(52) if c.lib_workspace(t)==3},{6,7,CE2,MISTRESS,M117,VB2,POG,34})
         self.assertEqual({t for t in range(52) if c.lib_workspace(t)==4},{8,RV6,SPRING})
         self.assertEqual([c.lib_category(t) for t in DRIVES],[0]*5+[1]*3)
         self.assertEqual([c.lib_category(t) for t in (DD3,DM2,RV6,SPRING,PH90,POG,DYNA,NS2,0,3,34)],[2,2,3,3,4,8,5,5,6,6,8])
@@ -146,23 +146,23 @@ class LibraryTests(unittest.TestCase):
                 self.assertAlmostEqual(measured,db,delta=.25,msg=(band,db))
         y=self.render(GE9,sine(1000,8192,.1),{9:-6.})[4096:]
         self.assertAlmostEqual(20*math.log10(tone_amp(y,1000)/.1),-6.,delta=.05)
-        flat=self.render(GE9,sine(1000,8192,.1))[4096:]
-        self.assertAlmostEqual(tone_amp(flat,1000),.1,delta=1e-4) # all bands at 0 dB: transparent
+        x=sine(1000,8192,.1);flat=self.render(GE9,x)
+        self.assertLess(max(abs(a-b) for a,b in zip(flat,x)),1e-6) # all bands at 0 dB: transparent
         far=self.render(GE9,sine(6400,8192,.1),{0:15.})[4096:] # 100 Hz boost leaves 6.4 kHz alone
         self.assertAlmostEqual(20*math.log10(tone_amp(far,6400)/.1),0.,delta=.2)
     def test_dyna_comp_envelope_attack_release_and_sensitivity(self):
-        burst=[(.5 if 4410<=i<26460 else .02)*math.sin(2*math.pi*440*i/FS) for i in range(44100)]
+        burst=[(.5 if 4800<=i<28800 else .02)*math.sin(2*math.pi*440*i/FS) for i in range(48000)]
         y=self.render(DYNA,burst,{1:80.})
         env=lambda a,b:rms(y[a:b])
-        onset=env(4410,4410+88);settled=env(13000,14000)
+        onset=env(4800,4800+88);settled=env(13000,14000)
         self.assertGreater(onset,settled*1.3) # fast attack overshoot then squash
-        after=env(26460+441,26460+882);late=env(40000,41000)
+        after=env(28800+441,28800+882);late=env(40000,41000)
         self.assertLess(after,late) # slow release: quiet tail recovers gain over ~0.5 s
-        x=pluck(22050);soft=self.render(DYNA,x,{1:10.});hard=self.render(DYNA,x,{1:90.})
+        x=pluck(24000);soft=self.render(DYNA,x,{1:10.});hard=self.render(DYNA,x,{1:90.})
         crest=lambda y:max(map(abs,y[882:]))/rms(y[882:]) # after the attack transient
         self.assertLess(crest(hard),crest(soft))
     def test_comp_plus_blend_tone_and_pickup(self):
-        x=pluck(22050)
+        x=pluck(24000)
         dry=self.render(COMPPLUS,x,{2:0.,1:50.});self.assertLess(max(abs(a-b) for a,b in zip(dry,x)),1e-3) # blend 0 = dry at unity
         dark=self.render(COMPPLUS,x,{2:100.,3:0.});bright=self.render(COMPPLUS,x,{2:100.,3:100.})
         self.assertGreater(brightness(bright),brightness(dark)*1.1)
@@ -177,13 +177,13 @@ class LibraryTests(unittest.TestCase):
         single,humbkr,bass=h3(0.),h3(1.),h3(2.)
         self.assertLess(bass,.5*single,(single,humbkr,bass));self.assertLess(bass,.8*humbkr,(single,humbkr,bass))
     def test_ns2_threshold_decay_hysteresis_and_mute(self):
-        noise=[.0005*math.sin(i*1.3) for i in range(22050)]
-        played=[.3*math.sin(2*math.pi*196*i/FS) for i in range(22050)]
+        noise=[.0005*math.sin(i*1.3) for i in range(24000)]
+        played=[.3*math.sin(2*math.pi*196*i/FS) for i in range(24000)]
         y=self.render(NS2,played+noise,{0:50.,1:20.})
         self.assertGreater(rms(y[4000:20000]),.2) # playing passes
         self.assertLess(rms(y[-4000:]),.0005*.03) # >30 dB suppression of the noise floor
         fast=self.render(NS2,played+noise,{0:50.,1:0.});slow=self.render(NS2,played+noise,{0:50.,1:100.})
-        self.assertGreater(rms(slow[22050:22050+4410]),rms(fast[22050:22050+4410]))
+        self.assertGreater(rms(slow[24000:24000+4800]),rms(fast[24000:24000+4800]))
         muted=self.render(NS2,played,{2:1.})
         self.assertLess(max(map(abs,muted[2048:])),1e-4) # mute: -70 dB once the enable crossfade settles
     # ---------------- delays ----------------
@@ -196,39 +196,39 @@ class LibraryTests(unittest.TestCase):
     def test_dd3_time_feedback_and_800ms(self):
         for ms in (13.,320.,800.):
             x=[0.]*3000+[1.]+[0.]*80000
-            y=self.render(DD3,x,{2:ms,1:50.,0:100.},settle=44100)
+            y=self.render(DD3,x,{2:ms,1:50.,0:100.},settle=48000)
             peaks=self.impulse_times(y[3001:],.05)
-            self.assertAlmostEqual(peaks[0],ms*44.1+4,delta=3,msg=ms)   # +4: half-rate echo path (0.09 ms)
+            self.assertAlmostEqual(peaks[0],ms*48.0+4,delta=3,msg=ms)   # +4: half-rate echo path (0.09 ms)
         # F.BACK 50 -> each repeat at 0.97*0.5 of the previous (500 Hz burst, in band).
-        burst=[.3*math.sin(2*math.pi*500*i/FS) if i<882 else 0. for i in range(44100)]
-        y=self.render(DD3,burst,{2:320.,1:50.,0:100.},settle=44100);d=round(320*44.1)
+        burst=[.3*math.sin(2*math.pi*500*i/FS) if i<882 else 0. for i in range(48000)]
+        y=self.render(DD3,burst,{2:320.,1:50.,0:100.},settle=48000);d=round(320*48.0)
         e1=rms(y[d+100:d+800]);e2=rms(y[2*d+100:2*d+800])
         self.assertAlmostEqual(e2/e1,.485,delta=.03)
     def test_dd3_hold_loops_and_releases(self):
-        self.chain([DD3],params={0:{2:200.,0:100.,1:0.}});self.run_([0.]*44100)
+        self.chain([DD3],params={0:{2:200.,0:100.,1:0.}});self.run_([0.]*48000)
         burst=[.3*math.sin(i*.05) if i<4000 else 0. for i in range(9000)];self.run_(burst)
         self.assertEqual(self.c.lib_set(0,0,3,1.),1)
-        y=self.run_([0.]*44100)
+        y=self.run_([0.]*48000)
         # The frozen 200 ms window keeps repeating with no feedback decay.
-        a=rms(y[8820:17640]);b=rms(y[35280:44100])
+        a=rms(y[9600:19200]);b=rms(y[38400:48000])
         self.assertGreater(a,.01);self.assertAlmostEqual(a,b,delta=a*.05)
         self.assertEqual(self.c.lib_set(0,0,3,0.),1)
-        y=self.run_([0.]*44100);self.assertLess(rms(y[-8820:]),1e-6) # feedback 0: echoes end
+        y=self.run_([0.]*48000);self.assertLess(rms(y[-9600:]),1e-6) # feedback 0: echoes end
     def test_dm2_range_and_darker_long_repeats(self):
         for ms in (20.,300.):
             x=[0.]*3000+[1.]+[0.]*30000
-            y=self.render(DM2,x,{0:ms,1:100.,2:0.},settle=44100)
-            self.assertAlmostEqual(self.impulse_times(y[3001:],.01)[0],ms*44.1,delta=25) # +/-0.15% clock wobble
+            y=self.render(DM2,x,{0:ms,1:100.,2:0.},settle=48000)
+            self.assertAlmostEqual(self.impulse_times(y[3001:],.01)[0],ms*48.0,delta=25) # +/-0.15% clock wobble
         self.chain([DM2]);self.assertEqual(self.c.lib_set(0,0,0,301.),0);self.assertEqual(self.c.lib_set(0,0,0,19.),0)
         noise=[((i*1103515245+12345)%65536/32768.-1.)*.2 for i in range(40000)]
-        short=self.render(DM2,noise,{0:40.,1:100.,2:0.},settle=44100);long=self.render(DM2,noise,{0:280.,1:100.,2:0.},settle=44100)
+        short=self.render(DM2,noise,{0:40.,1:100.,2:0.},settle=48000);long=self.render(DM2,noise,{0:280.,1:100.,2:0.},settle=48000)
         wet=lambda y:[a-b for a,b in zip(y,noise[-len(y):])]
         self.assertLess(brightness(wet(long)[20000:]),brightness(wet(short)[20000:]))
-        y=self.render(DM2,[0.]*1000+[.5]+[0.]*88200,{0:150.,1:100.,2:100.}) # INTENS past unity stays bounded
+        y=self.render(DM2,[0.]*1000+[.5]+[0.]*96000,{0:150.,1:100.,2:100.}) # INTENS past unity stays bounded
         self.assertTrue(all(math.isfinite(v) and abs(v)<8 for v in y))
     # ---------------- modulation ----------------
     def test_tremolo_rate_wave_and_depth(self):
-        x=[.3]*44100
+        x=[.3]*48000
         tri=self.render(TR2,x,{0:4.,1:0.,2:100.});sq=self.render(TR2,x,{0:4.,1:100.,2:100.})
         crossings=sum(1 for i in range(1,len(tri)) if (tri[i]-.15)*(tri[i-1]-.15)<0)
         self.assertAlmostEqual(crossings/2,4*len(tri)/FS,delta=1)
@@ -236,7 +236,7 @@ class LibraryTests(unittest.TestCase):
         self.assertGreater(near(sq),near(tri)+.3) # square sits at its extremes
         self.assertAlmostEqual(min(self.render(TR2,x,{2:0.})),.3,places=4)
     def test_phase90_voices_sweep_and_univibe_modes(self):
-        x=pluck(22050)
+        x=pluck(24000)
         script=self.render(PH90,x,{1:0.});block=self.render(PH90,x,{1:1.})
         self.assertLess(corr(script,block),.999)
         chorus=self.render(VIBE,x,{2:0.});vib=self.render(VIBE,x,{2:1.})
@@ -250,7 +250,7 @@ class LibraryTests(unittest.TestCase):
             y=self.render(CE2,x,{1:50.,2:mix});db=20*math.log10(rms(y[FS//2:])/rms(x[FS//2:]))
             self.assertLess(abs(db),1.2,(mix,db))
     def test_mistress_filter_matrix_is_static_and_range_moves_it(self):
-        noise=[((i*1103515245+12345)%65536/32768.-1.)*.2 for i in range(44100)]
+        noise=[((i*1103515245+12345)%65536/32768.-1.)*.2 for i in range(48000)]
         a=self.render(MISTRESS,noise,{3:1.,1:20.,0:2.});b=self.render(MISTRESS,noise,{3:1.,1:80.,0:2.})
         self.assertLess(corr(a,b),.995)
         # Matrix stops the LFO: rate has no effect.
@@ -258,13 +258,13 @@ class LibraryTests(unittest.TestCase):
         d=self.render(MISTRESS,noise,{3:0.,1:20.,0:2.});self.assertNotEqual(a,d)
     def test_vb2_rise_and_wet_only_vibrato(self):
         self.chain([VB2],enable=False,params={0:{0:5.,1:100.,2:2000.}})
-        tone=sine(440,44100*3,.3);self.run_(tone[:4410])
-        self.assertEqual(self.c.lib_enable(0,0,1),1);y=self.run_(tone[4410:])
+        tone=sine(440,48000*3,.3);self.run_(tone[:4800])
+        self.assertEqual(self.c.lib_enable(0,0,1),1);y=self.run_(tone[4800:])
         def wobble(seg):
             # instantaneous period variation via zero-crossing spacing
             z=[i for i in range(1,len(seg)) if seg[i-1]<0<=seg[i]];d=[b-a for a,b in zip(z,z[1:])]
             return max(d)-min(d)
-        self.assertLess(wobble(y[441:8820]),wobble(y[100000:110000])) # depth rises after engage
+        self.assertLess(wobble(y[441:9600]),wobble(y[100000:110000])) # depth rises after engage
         self.assertGreater(wobble(y[100000:110000]),2)
     def test_m117_and_ce2_lfo_phase_continuity(self):
         for t,rate_p in ((M117,2),(CE2,0),(PH90,0),(TR2,0)):
@@ -302,15 +302,15 @@ class LibraryTests(unittest.TestCase):
                 self.assertEqual(self.c.lib_drive_reset_reuse(old,new),-1,(old,new))
 
     def test_rv6_modes_decay_tails_and_stability(self):
-        impulse=[0.]*1000+[1.]+[0.]*(44100*2)
+        impulse=[0.]*1000+[1.]+[0.]*(48000*2)
         tails={}
         for mode in range(4):
             short=self.render(RV6,impulse,{3:float(mode),2:10.,0:100.});long=self.render(RV6,impulse,{3:float(mode),2:90.,0:100.})
-            self.assertGreater(rms(long[44100:66150]),rms(short[44100:66150]),mode)
+            self.assertGreater(rms(long[48000:72000]),rms(short[48000:72000]),mode)
             tails[mode]=long
         for a in range(4):
             for b in range(a+1,4):self.assertLess(corr(tails[a][1001:20000],tails[b][1001:20000]),.9,(a,b))
-        loud=[.8*math.sin(i*.3) for i in range(44100*4)]
+        loud=[.8*math.sin(i*.3) for i in range(48000*4)]
         for mode in range(4):
             y=self.render(RV6,loud,{3:float(mode),2:100.,0:100.,1:100.})
             self.assertTrue(all(math.isfinite(v) and abs(v)<=8 for v in y),mode)
@@ -320,7 +320,7 @@ class LibraryTests(unittest.TestCase):
         self.run_([.5]+[0.]*4000);self.assertEqual(self.c.lib_set(0,0,3,0.),1)
         self.assertLess(max(map(abs,self.run_([0.]*4096)[64:])),1e-9)
     def test_spring_dispersion_drip_and_controls(self):
-        impulse=[0.]*1000+[1.]+[0.]*44100
+        impulse=[0.]*1000+[1.]+[0.]*48000
         y=self.render(SPRING,impulse,{1:100.,0:40.})
         wet=y[1001:]
         # Each spring echo arrives as a chirp: high-pass and low-pass parts of the
@@ -328,20 +328,20 @@ class LibraryTests(unittest.TestCase):
         seg=wet[1300:3500];hp=[seg[i]-seg[i-1] for i in range(1,len(seg))];lp=[sum(seg[max(0,i-24):i+1]) for i in range(len(seg))]
         ph=max(range(len(hp)),key=lambda i:abs(hp[i]));pl=max(range(len(lp)),key=lambda i:abs(lp[i]))
         self.assertGreater(abs(ph-pl),20)
-        dark=self.render(SPRING,pluck(22050),{1:100.,2:0.});bright=self.render(SPRING,pluck(22050),{1:100.,2:100.})
+        dark=self.render(SPRING,pluck(24000),{1:100.,2:0.});bright=self.render(SPRING,pluck(24000),{1:100.,2:100.})
         self.assertGreater(brightness(bright),brightness(dark))
-        hot=self.render(SPRING,[2.*math.sin(i*.2) for i in range(88200)],{0:100.,1:100.})
+        hot=self.render(SPRING,[2.*math.sin(i*.2) for i in range(96000)],{0:100.,1:100.})
         self.assertTrue(all(math.isfinite(v) and abs(v)<=8 for v in hot))
     # ---------------- octave ----------------
     def test_pog_octaves_polyphony_latency(self):
         def short(y,f):return sum(tone_amp(y[i:i+441],f) for i in range(0,len(y)-441,441))/((len(y)-441)//441)
         def dominant(y,candidates):return max(candidates,key=lambda f:short(y,f))
-        up=self.render(POG,sine(220,22050,.3),{0:0.,1:0.,2:100.})[8820:]
+        up=self.render(POG,sine(220,24000,.3),{0:0.,1:0.,2:100.})[9600:]
         self.assertEqual(dominant(up,(110,220,440,660)),440)
-        down=self.render(POG,sine(220,22050,.3),{0:0.,1:100.,2:0.})[8820:]
+        down=self.render(POG,sine(220,24000,.3),{0:0.,1:100.,2:0.})[9600:]
         self.assertEqual(dominant(down,(110,220,440)),110)
-        chord=[a+b for a,b in zip(sine(220,22050,.2),sine(330,22050,.2))]
-        poly=self.render(POG,chord,{0:0.,1:0.,2:100.})[8820:]
+        chord=[a+b for a,b in zip(sine(220,24000,.2),sine(330,24000,.2))]
+        poly=self.render(POG,chord,{0:0.,1:0.,2:100.})[9600:]
         for f in (440,660):self.assertGreater(short(poly,f),2*short(poly,550),f) # both notes shifted
         dry=self.render(POG,sine(220,8192,.3),{0:100.,1:0.,2:0.});self.assertLess(max(abs(a-b) for a,b in zip(dry,sine(220,8192,.3))),1e-4)
         # Artifact floor: energy outside the target partial (documented, not hidden).
@@ -381,10 +381,11 @@ class LibraryTests(unittest.TestCase):
         every model; guarded output must equal the per-sample reference."""
         x=pluck(4096);order=(ct.c_uint*L.N)(*range(L.N))
         for t in range(9,34):
+            slots=(0,1,2,EMPTY if t==NAM else 3,t,EMPTY)       # one cabinet in a chain, and the NAM has it
             outs=[]
             for reference in (False,True):
                 self.chain([0,1,2,3,EMPTY,EMPTY]);self.run_(x[:640],reference=reference)
-                route=(ct.c_uint*L.N)(*L.slots(0,1,2,3,t,EMPTY));self.assertEqual(self.c.lib_route(0,route,order,6),1)
+                route=(ct.c_uint*L.N)(*L.slots(*slots));self.assertEqual(self.c.lib_route(0,route,order,6),1)
                 y=self.run_(x[640:640+512],reference=reference);self.assertEqual(self.c.lib_transition(0),0)
                 self.assertEqual(self.c.lib_enable(0,4,1),1);y+=self.run_(x[1152:],reference=reference)
                 outs.append(y)

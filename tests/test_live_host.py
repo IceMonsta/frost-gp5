@@ -133,5 +133,7 @@ class LiveHostTests(unittest.TestCase):
         self.assertEqual(self.host([0x7e,0x1a,3,L.IR_SLOTS+1]),b'\x7e\x1a\x00')
         self.assertEqual(self.host([0x7e,0x1a,3,1]),b'\x7e\x1a\x01')
         self.c.ge_pump(2)
-        self.assertEqual(self.host([0x7e,0x1a,3,2]),b'\x7e\x1a\x00')
+        self.assertEqual(self.host([0x7e,0x1a,3,2]),b'\x7e\x1a\x01')          # the controller plays the cabinet: nothing to wait for
+        self.assertEqual(self.host([0x7e,0x20,5,*b'BUSY'])[2],1)
+        self.assertEqual(self.host([0x7e,0x1a,3,1]),b'\x7e\x1a\x00')          # a save is running
 if __name__=='__main__':unittest.main()

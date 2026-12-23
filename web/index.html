@@ -201,7 +201,7 @@
         <button class="btn" id="models-tab-amps" aria-pressed="true" aria-controls="models-amps">Amp models</button>
         <button class="btn" id="models-tab-cabs" aria-pressed="false" aria-controls="models-cabs">Cabinet IRs</button>
       </div>
-      <p class="hint">Drop .nam, .fcm or cabinet .wav files anywhere on this page to add them; several .nam captures are converted one by one. Files stay on your computer.</p>
+      <p class="hint" id="models-hint">Drop .nam, .fcm or cabinet .wav files anywhere on this page to add them; several .nam captures are converted one by one. Files stay on your computer.</p>
       <section id="models-amps" class="model-pane" aria-labelledby="models-tab-amps">
         <div class="library-toolbar">
           <label class="search"><span class="sr">Search amp models</span><input id="amp-search" type="search" placeholder="Search by name or number" autocomplete="off"></label>
@@ -258,6 +258,7 @@
           <ul id="amp-list" class="library"></ul>
         </div>
       </section>
+      <section id="models-native" class="model-pane" aria-labelledby="models-tab-amps" hidden></section>
       <section id="models-cabs" class="model-pane" aria-labelledby="models-tab-cabs" hidden>
         <div class="library-toolbar">
           <label class="search"><span class="sr">Search cabinet IRs</span><input id="cab-search" type="search" placeholder="Search by name or number" autocomplete="off"></label>

@@ -80,5 +80,18 @@ class CatalogSizesTest(unittest.TestCase):
                     self.assertNotIn('code', effect)   # resident code takes nothing of the pool
 
 
+class NativeCatalogSizesTest(CatalogSizesTest):
+    """The same for the experimental 48 kHz build: web/effects-48k.json and tools/overlay_bytes_48k.json."""
+    def setUp(self):
+        super().setUp()
+        catalog = json.loads((ROOT / 'web/effects-48k.json').read_text(encoding='utf-8'))
+        self.assertEqual(catalog['rate'], 48000)   # web/live.js tells the two catalogs apart by it
+        self.regular, self.catalog = self.catalog, catalog['effects']
+        self.sizes = json.loads((ROOT / 'tools/overlay_bytes_48k.json').read_text(encoding='utf-8'))
+
+    def test_both_builds_have_the_same_effects(self):
+        self.assertEqual(set(self.catalog), set(self.regular), 'run tools/export_effects.py')
+
+
 if __name__ == '__main__':
     unittest.main()

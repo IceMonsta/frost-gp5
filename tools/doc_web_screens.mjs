@@ -10,6 +10,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 // The stand-in Web MIDI: one GP-5 port pair; each request goes to the script's server (POST /q), the reply comes
 // back as a MIDI message, framed like the pedal's (web/pedal.js buildSysex / parseSysex).
 const MIDI = `(() => {
+  localStorage.setItem('frost.telemetry', 'off');   // no usage question over the page, and nothing sent
   const listeners = new Set();
   const inp = { id: 'in', name: 'GP-5 Open FW', state: 'connected', onmidimessage: null,
     addEventListener: (t, f) => listeners.add(f), removeEventListener: (t, f) => listeners.delete(f) };
@@ -93,17 +94,8 @@ const visible = id => `(e => e && !e.hidden && e.offsetParent)(document.getEleme
   await sleep(5000);   // the "Connected" notice fades
   await p.shot('live-editor');
   await p.eval('location.hash = "#models"');
-  await p.until('document.body.innerText.includes("CLEAN CAPTURE")', 'the amp models');
-  await sleep(800);
-  await p.shot('nams-irs');
-  await p.click(byText('button', 'Rename'));
-  const dialog = '[...document.querySelectorAll("dialog[open], [role=dialog]")].find(e => e.open || e.offsetParent)';
-  await p.until(dialog, 'the Rename dialog');
-  await sleep(600);
-  const box = await p.eval(`(r => ({ x: r.x, y: r.y, width: r.width, height: r.height }))((${dialog}).getBoundingClientRect())`);
-  const pad = 16;
-  await p.shot('rename', { x: Math.max(0, box.x - pad), y: Math.max(0, box.y - pad), width: box.width + 2 * pad, height: box.height + 2 * pad });
-  await p.click(byText('button', 'Cancel'));
+  // website-nams-irs.webp and website-rename.webp show regular Frost's amp models: its firmware is not in this source
+  await p.until(byText('button', 'Cabinet IRs'), 'the cabinet tab');
   await p.click(byText('button', 'Cabinet IRs'));
   await p.until('document.body.innerText.includes("GREENBACK 412")', 'the cabinets');
   await sleep(800);

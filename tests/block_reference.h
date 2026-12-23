@@ -16,7 +16,8 @@
 #include "../effects/cali_eq/cali_eq.h"
 #include "../effects/common/frost_bass.h"
 #include "../engine/metadata.h"
-#define MS(x) ((x)*44.1f)
+#undef MS   /* modulators.c has its own, by sample rate */
+#define MS(x) ((x)*48.0f)
 static float ref_phase90_sample(FrostPhase90 *s,float x,const float *p)
 {
     float y,c;unsigned i;
@@ -33,7 +34,7 @@ static float ref_tr2_sample(FrostTR2 *s,float x,const float *p)
 {
     float w=p[1]*0.01f,v=frost_clampf(frost_triangle01(s->phase)*(1.0f+30.0f*w*w),-1.0f,1.0f);
     float target=1.0f-p[2]*0.01f*(0.5f-0.5f*v);
-    s->gain+=(target-s->gain)*0.032f;
+    s->gain+=(target-s->gain)*0.0294386683f;
     s->phase=frost_phase_advance(s->phase,p[0]);
     return x*s->gain;
 }
@@ -81,7 +82,7 @@ static float ref_m117_sample(FrostModState *s,float x,const float *p)
 static float ref_vb2_sample(FrostModState *s,float x,const float *p)
 {
     float wet,depth;
-    if(p[FROST_PARAMETERS]>0.5f){s->rise+=1.0f/(p[2]*44.1f);if(s->rise>1.0f)s->rise=1.0f;}
+    if(p[FROST_PARAMETERS]>0.5f){s->rise+=1.0f/(p[2]*48.0f);if(s->rise>1.0f)s->rise=1.0f;}
     else s->rise=0.0f;
     depth=p[1]*0.01f*s->rise;
     wet=ref_bbd_filter(s,ref_ring_read(s,MS(3.0f+2.5f*depth*frost_sin01(s->phase))),7500.0f);
@@ -92,21 +93,21 @@ static float ref_rotary_sample(FrostRotary *s,float x,const float *p)
 {
     float fast=p[0]>0.5f?1.0f:0.0f,depth=p[1]*0.01f,bal=p[2]*0.01f;
     float lo,hi,sh,sd,d,f,a,b,wh,wd;unsigned i,j,k;
-    s->horn_rate+=(0.8f+6.0f*fast-s->horn_rate)*0.0000378f;
-    s->drum_rate+=(0.67f+5.23f*fast-s->drum_rate)*0.0000091f;
+    s->horn_rate+=(0.8f+6.0f*fast-s->horn_rate)*3.472875e-05f;
+    s->drum_rate+=(0.67f+5.23f*fast-s->drum_rate)*8.360625e-06f;
     s->horn_phase=frost_phase_advance(s->horn_phase,s->horn_rate);
     s->drum_phase=frost_phase_advance(s->drum_phase,s->drum_rate);
     sh=frost_sin01(s->horn_phase);sd=frost_sin01(s->drum_phase);
-    lo=frost_lp(&s->split,x,0.10231837f);                  /* frost_onepole(800) */
+    lo=frost_lp(&s->split,x,0.0947930501f);                  /* frost_onepole(800) */
     hi=x-lo;
     s->line[s->pos]=hi;
-    d=6.0f+5.0f*depth*sh;                                   /* 1..11 samples (~0.25 ms swing) */
+    d=6.53061224f+5.44217687f*depth*sh;                                 /* 1..11 samples (~0.25 ms swing) */
     i=(unsigned)d;f=d-(float)i;
     j=(s->pos+FROST_ROTARY_LINE-i)&(FROST_ROTARY_LINE-1u);k=(j+FROST_ROTARY_LINE-1u)&(FROST_ROTARY_LINE-1u);
     a=s->line[j];b=s->line[k];
     s->pos=(s->pos+1u)&(FROST_ROTARY_LINE-1u);
     hi=(a+f*(b-a))*(1.0f-0.45f*depth*(0.5f+0.5f*sh));
-    hi=frost_lp(&s->tone,hi,0.46087434f);                  /* frost_onepole(6000): horn top roll-off */
+    hi=frost_lp(&s->tone,hi,0.439900846f);                  /* frost_onepole(6000): horn top roll-off */
     lo*=1.0f-0.30f*depth*(0.5f+0.5f*sd);
     wh=bal*2.0f;if(wh>1.0f)wh=1.0f;wd=(1.0f-bal)*2.0f;if(wd>1.0f)wd=1.0f;
     return (wd*lo+wh*hi)*frost_level(p[3]);
@@ -121,16 +122,16 @@ static float ref_harmtrem_sample(FrostHarmTrem *s,float x,const float *p)
 {
     float lfo=frost_sin01(s->phase),dep=p[1]*0.01f,lo,hi;
     s->phase=frost_phase_advance(s->phase,p[0]);
-    s->gl+=(1.0f-dep*(0.5f+0.5f*lfo)-s->gl)*0.032f;
-    s->gh+=(1.0f-dep*(0.5f-0.5f*lfo)-s->gh)*0.032f;
-    lo=frost_lp(&s->lo2,frost_lp(&s->lo1,x,0.08475976f),0.08475976f);   /* frost_onepole(650) twice */
+    s->gl+=(1.0f-dep*(0.5f+0.5f*lfo)-s->gl)*0.0294386683f;
+    s->gh+=(1.0f-dep*(0.5f-0.5f*lfo)-s->gh)*0.0294386683f;
+    lo=frost_lp(&s->lo2,frost_lp(&s->lo1,x,0.0784130429f),0.0784130429f);   /* frost_onepole(650) twice */
     hi=x-lo;
     return (lo*s->gl+hi*s->gh)*1.25f*frost_level(p[2]);
 }
 static float ref_swell_sample(FrostSwell *s,float x,const float *p)
 {
     float a=frost_absf(x),th=frost_db_to_gain(-30.0f-0.3f*p[1]);
-    s->env+=(a-s->env)*(a>s->env?0.0222f:0.00038f);          /* ~1 ms attack, ~60 ms release */
+    s->env+=(a-s->env)*(a>s->env?0.0204147938f:0.00034913039f);          /* ~1 ms attack, ~60 ms release */
     if(s->env<0.5f*th)s->gain=0.0f;
     else if(s->gain<1.0f){s->gain+=1000.0f/(FROST_FS*p[0]);if(s->gain>1.0f)s->gain=1.0f;}
     return x*s->gain*s->gain*frost_level(p[2]);
@@ -220,11 +221,11 @@ static float ref_sd1_sample(FrostDrive2 *s,float x,const float *p)
 }
 /* CALI EQ as it was before its block entry (2026-12-19, 940258e), INSTR included. */
 static const float ref_cali_k[5][2]={
-    {-0.999935043f,0.986788932f},{-0.999415435f,0.960879042f},{-0.994296233f,0.882497131f},
-    {-0.951276412f,0.687873287f},{-0.589512890f,0.241355240f}};
+    {-0.999945169f,0.987855841f},{-0.99950656f,0.964001138f},{-0.995184727f,0.891547185f},
+    {-0.958819735f,0.709988045f},{-0.649448048f,0.289067994f}};
 static const float ref_cali_k_bass[5][2]={
-    {-0.999974626f,0.991722653f},{-0.999841415f,0.979433688f},{-0.99837649f,0.935623013f},
-    {-0.989867473f,0.846195442f},{-0.841953084f,0.486674132f}};
+    {-0.999978582f,0.992392636f},{-0.999866138f,0.981089006f},{-0.998629535f,0.940701858f},
+    {-0.991444861f,0.857851129f},{-0.866025404f,0.520538674f}};
 static float ref_cali_eq_sample(FrostCaliEq *s,float x,const float *p)
 {
     unsigned i;const float (*kt)[2]=frost_bass_on(p[FROST_CALI_EQ_BANDS+1])?ref_cali_k_bass:ref_cali_k;

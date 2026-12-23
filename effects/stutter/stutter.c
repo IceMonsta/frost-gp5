@@ -3,8 +3,8 @@
 #include "../../engine/hot_code.h"
 #include "../../engine/overlay_far_on.h"
 
-#define ST_EDGE (1.0f/132.0f)          /* HOLD on / off: 3 ms */
-#define ST_RAMP (1.0f/(1.2f*44100.0f)) /* MODE RAMP: 1.2 s */
+#define ST_EDGE (1.0f/144.0f)          /* HOLD on / off: 3 ms */
+#define ST_RAMP (1.0f/(1.2f*FROST_FS)) /* MODE RAMP: 1.2 s */
 
 void frost_stutter_reset(FrostStutter *s){s->phase=s->ramp=s->g=0.0f;s->env=1.0f;s->armed=0u;}
 
@@ -12,9 +12,9 @@ FROST_HOT FROST_NOINLINE FROST_OVL(stutter) void frost_stutter_block(void *state
 {
     FrostStutter *s=(FrostStutter *)state;unsigned i;
     const unsigned hold=p[0]>=0.5f,mode=(unsigned)(p[4]+0.5f);
-    const float inc=2.0f*frost_exp2(frost_clampf(p[1],0.0f,100.0f)*0.04f)*(1.0f/44100.0f),   /* RATE: 2 .. 32 Hz */
+    const float inc=2.0f*frost_exp2(frost_clampf(p[1],0.0f,100.0f)*0.04f)*(1.0f/FROST_FS),   /* RATE: 2 .. 32 Hz */
         duty=frost_clampf(p[2],0.0f,100.0f)*0.01f,
-        step=1.0f/(22.05f+6.3945f*frost_clampf(p[3],0.0f,100.0f)),                             /* SLEW: 0.5 .. 15 ms */
+        step=1.0f/(FROST_HALF_KHZ+6.96f*frost_clampf(p[3],0.0f,100.0f)),                             /* SLEW: 0.5 .. 15 ms */
         m0=mode==1u?0.5f:mode==2u?2.0f:1.0f,dm=(mode==1u?2.5f:mode==2u?0.35f:1.0f)-m0;
     float phase=s->phase,ramp=s->ramp,env=s->env,g=s->g;
     unsigned armed=s->armed|!hold,on=hold&&armed;

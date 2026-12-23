@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(ROOT/'tools'),str(ROOT/'tests')]
 from host import build
-FS=44100
+FS=48000
 def guitar(f,secs=3.,a=.3,tau=2.,n_h=8):
     """A plucked-string stand-in: harmonics 1/h, decaying with time constant tau."""
     w=[2*math.pi*f*h/FS for h in range(1,n_h+1)]

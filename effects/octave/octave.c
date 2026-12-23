@@ -40,35 +40,6 @@ void frost_octave_reset(FrostOctave *s)
     frost_ps_zero(&s->in,sizeof *s-offsetof(FrostOctave,in));
     s->up.d=s->up.d_old=FROST_OCT_UP_START;s->down.d=s->down.d_old=FROST_OCT_SUB_MIN;
 }
-#ifdef FROST_FCM_BENCH
-/* EXPERIMENTAL FCM timing candidate (IIR engine): the POG slot runs the
- * Frost Capture Model from effects/fcm/fcm_iir with a baked model
- * (effects/fcm/model_bank.h, generated, private). frost_octave_reset() above
- * is unchanged; it zeroes ring->position/valid, which marks the FCM state for
- * lazy setup. The FCM state (about 2.2 KB) lives in the POG slot's own
- * modulation workspace (line storage). Per-sample entry with 64-sample
- * buffering: +64 samples latency in this benchmark build only.
- * Output = FCM(x) x (UP knob / 50); the other POG knobs are ignored. */
-#include "../fcm/fcm_iir.h"
-#if defined(__GNUC__) && !defined(__clang__)
-#define FROST_FCM_BENCH_OPT __attribute__((optimize("no-tree-loop-distribute-patterns","fp-contract=off")))
-#else
-#define FROST_FCM_BENCH_OPT
-#endif
-#define FCMI_FN FROST_HOT FROST_OVL(pog) FROST_FCM_BENCH_OPT
-#include "../fcm/model_bank.h"
-#include "../fcm/fcm_iir.c"
-typedef struct { FcmiState fcm; float in[FCMI_BLOCK],out[FCMI_BLOCK]; unsigned n; } FcmBenchWs;
-typedef char fcm_bench_fits[sizeof(FcmBenchWs)<=sizeof(((FrostModulation *)0)->line)?1:-1];
-FROST_HOT FROST_NOINLINE FROST_OVL(pog) FROST_FCM_BENCH_OPT float frost_octave_sample(FrostOctave *s,float x,const float *p)
-{
-    FrostModulation *r=s->ring;FcmBenchWs *w=(FcmBenchWs *)(void *)&r->line;float y;unsigned k;
-    if(!r->valid){fcmi_reset(&w->fcm,&fcmi_model);for(k=0;k<FCMI_BLOCK;++k)w->out[k]=0.0f;w->n=0;r->valid=1u;}
-    w->in[w->n]=x;y=w->out[w->n];
-    if(++w->n==FCMI_BLOCK){fcmi_process(&w->fcm,w->in,w->out,FCMI_BLOCK);w->n=0;}
-    return frost_rail(p[2]*0.02f*y,8.0f);
-}
-#else
 /* sub: 0.5x, the head falls behind and jumps forward a whole number of
  * periods; up: 2x, the head approaches the input and jumps back. Built per
  * block with field stores: the constants stay in this module's code (DSP
@@ -103,5 +74,4 @@ FROST_HOT FROST_NOINLINE FROST_OVL(pog) float frost_octave_sample(FrostOctave *s
 __attribute__((section(".ovl_gap.pog"),used,noinline,naked))
 void frost_octave_layout_gap(void){__asm__ volatile(".space 52");}
 #endif
-#endif /* FROST_FCM_BENCH */
 #include "../../engine/overlay_far_off.h"

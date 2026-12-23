@@ -20,7 +20,7 @@ class HeadroomTests(unittest.TestCase):
     def tearDown(self):self.temp.cleanup()
     def wav(self,values):
         with wave.open(str(self.source),'wb') as w:
-            w.setparams((1,2,44100,0,'NONE',''));w.writeframes(struct.pack('<'+'h'*len(values),*values))
+            w.setparams((1,2,48000,0,'NONE',''));w.writeframes(struct.pack('<'+'h'*len(values),*values))
     def prepare(self,gains=(1.,),tail=0.):
         slots=[dict(id=i,type='gain' if i<len(gains) else 'empty',enabled=i<len(gains),
              parameters={'MULTIPLIER':gains[i]} if i<len(gains) else {}) for i in range(6)]
@@ -32,7 +32,7 @@ class HeadroomTests(unittest.TestCase):
         legacy=render(self.preset,self.source,self.out);reference=self.out.read_bytes()
         metrics=render(self.preset,self.source,self.out,ceiling_dbfs=-6.)
         self.assertEqual(self.out.read_bytes(),reference);r=metrics['headroom']
-        self.assertTrue(r['admitted']);self.assertEqual(r['analyzed_frames'],3882)
+        self.assertTrue(r['admitted']);self.assertEqual(r['analyzed_frames'],3960)
         self.assertEqual((r['pcm16_clipped_frames'],r['pcm16_rail_frames'],r['outside_unity_frames']),(0,0,0))
         self.assertEqual(metrics['float_peak'],legacy['float_peak'])
     def test_supported_overload_rejects_and_preserves_existing_or_absent_output(self):

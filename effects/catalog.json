@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "purpose": "Source effect inventory. Runtime type IDs and controls are defined by engine metadata; capture playback uses FCM approximations, not native NAM.",
+  "purpose": "Source effect inventory. Runtime type IDs and controls are defined by engine metadata; the NAM block plays NAM A2 Lite captures on the controller.",
   "effects": [
     {
       "id": "gain",

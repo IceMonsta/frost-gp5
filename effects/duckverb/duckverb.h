@@ -3,7 +3,7 @@
 /* DUCKVERB: a ducking hall reverb. The wet stays down while you play and blooms in the pauses,
  * so a long hall never washes over the notes. Frost's own code, REVERB's STD network on the
  * delay-class ring:
- *  - Rate: the ring's 22,050 Hz path (frost_dr_*, delay.h); the mid comes back through
+ *  - Rate: the ring's 24,000 Hz path (frost_dr_*, delay.h); the mid comes back through
  *    frost_dr_out on rate.a, the STEREO side through the same on rate.b.
  *  - Input: two 180 Hz high-pass poles (no mud into the hall), then two allpasses (5.1, 7.6 ms;
  *    g +0.6, -0.6).

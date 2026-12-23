@@ -43,10 +43,11 @@ class ReverbTests(unittest.TestCase):
         # Double-precision mirror of the voicing FDN in reverb.c: send HP,
         # input diffusers (+0.6/-0.6), modulated taps on lines 0/2, damping
         # and bass shelf per line, Hadamard mix, alternating output taps.
-        gains=[decay**(length/1218.5) if decay>0 else 0. for length in LENGTHS[:4]]
+        gains=[decay**(length/1326.258) if decay>0 else 0. for length in LENGTHS[:4]]
         history=[[] for _ in LENGTHS];filtered=[0.]*4;bass=[0.]*4;send_z=[0.,0.]
-        ah=2*math.pi*180/44100;ah/=1+ah
-        ab=2*math.pi*300/44100;ab/=1+ab
+        ah=2*math.pi*180/48000;ah/=1+ah
+        ab=2*math.pi*300/48000;ab/=1+ab
+        ad=1-.95*damp;ad-=.09*ad*(1-ad)
         lfo=0.;direction=1.
         def read(line,delay):
             h=history[line];return h[-delay] if len(h)>=delay else 0.
@@ -59,7 +60,7 @@ class ReverbTests(unittest.TestCase):
             for ap,gain in ((4,.6),(5,-.6)):
                 o=read(ap,LENGTHS[ap])-gain*v;history[ap].append(v+gain*o);v=o
             mod=lfo*(1.5-.5*lfo*lfo)*10.
-            lfo+=direction*5.4421769e-05
+            lfo+=direction*5e-05
             if lfo>1:lfo=2-lfo;direction=-1.
             elif lfo<-1:lfo=-2-lfo;direction=1.
             fb=[];f=[]
@@ -67,7 +68,7 @@ class ReverbTests(unittest.TestCase):
                 if i==0:d=read_frac(0,length-12+mod)
                 elif i==2:d=read_frac(2,length-12-mod)
                 else:d=read(i,length)
-                filtered[i]+=(1-.95*damp)*(d-filtered[i])
+                filtered[i]+=ad*(d-filtered[i])
                 bass[i]+=ab*(filtered[i]-bass[i])
                 fb.append(filtered[i]-(1-gains[i])*bass[i]);f.append(gains[i]*fb[-1])
             a=f[0]+f[1];b=f[0]-f[1];c=f[2]+f[3];dd=f[2]-f[3];s=.25*v
@@ -179,32 +180,32 @@ class ReverbTests(unittest.TestCase):
     def test_std_quality_block_matches_sample_and_tracks_hq_tail(self):
         # STD is chunking-independent (sample form delegates to the half
         # block form); check bitwise via the chain process path with chunked
-        # feeds, and check the STD tail level tracks HQ within 2.5 dB after
+        # feeds, and check the STD tail level tracks HQ within 4.5 dB after
         # a noise burst (same decay time in seconds), like rv6 half modes.
         import random
-        r=random.Random(5);x=[0.0]*132300;l1=l2=0.
-        for i in range(22050):
+        r=random.Random(5);x=[0.0]*144000;l1=l2=0.
+        for i in range(24000):
             v=r.uniform(-1,1);l1+=.35*(v-l1);l2+=.35*(l1-l2);x[i]=.3*l2
         for damp in (0.,.5,1.):
             self.lib.rv_reset(0);hq=self.direct(x,.9,damp,1.,quality=1.)
             self.lib.rv_reset(0);std=self.direct(x,.9,damp,1.,quality=0.)
             self.assertTrue(all(math.isfinite(v) and abs(v)<=16. for v in std))
-            for s in range(22050,132300-11025,11025):
-                ea=sum((a-b)**2 for a,b in zip(hq[s:s+11025],x[s:s+11025]));eb=sum((a-b)**2 for a,b in zip(std[s:s+11025],x[s:s+11025]))
+            for s in range(24000,144000-12000,12000):
+                ea=sum((a-b)**2 for a,b in zip(hq[s:s+12000],x[s:s+12000]));eb=sum((a-b)**2 for a,b in zip(std[s:s+12000],x[s:s+12000]))
                 if ea<1e-9:continue
-                self.assertLess(abs(10*math.log10(eb/ea)),3.5,(damp,s/44100))
+                self.assertLess(abs(10*math.log10(eb/ea)),4.5,(damp,s/48000))
         # settled DC stays rejected in STD (both backends share the send HP);
         # 3 s, like the int16 DC test, so the initial edge transient has decayed
-        self.lib.rv_reset(0);y=self.direct([.25]*132300,.9,.5,1.,quality=0.)
-        self.assertLess(max(abs(v) for v in y[-44100:]),2e-6)
+        self.lib.rv_reset(0);y=self.direct([.25]*144000,.9,.5,1.,quality=0.)
+        self.assertLess(max(abs(v) for v in y[-48000:]),2e-6)
     def test_wav_reverb_tail_and_resource_parameter_validation(self):
         with tempfile.TemporaryDirectory(dir=ROOT/'build') as folder:
             source=Path(folder)/'in.wav';out=Path(folder)/'out.wav'
             samples=[0]*6000+[12000]+[0]*99
-            with wave.open(str(source),'wb') as w:w.setparams((1,2,44100,0,'NONE',''));w.writeframes(struct.pack('<'+'h'*len(samples),*samples))
+            with wave.open(str(source),'wb') as w:w.setparams((1,2,48000,0,'NONE',''));w.writeframes(struct.pack('<'+'h'*len(samples),*samples))
             run(source,out,effects=['reverb'],reverb=(.9,.5,1.),tail_seconds=.5)
             with wave.open(str(out),'rb') as w:
-                self.assertEqual(w.getnframes(),len(samples)+22050);raw=w.readframes(w.getnframes());y=struct.unpack('<'+'h'*(len(raw)//2),raw)
+                self.assertEqual(w.getnframes(),len(samples)+24000);raw=w.readframes(w.getnframes());y=struct.unpack('<'+'h'*(len(raw)//2),raw)
             self.assertTrue(any(abs(v)>1 for v in y[len(samples):]))
             run(source,out,effects=['chorus','delay','reverb','ir'],tail_seconds=.1)
             for kwargs in ({'effects':['reverb','reverb']},{'effects':['reverb'],'reverb':(1.,.5,.25)},

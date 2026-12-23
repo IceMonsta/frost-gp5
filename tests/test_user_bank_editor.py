@@ -68,7 +68,7 @@ class UserBankEditorTests(unittest.TestCase):
                 self.assertEqual(tuple(c.ge_prepared_word(i) for i in range(12)),saved)
                 c.ge_deliver();self.settle();self.assertEqual(c.ge_actual_revision(),2)
                 self.assertFalse(c.ge_preset_error());self.assertEqual(c.ge_commands(),1)
-                self.assertEqual(c.ge_ir_taps(3),512)
+                self.assertEqual(c.ge_ir_taps(3),8)
     def test_pending_intent_bounds_and_reconnect_discard_uncertain_upload(self):
         c=self.lib;self.assertEqual(c.ge_preset_start(16),0);self.assertEqual(c.ge_queue_raw(0,0,1500),1)
         self.assertEqual(c.ge_preset_start(15),0);self.settle()

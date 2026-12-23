@@ -1,7 +1,7 @@
 """effects/flutter (FLUTTER): the Airwindows Flutter2 port, through the bare kernel host
 (tests/flutter_host.c, with its own 2,048-word ring). Block entry equals the per-sample
 entry bit for bit in every chunk size; the float kernel follows a model of the original
-(sine-swept delay up to 180 samples, a new random share of SPEED each cycle); FLUTTER 0
+(sine-swept delay up to 196 samples, a new random share of SPEED each cycle); FLUTTER 0
 passes the note through the ring unchanged; MIX 0 is the dry signal; a held note wobbles
 in pitch; silence stays silence. Host evidence only."""
 import math,unittest
@@ -12,7 +12,7 @@ def pcm(v):
     v=max(-3.9998,min(3.9998,v))*8192.0;return (int(v+.5) if v>=0 else int(v-.5))/8192.0
 def reference(x,p):
     A=max(0,min(1,p[0]/100));B=f32(max(0,min(1,f32(p[1])*f32(.01))));wet=max(0,min(1,p[2]/100))
-    depth=A**4*90;freq=f32(f32(f32(B*B)*B)*f32(.02/6.28318531))
+    depth=A**4*97.9591837;freq=f32(f32(f32(B*B)*B)*f32(.018375/6.28318531))
     d=[0.0]*2048;wr=0;ph=f32(.5);nm=f32(.5);r=0x9E3779B9;out=[]
     for xi in x:
         d[wr]=pcm(xi);off=depth+depth*math.sin(2*math.pi*ph)

@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(ROOT/'tools'),str(ROOT/'tests')]
 from host import build
-FS=44100
+FS=48000
 TUNE,DRIVE,MIX,MODE=range(4)
 AIR,CRISP=0.,1.
 def rms(x):return math.sqrt(sum(v*v for v in x)/max(1,len(x)))
@@ -93,10 +93,10 @@ class ExciterTests(unittest.TestCase):
                     y=self.render(x,self.params(tune,100.,100.,mode))
                     self.assertTrue(all(math.isfinite(v) and abs(v)<=4.0 for v in y),(mode,tune,max(map(abs,y))))
     def test_air_adds_a_second_harmonic_crisp_does_not(self):
-        x=sine(22050,4000.,.3)   # 11025 settled samples = exactly 1000 cycles at 4 kHz (harmonics orthogonal)
+        x=sine(24000,4000.,.3)   # 12000 settled samples = exactly 1000 cycles at 4 kHz (harmonics orthogonal)
         h={}
         for mode,name in ((AIR,'AIR'),(CRISP,'CRISP')):
-            y=self.render(x,self.params(mode=mode))[11025:]
+            y=self.render(x,self.params(mode=mode))[12000:]
             h[name]=(tone(y,8000.),tone(y,12000.))
             print('%s at 4 kHz: 2nd %.5g 3rd %.5g'%(name,h[name][0],h[name][1]))
         self.assertGreater(h['AIR'][0],0.0003)
@@ -105,9 +105,9 @@ class ExciterTests(unittest.TestCase):
         self.assertGreater(h['CRISP'][1],h['AIR'][1])
         self.assertGreater(h['CRISP'][1],5*h['CRISP'][0])
     def test_200hz_tone_moves_less_than_a_tenth_of_a_db(self):
-        x=sine(22050,200.,.3);dry=rms(x[11025:])
+        x=sine(24000,200.,.3);dry=rms(x[12000:])
         for mode,name in ((AIR,'AIR'),(CRISP,'CRISP')):
-            y=self.render(x,self.params(mode=mode))[11025:]
+            y=self.render(x,self.params(mode=mode))[12000:]
             db=20*math.log10(rms(y)/dry)
             print('200 Hz %s: %+.4f dB'%(name,db))
             self.assertLess(abs(db),0.1,name)
@@ -123,7 +123,7 @@ class ExciterTests(unittest.TestCase):
         self.assertLess(max(jumps),0.5,jumps)
         self.assertLess(max(jumps),steady+0.1,jumps)
     def test_added_level_on_pink_like_noise_printed(self):
-        x=pink(44100);dry=rms(x)
+        x=pink(48000);dry=rms(x)
         for mode,name in ((AIR,'AIR'),(CRISP,'CRISP')):
             y=self.render(x,self.params(mode=mode))
             add=rms([v-u for v,u in zip(y,x)])

@@ -48,7 +48,7 @@ class Reverb16Tests(unittest.TestCase):
             with self.subTest(kind=kind,mode=mode):self.assertEqual(self.render(1,kind,mode,[0.]*14000,p),[0.]*14000)
     def test_error_and_tail_energy_against_float_network(self):
         # Full-rate float implementation independently checks storage error.
-        x=[.35*math.exp(-i/18000)*sum(math.sin(i*.0157*j)/j for j in range(1,6)) if i<44100 else 0. for i in range(132300)]
+        x=[.35*math.exp(-i/18000)*sum(math.sin(i*.0157*j)/j for j in range(1,6)) if i<48000 else 0. for i in range(144000)]
         rows=[]
         for kind,mode,p in [(0,1,(.9,.5,1)),*[(1,m,(100,50,85)) for m in range(4)],(2,0,(50,100,50))]:
             a=self.render(0,kind,mode,x,p);b=self.render(1,kind,mode,x,p)
@@ -58,7 +58,7 @@ class Reverb16Tests(unittest.TestCase):
                 self.assertTrue(all(math.isfinite(v) and abs(v)<=16 for v in b));continue
             err=math.sqrt(sum((v-w)**2 for v,w in zip(a,b))/len(a))
             peak=max(abs(v-w) for v,w in zip(a,b))
-            tail_a=sum(v*v for v in a[44100:]);tail_b=sum(v*v for v in b[44100:])
+            tail_a=sum(v*v for v in a[48000:]);tail_b=sum(v*v for v in b[48000:])
             rows.append(dict(kind=kind,mode=mode,rms_error_dbfs=20*math.log10(max(err,1e-30)),peak_error=peak,tail_energy_ratio=tail_b/max(tail_a,1e-30)))
             self.assertTrue(all(math.isfinite(v) and abs(v)<=16 for v in b))
             self.assertLess(20*math.log10(max(err,1e-30)),-68)
@@ -96,27 +96,27 @@ class Reverb16Tests(unittest.TestCase):
         """beta.11 (tester report: comb-filter / noise-gate sound as reverbs
         fade). The 16-bit tail must track the float network as it decays, not
         grain up and cut to zero near -66 dBFS as linear Q11/Q12 storage did."""
-        n=44100*6;x=[0.]*n
+        n=48000*6;x=[0.]*n
         for f in (82.41,123.47,164.81,207.65):
-            for i in range(66150):x[i]+=.06*math.exp(-2.5*i/44100)*sum(math.sin(2*math.pi*f*h*i/44100)/h for h in range(1,6))
+            for i in range(72000):x[i]+=.06*math.exp(-2.5*i/48000)*sum(math.sin(2*math.pi*f*h*i/48000)/h for h in range(1,6))
         for kind,mode,p in [(0,1,(.9,.5,1)),(1,0,(100,50,70)),(1,1,(100,50,70)),(1,2,(100,50,70)),(1,3,(100,50,70)),(2,0,(100,50,70))]:
             with self.subTest(kind=kind,mode=mode):
                 a=self.render(0,kind,mode,x,p);b=self.render(1,kind,mode,x,p)
                 a=[v-d for v,d in zip(a,x)];b=[v-d for v,d in zip(b,x)]
-                checked=0
-                for s in range(66150,n,11025):
-                    sig=sum(v*v for v in a[s:s+11025])/11025
+                checked=0;first=None
+                for s in range(72000,n,12000):
+                    sig=sum(v*v for v in a[s:s+12000])/12000
                     if not 1e-10<sig<1e-4:continue          # -100..-40 dBFS windows
                     if kind==2 or kind==1 and mode<4:
-                        # half-rate modes: the tail level tracks the float network down to -100 dBFS
-                        # (6 dB: this low chord sits on different comb peaks when the lines change length,
-                        # and half-rate PLATE decays its lows a little faster: -3.7..-5.4 dB here, within
-                        # 2.1 dB on broadband input; a graining or cut-off tail misses by far more)
-                        got=sum(v*v for v in b[s:s+11025])/11025
-                        self.assertLess(abs(10*math.log10(max(got,1e-30)/sig)),6,(s/44100,10*math.log10(sig)))
+                        # half-rate modes: the tail level tracks the float network down to -100 dBFS, from its level in the first window
+                        # (this low chord sits on different comb peaks when the lines change length: up to 7.5 dB, but
+                        # steady; a graining or cut-off tail moves away by far more)
+                        got=sum(v*v for v in b[s:s+12000])/12000
+                        level=10*math.log10(max(got,1e-30)/sig);first=level if first is None else first
+                        self.assertLess(abs(first),9);self.assertLess(abs(level-first),3,(s/48000,10*math.log10(sig)))
                         checked+=1;continue
-                    err=sum((v-w)**2 for v,w in zip(a[s:s+11025],b[s:s+11025]))/11025
-                    self.assertGreater(10*math.log10(sig/max(err,1e-30)),55,(s/44100,10*math.log10(sig)))
+                    err=sum((v-w)**2 for v,w in zip(a[s:s+12000],b[s:s+12000]))/12000
+                    self.assertGreater(10*math.log10(sig/max(err,1e-30)),55,(s/48000,10*math.log10(sig)))
                     checked+=1
                 self.assertGreaterEqual(checked,2)
     def test_half_rate_modes_track_the_full_rate_tail(self):
@@ -126,57 +126,57 @@ class Reverb16Tests(unittest.TestCase):
         11 kHz stay at the full-rate level (PLATE a little brighter: 5-11 kHz content ~50 dB
         under its tail)."""
         import cmath,random
-        r=random.Random(5);n=44100*3;x=[0.]*n;l1=l2=0.
-        for i in range(22050):v=r.uniform(-1,1);l1+=.35*(v-l1);l2+=.35*(l1-l2);x[i]=.3*l2
+        r=random.Random(5);n=48000*3;x=[0.]*n;l1=l2=0.
+        for i in range(24000):v=r.uniform(-1,1);l1+=.35*(v-l1);l2+=.35*(l1-l2);x[i]=.3*l2
         def fft(a):
             if len(a)==1:return a
             e=fft(a[0::2]);o=fft(a[1::2]);h=len(a)//2;t=[cmath.exp(-2j*math.pi*k/len(a))*o[k] for k in range(h)]
             return [e[k]+t[k] for k in range(h)]+[e[k]-t[k] for k in range(h)]
         def above(y,hz):
             N=len(y);Y=fft([y[i]*(.5-.5*math.cos(2*math.pi*i/N)) for i in range(N)]);P=[abs(v)**2 for v in Y[:N//2]]
-            return 10*math.log10(sum(P[int(hz*N/44100):])/sum(P[1:]))
+            return 10*math.log10(sum(P[int(hz*N/48000):])/sum(P[1:]))
         for mode in range(4):
             for tone in (20,50,100):
                 with self.subTest(mode=mode,tone=tone):
                     a=[v-d for v,d in zip(self.render(0,1,mode,x,(100,tone,70)),x)]
                     b=[v-d for v,d in zip(self.render(1,1,mode,x,(100,tone,70)),x)]
-                    for s in range(22050,n-11025,11025):
-                        ea=sum(v*v for v in a[s:s+11025]);eb=sum(v*v for v in b[s:s+11025])
+                    for s in range(24000,n-12000,12000):
+                        ea=sum(v*v for v in a[s:s+12000]);eb=sum(v*v for v in b[s:s+12000])
                         if ea<1e-9:continue
-                        self.assertLess(abs(10*math.log10(eb/ea)),2.5,(s/44100))
-                    if tone==50:self.assertLess(above(b[22050:22050+4096],11025),above(a[22050:22050+4096],11025)+(10 if mode==2 else 3))
+                        self.assertLess(abs(10*math.log10(eb/ea)),2.5,(s/48000))
+                    if tone==50:self.assertLess(above(b[24000:24000+4096],12000),above(a[24000:24000+4096],12000)+(10 if mode==2 else 3))
     def test_half_rate_spring_keeps_the_drip_the_decay_and_the_knobs(self):
         """2026-12-12: the SPRING tank at 22,050 Hz against the full-rate float tank: the same tail level for
-        2.5 s at every DWELL and TONE, and the same chirp: in the first echo of a click, each band arrives
-        at the same time (the dispersion that makes the drip)."""
+        2.5 s at every DWELL and TONE, and the same chirp as the original 44.1 kHz tank: in the first echo of
+        a click, each band arrives at the same time (the dispersion that makes the drip)."""
         import cmath,random
-        r=random.Random(5);n=44100*3;x=[0.]*n;l1=l2=0.
-        for i in range(22050):v=r.uniform(-1,1);l1+=.35*(v-l1);l2+=.35*(l1-l2);x[i]=.3*l2
+        r=random.Random(5);n=48000*3;x=[0.]*n;l1=l2=0.
+        for i in range(24000):v=r.uniform(-1,1);l1+=.35*(v-l1);l2+=.35*(l1-l2);x[i]=.3*l2
         for p in ((20,100,50),(60,100,0),(60,100,100),(100,100,50)):
             a=[v-d for v,d in zip(self.render(0,2,0,x,p),x)];b=[v-d for v,d in zip(self.render(1,2,0,x,p),x)]
-            for s in range(11025,n-11025,11025):
-                ea=sum(v*v for v in a[s:s+11025]);eb=sum(v*v for v in b[s:s+11025])
+            for s in range(12000,n-12000,12000):
+                ea=sum(v*v for v in a[s:s+12000]);eb=sum(v*v for v in b[s:s+12000])
                 if ea<1e-9:continue
-                with self.subTest(p=p,t=s/44100):self.assertLess(abs(10*math.log10(eb/ea)),2.)
+                with self.subTest(p=p,t=s/48000):self.assertLess(abs(10*math.log10(eb/ea)),2.)
         click=[0.]*8000;click[100]=.2
         def arrival(y,hz):   # energy centroid of the band in the first echo, samples
-            z=0j;w=cmath.exp(2j*math.pi*hz/44100);e=t=0.
+            z=0j;w=cmath.exp(2j*math.pi*hz/48000);e=t=0.
             for i,v in enumerate(y[100:3200]):z=z*w*.985+v;g=abs(z)**2;e+=g;t+=g*i
             return t/e
-        a=[v-d for v,d in zip(self.render(0,2,0,click,(40,100,100)),click)];b=[v-d for v,d in zip(self.render(1,2,0,click,(40,100,100)),click)]
-        for hz in (300,800,1500,2200,3000,3800):
-            with self.subTest(hz=hz):self.assertLess(abs(arrival(b,hz)-arrival(a,hz)),9.)   # 0.2 ms; the chirp spans ~6 ms
-        y=self.render(1,2,0,[.5]*132300,(100,100,100));self.assertLess(max(abs(v-.5) for v in y[-22050:]),1e-5)   # DC
+        b=[v-d for v,d in zip(self.render(1,2,0,click,(40,100,100)),click)]
+        for hz,ms in ((300,39.49),(800,39.39),(1500,39.39),(2200,39.47),(3000,40.05),(3800,41.95)):   # measured on the float tank at 44.1 kHz
+            with self.subTest(hz=hz):self.assertLess(abs(arrival(b,hz)/48-ms),.1)   # ms; the chirp spans ~6 ms
+        y=self.render(1,2,0,[.5]*144000,(100,100,100));self.assertLess(max(abs(v-.5) for v in y[-24000:]),1e-5)   # DC
     def test_std_quality_tracks_hq_tail_and_stays_clean(self):
         # STD (mode 0 for kind 0) runs the FDN at half rate: after a noise
         # burst its tail level tracks the full-rate HQ float network within
-        # 2.5 dB (same decay time) in both backends, chunking-independent
+        # 4.5 dB (same decay time; at 48 kHz HQ keeps its line lengths and STD has longer ones) in both backends, chunking-independent
         # (sample form delegates to the half block form), and a settled DC
         # excites no wet signal. Interpolation images above 11 kHz stay at
         # the HQ level, like the rv6 half modes.
         import cmath,random
-        r=random.Random(5);n=44100*3;x=[0.]*n;l1=l2=0.
-        for i in range(22050):
+        r=random.Random(5);n=48000*3;x=[0.]*n;l1=l2=0.
+        for i in range(24000):
             v=r.uniform(-1,1);l1+=.35*(v-l1);l2+=.35*(l1-l2);x[i]=.3*l2
         def fft(a):
             if len(a)==1:return a
@@ -185,26 +185,26 @@ class Reverb16Tests(unittest.TestCase):
             return [e[k]+t[k] for k in range(h)]+[e[k]-t[k] for k in range(h)]
         def above(y,hz):
             N=len(y);Y=fft([y[i]*(.5-.5*math.cos(2*math.pi*i/N)) for i in range(N)]);P=[abs(v)**2 for v in Y[:N//2]]
-            return 10*math.log10(sum(P[int(hz*N/44100):])/sum(P[1:]))
+            return 10*math.log10(sum(P[int(hz*N/48000):])/sum(P[1:]))
         for compact in (0,1):
             for damp in (0.,.5,1.):
                 with self.subTest(compact=compact,damp=damp):
                     a=[v-d for v,d in zip(self.render(compact,0,1,x,(.9,damp,1.)),x)]
                     b=[v-d for v,d in zip(self.render(compact,0,0,x,(.9,damp,1.)),x)]
-                    for s in range(22050,n-11025,11025):
-                        ea=sum(v*v for v in a[s:s+11025]);eb=sum(v*v for v in b[s:s+11025])
+                    for s in range(24000,n-12000,12000):
+                        ea=sum(v*v for v in a[s:s+12000]);eb=sum(v*v for v in b[s:s+12000])
                         if ea<1e-9:continue
-                        self.assertLess(abs(10*math.log10(eb/ea)),3.5,(s/44100))
-                    if damp==.5:self.assertLess(above(b[22050:22050+4096],11025),above(a[22050:22050+4096],11025)+3)
+                        self.assertLess(abs(10*math.log10(eb/ea)),4.5,(s/48000))
+                    if damp==.5:self.assertLess(above(b[24000:24000+4096],12000),above(a[24000:24000+4096],12000)+3)
         for compact in (0,1):
-            y=self.render(compact,0,0,[.25]*132300,(.9,.5,1.))
-            self.assertLess(max(map(abs,y[-44100:])),2e-6)
+            y=self.render(compact,0,0,[.25]*144000,(.9,.5,1.))
+            self.assertLess(max(map(abs,y[-48000:])),2e-6)
     def test_quiet_tail_does_not_leave_persistent_quantizer_noise(self):
         x=[1.]+[0.]*440999
         for kind,mode,p in [(0,0,(.95,.5,1)),(1,1,(100,50,100)),(2,0,(50,100,50))]:
             with self.subTest(kind=kind,mode=mode):
                 y=self.render(1,kind,mode,x,p)
-                self.assertLess(max(abs(v) for v in y[-44100:]),1e-7)
+                self.assertLess(max(abs(v) for v in y[-48000:]),1e-7)
     def test_active_chain_dispatch_uses_compact_workspace(self):
         for t in (8,19,20):
             a=(ct.c_float*5000)(*[.1*math.sin(i*.1) for i in range(5000)]);b=(ct.c_float*5000)()
@@ -225,7 +225,7 @@ class Reverb16Tests(unittest.TestCase):
         # wet signal apart from float roundoff; check the complete generic comb network in both backends and both qualities.
         for compact in (0,1):
             for mode in (0,1):
-                y=self.render(compact,0,mode,[.25]*132300,(.9,.5,1))
-                self.assertLess(max(map(abs,y[-44100:])),2e-6)
+                y=self.render(compact,0,mode,[.25]*144000,(.9,.5,1))
+                self.assertLess(max(map(abs,y[-48000:])),2e-6)
 
 if __name__=='__main__':unittest.main()

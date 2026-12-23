@@ -1736,6 +1736,7 @@ export default {
     // presets
     'Load preset {}?': 'Carregar o preset {0}?',
     'Preset {} loaded.': 'Preset {0} carregado.',
+    'Slot {} is empty: build a sound here and save it.': 'O slot {0} está vazio: crie um som aqui e salve.',
     '{} of {} slots · select to load or save': '{0} de {1} slots · selecione para carregar ou salvar',
     '{} of {} slots match · select to load or save': '{0} de {1} slots encontrados · selecione para carregar ou salvar',
     '{} of {} presets{} · click to load': '{0} de {1} presets{2} · clique para carregar',

@@ -7,7 +7,7 @@ ECO,HQ=0.,1.
 def peak(y,lo,hi):return max(range(int(lo),int(hi)+1),key=lambda f:tone(y,f))
 class GrainTests(Probe,unittest.TestCase):
     TYPE=113;NAME='grain'
-    SETS=[{},{QUALITY:HQ,DENSITY:2.,PITCH:3.,REVERSE:50.,SPRAY:100.},{DENSITY:0.,PITCH:2.,FEEDBACK:90.,TIME:20.,SIZE:20.},{QUALITY:HQ,TIME:1000.,SIZE:200.,MIX:30.}]
+    SETS=[{},{QUALITY:HQ,DENSITY:2.,PITCH:3.,REVERSE:50.,SPRAY:100.},{DENSITY:0.,PITCH:2.,FEEDBACK:90.,TIME:20.,SIZE:20.},{QUALITY:HQ,TIME:918.,SIZE:200.,MIX:30.}]
     def test_registry(self):
         self.check_registry(b'GRAIN',['TIME','SIZE','DENSITY','PITCH','REVERSE','SPRAY','FEEDBACK','QUALITY','MIX'],'DELAY',workspace=True)
         self.assertEqual(self.c.lib_parameter_count(self.TYPE),9)

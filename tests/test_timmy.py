@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(ROOT/'tools'),str(ROOT/'tests')]
 from host import build
-TYPE=88;FS=44100
+TYPE=88;FS=48000
 GAIN,BASS,TREBLE,LEVEL,MODE=range(5)
 CLEAR,ASYM,RAY=0.,1.,2.
 def rms(x):return math.sqrt(sum(v*v for v in x)/max(1,len(x)))
@@ -41,7 +41,7 @@ class TimmyTests(unittest.TestCase):
         return list(b)
     def params(self,gain=40.,bass=60.,treb=65.,level=50.,mode=CLEAR,instr=0.):return [gain,bass,treb,level,mode,instr]   # INSTR 0 = GTR: the block reads p[5]
     def test_registry_and_picker(self):
-        d=json.loads((ROOT/'web/effects.json').read_text());e=d['effects'][str(TYPE)]
+        d=json.loads((ROOT/'web/effects-48k.json').read_text());e=d['effects'][str(TYPE)]
         self.assertEqual(e['short'],'CLEARDRV');self.assertEqual(e['name'],'TRANSPARENT OD');self.assertEqual(e['category'],0)
         self.assertEqual([p['name'] for p in e['params']],['GAIN','BASS','TREBLE','LEVEL','MODE','INSTR'])
         self.assertEqual([p['initial'] for p in e['params']],[40,60,65,50,0,0])
@@ -72,11 +72,11 @@ class TimmyTests(unittest.TestCase):
             self.assertLess(max(map(abs,y[4096:])),1e-6,mode)
             if mode!=ASYM:self.assertEqual(max(map(abs,y)),0.,mode)
         for mode in (CLEAR,ASYM,RAY):
-            y=self.render(sine(16000,220.5,.5),self.params(mode=mode))[8000:]
+            y=self.render(sine(16000,240.,.5),self.params(mode=mode))[8000:]
             self.assertLess(abs(sum(y)/len(y)),1e-3,mode)
     def test_asym_has_even_harmonics(self):
-        x=sine(20000,220.5,.3)
-        h={m:tone(self.render(x,self.params(mode=m))[10000:],441.) for m in (CLEAR,ASYM,RAY)}
+        x=sine(20000,240.,.3)
+        h={m:tone(self.render(x,self.params(mode=m))[10000:],480.) for m in (CLEAR,ASYM,RAY)}
         print('2nd harmonic CLEAR %.3g ASYM %.3g RAY %.3g'%(h[CLEAR],h[ASYM],h[RAY]))
         self.assertGreaterEqual(20*math.log10(h[ASYM]/max(h[CLEAR],1e-12)),20.0)
         self.assertGreater(h[ASYM],0.01)
@@ -96,7 +96,7 @@ class TimmyTests(unittest.TestCase):
         jumps=[abs(out[i]-out[i-1]) for i in (4100,8100)]
         self.assertLess(max(jumps),0.5,jumps)
     def test_rms_table_matches_break_within_1db(self):
-        x=sine(20000,220.5,.3)
+        x=sine(20000,240.,.3)
         break_params=[40.,50.,50.,0.,0.]  # GAIN, TONE, VOLUME, MODE (OD), INSTR (GTR)
         br=rms(self.render(x,break_params,'tm_break_sample')[10000:])
         print('BREAK  RMS %.5f'%br);out={}

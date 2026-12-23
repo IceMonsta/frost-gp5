@@ -30,19 +30,19 @@ typedef struct {
 } Sl100Voice;
 static const Sl100Voice sl100_voice[3]={
     /* in(30)      inter(45)    drive stage power bias  sag   mids  low(160)     high(1000)   pres depth trim */
-    {0.002132580f,0.003195463f,  5.0f,1.0f,1.6f,.06f,.10f,.60f,0.011269617f,0.066500566f,.45f,.15f,1.24f,1u},
+    {0.00195964765f,0.00293659413f,  5.0f,1.0f,1.6f,.06f,.10f,.60f,0.0103634497f,0.0614293081f,.45f,.15f,1.24f,1u},
     /* in(80)      inter(150)                                         low(220)     high(1500) */
-    {0.005666739f,0.010572713f, 24.0f,2.6f,1.5f,.10f,.10f,1.05f,0.015430512f,0.096540839f,.50f,.55f,.284f,2u},
+    {0.00520871499f,0.00972203122f, 24.0f,2.6f,1.5f,.10f,.10f,1.05f,0.0141945791f,0.0893981296f,.50f,.55f,.284f,2u},
     /* in(120)     inter(250)                                         low(220)     high(1600) */
-    {0.008476093f,0.017497854f, 48.0f,3.4f,1.4f,.20f,.08f,.95f,0.015430512f,0.102318368f,.50f,1.0f,.187f,3u}
+    {0.0077927773f,0.0160990418f, 48.0f,3.4f,1.4f,.20f,.08f,.95f,0.0141945791f,0.0947930501f,.50f,1.0f,.187f,3u}
 };
-#define SL_PRES   0.176082523f   /* frost_onepole(1500) per substep, as the amp heads */
-#define SL_BASS   0.008476093f   /* frost_onepole(60) */
-#define SL_AA_CLN 0.532668102f   /* frost_onepole(8000) */
-#define SL_AA_LD  0.363018144f   /* frost_onepole(4000) */
-#define SL_MILLER 0.262639997f   /* frost_onepole(2500) */
-#define SL_DC     0.002132580f   /* frost_onepole(15) */
-#define SL_BRIGHT 0.146007907f   /* frost_onepole(1200), 1x rate */
+#define SL_PRES   0.16412389f   /* frost_onepole(1500) per substep, as the amp heads */
+#define SL_BASS   0.0077927773f   /* frost_onepole(60) */
+#define SL_AA_CLN 0.511527356f   /* frost_onepole(8000) */
+#define SL_AA_LD  0.343659226f   /* frost_onepole(4000) */
+#define SL_MILLER 0.246562007f   /* frost_onepole(2500) */
+#define SL_DC     0.00195964765f   /* frost_onepole(15) */
+#define SL_BRIGHT 0.135755248f   /* frost_onepole(1200), 1x rate */
 FROST_XCODE FROST_COLD void frost_sl100_reset(FrostSl100 *s)
 {memset(s,0,sizeof(*s));s->channel=3u;}
 #include "../../engine/overlay_far_on.h"

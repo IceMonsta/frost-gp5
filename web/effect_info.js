@@ -142,9 +142,14 @@ export const INFO = {
   105: ['A gritty pitch shifter that sounds like an old sampler, -12 to +12 semitones; BEND on an expression pedal works like a whammy.', ['Airwindows PitchNasty', 'DigiTech Whammy']],
 };
 
+// The 48 kHz firmware's NAM block runs the capture itself.
+const NATIVE = { 33: ['Runs a NAM A2 Lite capture on the pedal\'s second processor; the DSP percent counts only its link and tone controls. Add an IR block for the cabinet: it stays right after the NAM. Load captures under NAMs & IRs; without one the guitar passes through unchanged.', ['Neural Amp Modeler (NAM)']] };
+let native = false;
+/** Describe the effects of the 48 kHz firmware, or of the regular one (live.js useCatalog). */
+export const useNativeInfo = on => { native = !!on; };
 /** { about, like[] } for an effect type, or null when there is none. */
 export function effectInfo(type) {
-  const e = INFO[type];
+  const e = (native && NATIVE[type]) || INFO[type];
   return e ? { about: e[0], like: e[1] } : null;
 }
 

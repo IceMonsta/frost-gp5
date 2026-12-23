@@ -17,7 +17,7 @@
 #else
 #define API
 #endif
-#define PH_FS 44100.0
+#define PH_FS 48000.0
 
 /* ---------------- kernels ------------------------------------------------ */
 enum { PH_DROP=0, PH_OCTAVE=1, PH_KERNELS };

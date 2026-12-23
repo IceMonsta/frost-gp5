@@ -15,7 +15,7 @@ from preset_bank import load_bank,encode_bank,Capture,header,recall_packets
 from export_bank_midi import frame,unframe,MidiBankLink,export_ports
 import test_preset_read as read_tests
 from test_preset_read import L
-W=L.PRESET_WORDS   # version-1 body: 1071 words for six slots
+W=L.PRESET_WORDS;PER=(W+4)//5   # version-1 body, and the requests that read one
 
 class BankExportTests(unittest.TestCase):
     @classmethod
@@ -70,7 +70,7 @@ class BankExportTests(unittest.TestCase):
             def exchange(p):
                 nonlocal calls
                 calls+=1
-                if calls==100:c.ge_ram_save(0);self.settle()
+                if calls==2+5+PER//2:c.ge_ram_save(0);self.settle()
                 return self.exchange(p)
             with self.assertRaises(ValueError):export_bank(exchange,path)
             self.assertEqual(path.read_bytes(),original);self.assertEqual(len(list(Path(folder).iterdir())),1)
@@ -79,7 +79,7 @@ class BankExportTests(unittest.TestCase):
         def exchange(p):
             nonlocal calls
             calls+=1
-            if calls==230:
+            if calls==2+5+PER//2:
                 c.ge_init();self.settle();c.ge_ram_save(0);self.settle() # Same epoch2, different effective body.
             return self.exchange(p)
         with self.assertRaises(ValueError):download_bank(exchange)
@@ -105,7 +105,7 @@ class BankExportTests(unittest.TestCase):
     def test_corrupt_collector_headers_names_metadata_chunks_padding_crc_and_tokens(self):
         for turn,offset,value in ((1,0,0),(1,20,17),(1,24,8),(1,44,42),
                 (2,40,123),(2,44,0),(2,48,1),(3,36,19),(3,40,int.from_bytes(b'FAKE','little')),
-                (4,28,1),(4,36,4),(218,44,1),(653,40,999)):
+                (4,28,1),(4,36,4),(3+PER,40+4*(W%5),1),(2+3*(2+PER),40,999)):
             calls=0
             def exchange(p):
                 nonlocal calls

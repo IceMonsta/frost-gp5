@@ -15,7 +15,7 @@
 #define PD_CLEAR 1024u
 #define PD_CLEAR_STEP 8u            /* 32-bit words a sample: 8 x 1,024 x 2 = the ring */
 typedef char PdClearCovers[(PD_CLEAR*PD_CLEAR_STEP*2u>=PD_N)?1:-1];
-#define PD_KMAX 10.0f               /* the original's window: 20 |v| speed at 44.1 kHz = 10 |v| speed here */
+#define PD_KMAX 10.8843537f               /* the original's window: 20 |v| speed at 44.1 kHz = 10 |v| speed here */
 #define PD_KCAP 80.2f               /* 95 % of the ring / (2 pi x 30.9): caps the window at fast speeds */
 
 void frost_pitchdly_reset(FrostPitchdly *s)
@@ -54,7 +54,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(pitchdly) void frost_pitchdly_block(void *sta
 {
     FrostPitchdly *s=(FrostPitchdly *)state;FrostDelay *m=s->ring;unsigned i;
     if(!m){for(i=0;i<n;++i)y[i]=x[i];return;}
-    const float tk=1.0f-frost_clampf(p[0]*0.01f,0.0f,1.0f),t2=tk*tk,speed=1.0f+20.0f*t2*t2,inv=1.0f/speed;
+    const float tk=1.0f-frost_clampf(p[0]*0.01f,0.0f,1.0f),t2=tk*tk,speed=frost_clampf(0.91875f+18.375f*t2*t2,1.0f,21.0f),inv=1.0f/speed;
     const float B=frost_clampf(p[1]*0.01f,0.0f,1.0f),C=frost_clampf(p[2]*0.01f,0.0f,1.0f),D=frost_clampf(p[3]*0.01f,0.0f,1.0f);
     const float v=(frost_clampf(p[4]*0.01f,0.0f,1.0f)-0.5f)*61.8f,av=v<0.0f?-v:v;
     const float mx=frost_clampf(p[5]*0.01f,0.0f,1.0f),wet=mx>0.5f?1.0f:2.0f*mx,dry=mx<0.5f?1.0f:2.0f-2.0f*mx;
@@ -63,7 +63,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(pitchdly) void frost_pitchdly_block(void *sta
     if(k>PD_KMAX)k=PD_KMAX;
     win=6.28318531f*(k*av*speed+1.0f);           /* the taps' window, ring words */
     step=0.002f*v/(6.28318531f*k);                /* the sweep's phase step: pitch 1 + 0.002 v |v| */
-    fn=2.0f*(C*C*C*0.4f+0.0001f);if(fn>0.42f)fn=0.42f;   /* the original's frequency at 44.1 kHz, here at half rate */
+    fn=1.8375f*(C*C*C*0.4f+0.0001f);if(fn>0.42f)fn=0.42f;   /* the original's frequency at 44.1 kHz, here at half rate */
     reso=D*D+0.01f;
     pd_bp(&rf,fn,reso);pd_bp(&of,fn,reso*1.61803399f);
     if(s->clear<PD_CLEAR){

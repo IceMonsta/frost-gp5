@@ -7,8 +7,8 @@
  * product.
  *
  * The ring is the chain's delay workspace (int16, scale 8192 = +/-4.0, as the other delays), all 22,088 words.
- * QUALITY ECO runs the ring and the grains at 22,050 Hz (frost_dr_*, as DD-3 and TAPE), so the ring holds
- * about 1 s and the work halves; HQ runs them at 44,100 Hz (about 0.5 s, TIME is clamped to it). The ring is
+ * QUALITY ECO runs the ring and the grains at 24,000 Hz (frost_dr_*, as DD-3 and TAPE), so the ring holds
+ * about 1 s and the work halves; HQ runs them at 48,000 Hz (about 0.5 s, TIME is clamped to it). The ring is
  * never cleared in a loop: reads stay inside what has been written since the reset (FrostDelay.valid); a grain
  * that would reach further back than that is skipped, so the first grains come TIME after you start playing.
  *

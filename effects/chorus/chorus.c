@@ -8,7 +8,7 @@ FROST_HOT float frost_chorus_sample(FrostModulation *s,float input,const float *
  * INSTR BASS: the chorus takes only the highs above a 120 Hz split and the lows pass clean. The highs go
  * through the GTR kernel unchanged (y = lp + hi + mix * (echo - hi), so the lows keep unity gain and phase);
  * the second pass recomputes the same one-pole from the block's start value, so it needs x and y apart
- * (fcm_settled and the sample entry pass separate buffers). */
+ * (block_settled and the sample entry pass separate buffers). */
 FROST_HOT FROST_LARGE_ONLY void frost_chorus_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start)
 {
     FrostChorusState *c=(FrostChorusState *)state;

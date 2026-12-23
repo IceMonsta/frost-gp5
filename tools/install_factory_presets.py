@@ -13,7 +13,7 @@ from pathlib import Path
 import sys
 import time
 import zlib
-import fcm_files as F
+import pedal_files as F
 from frost_store import Store,GROUPS,is_preset
 
 ROOT=Path(__file__).resolve().parents[1]

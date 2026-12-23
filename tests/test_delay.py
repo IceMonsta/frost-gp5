@@ -43,16 +43,19 @@ class DelayTests(unittest.TestCase):
     def direct(self,c,x,time=100.,feedback=0.,mix=1.):
         return [self.lib.dl_sample(c,v,time,feedback,mix) for v in x]
     def test_impulse_integer_fractional_min_max_and_feedback_echoes(self):
-        # Integer delay D4410: independently known impulse train amplitudes.
+        # Integer delay D4800: independently known impulse train amplitudes.
         y=self.direct(0,[1.]+[0.]*18000,100.,.5)
         for i in range(len(y)):
-            expected=.5**(i//4410-1) if i and i%4410==0 else 0.
+            expected=.5**(i//4800-1) if i and i%4800==0 else 0.
             self.assertAlmostEqual(y[i],expected,places=6)
-        # Fractional minimum D44.1 splits one impulse between adjacent frames.
+        # The shortest time, 1 ms, is 48 whole frames.
         self.lib.dl_reset(0);y=self.direct(0,[1.]+[0.]*100,1.)
-        self.assertAlmostEqual(y[44],.9,places=5);self.assertAlmostEqual(y[45],.1,places=5)
-        self.lib.dl_reset(0);y=self.direct(0,[1.]+[0.]*22051,500.)
-        self.assertEqual(y[22050],1.);self.assertEqual(sum(abs(v) for v in y),1.)
+        self.assertAlmostEqual(y[48],1.,places=5);self.assertAlmostEqual(sum(map(abs,y)),1.,places=5)
+        # 1.3 ms, 62.4 frames, splits the impulse between two.
+        self.lib.dl_reset(0);y=self.direct(0,[1.]+[0.]*100,1.3)
+        self.assertAlmostEqual(y[62],.6,places=5);self.assertAlmostEqual(y[63],.4,places=5)
+        self.lib.dl_reset(0);y=self.direct(0,[1.]+[0.]*22051,459.)
+        self.assertEqual(y[22032],1.);self.assertEqual(sum(abs(v) for v in y),1.)
     def test_binary16_storage_conversion(self):
         c=self.lib;r=__import__('random').Random(31)
         values=[0.,-0.,1.,-1.,16.,-16.,2.**-14,2.**-14*(1-2.**-24),2.**-24,2.**-25,3*2.**-26,6e-8,1e-30,
@@ -72,7 +75,7 @@ class DelayTests(unittest.TestCase):
     def test_double_reference_fractional_feedback_through_ring_wraps(self):
         # Unbounded-history model, float32 arithmetic and binary16 storage, is
         # independent of circular indexing.
-        time=F(7.5);d=F(F(44.1)*time);fb=F(.73);mix=F(.4)
+        time=F(7.5);d=F(F(48.0)*time);fb=F(.73);mix=F(.4)
         integer=int(d);fraction=F(d-integer);history=[];expected=[];unquantized=[];plain=[]
         x=[F(.2*math.sin(i*.17)) for i in range(70000)]
         for i,v in enumerate(x):
@@ -166,14 +169,14 @@ class DelayTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=ROOT/'build') as folder:
             source=Path(folder)/'in.wav';out=Path(folder)/'out.wav'
             samples=[0]*35000+[12000]+[0]*1000
-            with wave.open(str(source),'wb') as w:w.setparams((1,2,44100,0,'NONE',''));w.writeframes(struct.pack('<'+'h'*len(samples),*samples))
+            with wave.open(str(source),'wb') as w:w.setparams((1,2,48000,0,'NONE',''));w.writeframes(struct.pack('<'+'h'*len(samples),*samples))
             run(source,out,effects=['delay'],delay=(100.,.5,1.),tail_seconds=.3)
             with wave.open(str(out),'rb') as w:
-                self.assertEqual(w.getnframes(),len(samples)+13230);raw=w.readframes(w.getnframes());y=struct.unpack('<'+'h'*(len(raw)//2),raw)
+                self.assertEqual(w.getnframes(),len(samples)+14400);raw=w.readframes(w.getnframes());y=struct.unpack('<'+'h'*(len(raw)//2),raw)
             # Float target smoothing leaves a sub-sample offset; interpolation
             # spreads each echo but preserves its summed amplitude locally.
-            self.assertLessEqual(abs(sum(y[39409:39413])-12000),2)
-            self.assertLessEqual(abs(sum(y[43819:43824])-6000),3)
+            self.assertLessEqual(abs(sum(y[39798:39803])-12000),2)
+            self.assertLessEqual(abs(sum(y[44597:44603])-6000),3)
             self.assertLess(sum(abs(v) for v in y[35001:39000]),2)
             for kwargs in ({'effects':['delay','delay']},{'effects':['delay'],'delay':(501.,.5,.5)},
                            {'tail_seconds':float('nan')},{'tail_seconds':31.}):

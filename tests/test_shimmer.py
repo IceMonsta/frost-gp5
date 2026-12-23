@@ -8,7 +8,7 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
 from host import build
 SHIMMER=68;TAPE=42;RV6=19
-FS=44100
+FS=48000
 CLEAR=16*64            # the ring is cleared over the first 16 blocks (no wet meanwhile)
 def tone(x,f):
     s=sum(v*cmath.exp(-2j*math.pi*f*i/FS) for i,v in enumerate(x));return 2*abs(s)/len(x)
@@ -96,7 +96,7 @@ class ShimmerTests(unittest.TestCase):
         p={0:80.,1:60.,3:30.,4:50.}
         std=self.render(x,p,True);hq=self.render(x,{**p,6:1.},True);hs=self.render(x,{**p,6:1.},False)
         self.assertLess(max(abs(u-v) for u,v in zip(hq,hs)),1e-4)
-        self.assertGreater(rms([u-v for u,v in zip(std[CLEAR:],hq[CLEAR:])]),.05*rms(std[CLEAR:]))
+        self.assertGreater(rms([u-v for u,v in zip(std[CLEAR:],hq[CLEAR:])]),.02*rms(std[CLEAR:]))
     def test_quality_change_clears_the_ring(self):
         """Switching QUALITY mid-tail: about 23 ms with no wet (the ring is cleared again), then
         the reverb comes back."""

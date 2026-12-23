@@ -6,16 +6,16 @@ import sys
 import unittest
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
-from host import build
+from host import FULL_IR,build
 from prepare_gp5 import stage
 
 class LineTestTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.c=ct.CDLL(str(build(ROOT/('build/line_host'+('.dll' if os.name=='nt' else '.so')),
-                              ROOT/'tests/line_host.c',includes=[ROOT/'tests/stubs'])))
+                              ROOT/'tests/line_host.c',includes=[ROOT/'tests/stubs'],flags=FULL_IR)))
         cls.e=ct.CDLL(str(build(ROOT/('build/line_editor'+('.dll' if os.name=='nt' else '.so')),
-                              ROOT/'tests/line_editor_host.c',includes=[ROOT/'tests/stubs'])))
+                              ROOT/'tests/line_editor_host.c',includes=[ROOT/'tests/stubs'],flags=FULL_IR)))
         cls.c.line_float_block.argtypes=[ct.c_float,ct.c_uint32];cls.c.line_bad_tail.argtypes=[ct.c_uint32,ct.c_uint32]
         cls.c.line_block.argtypes=[ct.c_int32,ct.c_uint32,ct.c_uint];cls.c.line_sample.restype=ct.c_int32
         cls.c.protocol_send.argtypes=[ct.c_uint32,ct.POINTER(ct.c_uint8),ct.c_uint]
@@ -286,11 +286,11 @@ class FaultRecoveryTests(unittest.TestCase):
     and fades back in over the normal gain ramp. A third fault within 2 s, or
     a fault before the output ever opened, stays silent until reboot."""
     QUIET=35       # blocks: FROST_FAULT_QUIET 2240 samples
-    WINDOW=1378    # blocks: FROST_FAULT_WINDOW 88200 samples
+    WINDOW=1378    # blocks: FROST_FAULT_WINDOW 96000 samples
     @classmethod
     def setUpClass(cls):
         cls.c=ct.CDLL(str(build(ROOT/('build/line_recovery_host'+('.dll' if os.name=='nt' else '.so')),
-                              ROOT/'tests/line_host.c',includes=[ROOT/'tests/stubs'])))
+                              ROOT/'tests/line_host.c',includes=[ROOT/'tests/stubs'],flags=FULL_IR)))
         cls.c.line_block.argtypes=[ct.c_int32,ct.c_uint32,ct.c_uint];cls.c.line_sample.restype=ct.c_int32
     def block(self,x=536870912,gain=65536):
         self.c.line_block(x,gain,0);return [self.c.line_sample(i) for i in range(64)]

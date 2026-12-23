@@ -7,7 +7,7 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
 from host import build
 REVERSE=71;TAPE=42;RV6=19
-FS=44100
+FS=48000
 CLEAR=16*64            # the ring is cleared over the first 16 blocks (dry meanwhile)
 def rms(x):return math.sqrt(sum(v*v for v in x)/max(1,len(x)))
 def ms(t):return int(t*FS/1000)
@@ -32,7 +32,7 @@ class ReverseTests(unittest.TestCase):
         c=self.c;self.assertEqual(c.lib_name(REVERSE),b'REVERSE');self.assertEqual(c.lib_parameter_count(REVERSE),5)
         self.assertEqual([c.lib_parameter_name(REVERSE,p) for p in range(5)],[b'TIME',b'SHAPE',b'MIX',b'TONE',b'QUALITY'])
         self.assertEqual([c.lib_bound(REVERSE,p,2) for p in range(5)],[400.,75.,50.,60.,0.])   # QUALITY STD by default
-        self.assertEqual((c.lib_bound(REVERSE,0,0),c.lib_bound(REVERSE,0,1)),(100.,700.))
+        self.assertEqual((c.lib_bound(REVERSE,0,0),c.lib_bound(REVERSE,0,1)),(100.,650.))
         self.assertEqual(c.lib_workspace(REVERSE),c.lib_workspace(TAPE))      # the delay ring, one delay per chain
         self.assertEqual(c.lib_category(REVERSE),c.lib_category(RV6))         # REVERB
     def test_dry_while_the_ring_clears(self):
@@ -95,7 +95,7 @@ class ReverseTests(unittest.TestCase):
             self.assertLess(max(abs(u-v) for u,v in zip(a,b)),1e-4,q)
     def test_extremes_stay_bounded_and_go_silent(self):
         x=[.9 if (i//60)%2 else -.9 for i in range(20000)]+[0.]*(2*FS)
-        for t,q in ((100.,0.),(700.,0.),(100.,1.),(700.,1.)):
+        for t,q in ((100.,0.),(650.,0.),(100.,1.),(650.,1.)):
             y=self.render(x,{0:t,1:100.,2:100.,3:100.,4:q})
             self.assertLess(max(abs(v) for v in y),6.0,(t,q))   # a periodic +/-0.9 square can line up with the taps (+13 dB)
             self.assertEqual(max(abs(v) for v in y[-FS//2:]),0.,(t,q))               # no feedback: exact silence

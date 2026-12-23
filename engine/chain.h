@@ -2,7 +2,7 @@
 #define FROST_CHAIN_H
 #include "effect.h"
 #include "preset.h"
-/* Mono 44.1 kHz. Caller-owned, no heap. All commands and processing execute
+/* Mono 48 kHz. Caller-owned, no heap. All commands and processing execute
  * on the audio thread at block boundaries; no concurrent setters. */
 #define FROST_SLOTS FROST_SLOT_COUNT
 #define FROST_IR_WORKSPACES FROST_PRESET_IRS
@@ -41,12 +41,7 @@ typedef struct {
     unsigned pending_preset_active;
     unsigned pending_policy_slot,pending_policy_value;   /* during a route change: NAM LITE slot mask */
 } FrostChain;
-#ifdef FROST_CONTROLLER_DELAY
-#define frost_chain_delay_available(s,type) 1
-#define frost_chain_audio_streams_fit(irs,delays) ((irs)+(delays)<=2u)
-#else
 #define frost_chain_delay_available(s,type) ((s)->delay_workspace)
-#endif
 /* 2026-12-20: tail delays (engine/metadata.h frost_ring_tail_ok, effects/delay/delay.h). After every route or preset
  * commit: with two delay-class blocks on the ring, the tail delay loses its ring pointer (its resident reset then
  * leaves the owner's header alone) and frost_ring_owner points at the owner; alone again, a delay gets

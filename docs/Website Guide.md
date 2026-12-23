@@ -112,8 +112,10 @@ capture identical to its source NAM.
 <p align="center"><img src="../assets/docs/website-live-editor.webp" alt="Editor: preset arrows and 01 GLASSY CLEAN at top left, a six-effect chain followed by an Add effect card, the NAM block selected with its model selector, knobs and QUALITY buttons, and the Effects list with search and family filters on the right" width="760"><br><sub>Editor: preset selector, free chain, the selected NAM block with its controls, and the Effects list to drag from (simulated pedal, made-up names)</sub></p>
 
 The preset selector is the main control at the top left of the Editor, above
-the signal chain. Its **◀ ▶** arrows load the previous or next
-stored preset; between them is the preset now playing. In the Frost skin,
+the signal chain. Its **◀ ▶** arrows go to the previous or next
+of the 60 slots; between them is the preset now playing. An empty slot loads as an empty
+chain: build a sound there and **Save to slot NN** keeps it. (On regular 44.1 kHz Frost
+the arrows go from one stored preset to the next.) In the Frost skin,
 the bordered **Preset** control has a chevron that turns when its list opens.
 Click its name to open
 a list of all 60 slots, including **Empty** slots, with a search box (name or
@@ -432,6 +434,29 @@ points there when it finds that firmware.
 
 There is room for 30 captures and 20 cabinets. Keep the pedal connected while a
 file loads. If loading is interrupted, the slot keeps the file it held before.
+
+### 48 kHz Frost
+
+The website serves both regular Frost (44.1 kHz, converted FCM models) and
+[48 kHz Frost](Build%20Firmware.md#6-build-frost), and recognizes which one the pedal runs.
+The model pages above are for regular Frost. With 48 kHz Frost these parts change:
+
+- The NAM block plays the capture and the IR block the cabinet. A chain takes one
+  of each, and the IR block stays right after the NAM: moved elsewhere, it goes back.
+- A NAM block has a **CAB** list and cab controls of its own only in a full preset of
+  an earlier 48 kHz build. Replace another effect with an IR block to move the cab there.
+- The DSP percent of the NAM block covers only its share of the audio processor.
+  The capture runs on the pedal's second processor, which it does not count.
+- **NAMs & IRs** shows **NAM captures** in place of the AMP models: NAM A2 `.nam` files,
+  with room for 55. **Cabinet IRs** is the same CAB 01–42 list as on regular Frost, with
+  the same files.
+- Preset files and backups include the captures and cabinets they use. A preset from
+  regular Frost opens with its NAM block off and without a capture. A
+  48 kHz preset does not open on regular Frost.
+
+Earlier 48 kHz test builds stored captures and cabs differently. The website asks you to
+update them. Captures and presets stay on the pedal. Cabs 43–62 of those builds are not
+kept: add the `.wav` files again under **Cabinet IRs**.
 
 ## Presets
 

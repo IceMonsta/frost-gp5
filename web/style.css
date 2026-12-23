@@ -1707,3 +1707,13 @@ button.presetnavname:disabled { cursor:default; opacity:.6; }
 
 /* A tail delay's TIME past the room beside its owner (live.js timeCap): the pedal shows it with MAX too. */
 .knobvalue.capped { text-decoration: underline dotted; text-underline-offset: 2px; cursor: help; }
+/* captures of the 48 kHz firmware (native/library.js); captures and cabs of the older one (native.html) */
+.nativelists { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px; align-items: start; }
+@media (max-width: 1100px) { .nativelists { grid-template-columns: 1fr; } }
+#models-native .drop { margin-bottom: 0; }
+#models-native .nativelist { margin-top: 20px; min-width: 0; }
+.library.nativequeue li { flex-wrap: wrap; align-items: center; }
+.library.nativequeue .info { flex: 1 1 260px; min-width: 0; }
+.library.nativequeue .info b { overflow-wrap: anywhere; }
+.library.nativequeue .inputrow { margin: 0 0 6px; }
+.library.nativequeue .info small { display: block; overflow-wrap: anywhere; }

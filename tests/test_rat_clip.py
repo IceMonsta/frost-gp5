@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(ROOT/'tools'),str(ROOT/'tests')]
 from host import build
-RAT,EMPTY,FS=15,255,44100
+RAT,EMPTY,FS=15,255,48000
 DIST,FILTER,VOLUME,CLIP=range(4)
 STD,TURBO,DIRTY=0.,1.,2.
 GTR=0.
@@ -64,10 +64,10 @@ class RatClipTests(unittest.TestCase):
                             y=self.render(x,self.params(dist,filt,vol,clip))
                             self.assertTrue(all(math.isfinite(v) and abs(v)<=8.0 for v in y),(clip,dist,filt,vol))
     def test_no_dc_after_settling(self):
-        """220.5 Hz has an integer period (200 samples), so over whole periods the
+        """240 Hz has an integer period (200 samples), so over whole periods the
         input itself contributes no mean: what is left is the model's own DC."""
         for clip in (STD,TURBO,DIRTY):
-            y=self.render(sine(16000,220.5,.5),self.params(50.,50.,50.,clip))[8000:]
+            y=self.render(sine(16000,240.,.5),self.params(50.,50.,50.,clip))[8000:]
             self.assertLess(abs(sum(y)/len(y)),1e-3,clip)
     def test_mode_levels_on_a_220_hz_sine(self):
         """The RMS of the three modes at DIST/FILTER/VOLUME 50 on a 220 Hz sine is
@@ -83,7 +83,7 @@ class RatClipTests(unittest.TestCase):
     # ---------------- registry / storage ----------------
     def test_clip_follows_the_old_controls_of_the_exported_model(self):
         # CLIP comes after the three original knobs; only the GTR / BASS switch (INSTR) is appended after it.
-        e=json.loads((ROOT/'web/effects.json').read_text())['effects'][str(RAT)]
+        e=json.loads((ROOT/'web/effects-48k.json').read_text())['effects'][str(RAT)]
         self.assertEqual([p['name'] for p in e['params']],['DIST','FILTER','VOLUME','CLIP','INSTR'])
         clip=e['params'][CLIP]
         self.assertEqual((clip['min'],clip['max'],clip['step'],clip['initial'],clip['labels']),(0,2,1,0,['STD','TURBO','DIRTY']))

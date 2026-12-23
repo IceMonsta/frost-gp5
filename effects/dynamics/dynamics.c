@@ -64,15 +64,15 @@ FROST_HOT FROST_NOINLINE FROST_OVL(compplus) float frost_compplus_sample(FrostCo
  * band gains are cached; output gain is computed once per block. */
 const float frost_ge9_centres[FROST_GE9_BANDS]={62.5f,125.0f,250.0f,500.0f,1000.0f,2000.0f,4000.0f,8000.0f,16000.0f};
 static const float ge9_k[FROST_GE9_BANDS][2]={
-    {-0.999960353055f,0.993723137912f},
-    {-0.999841415364f,0.987485428291f},
-    {-0.999365711755f,0.975125523234f},
-    {-0.997463651664f,0.950854581955f},
-    {-0.98986747278f,0.904008513244f},
-    {-0.959675227335f,0.81638544621f},
-    {-0.841953083923f,0.660766689239f},
-    {-0.417769991054f,0.402216375258f},
-    {0.650936469149f,-0.0205698958982f}};
+    {-0.999966534f,0.994231665f},
+    {-0.999866138f,0.988496412f},
+    {-0.999464587f,0.977123644f},
+    {-0.997858923f,0.954758777f},
+    {-0.991444861f,0.911473725f},
+    {-0.965925826f,0.830118681f},
+    {-0.866025404f,0.684545062f},
+    {-0.5f,0.440777309f},
+    {0.5f,0.0449479067f}};
 void frost_ge9_reset(FrostGE9 *s)
 {unsigned i;for(i=0;i<FROST_GE9_BANDS;++i)s->s[i][0]=s->s[i][1]=0.0f;for(i=0;i<FROST_GE9_BANDS;++i){s->db[i]=0.0f;s->k[i]=1.0f;}}
 /* 9-slot work: one call per block. The knob check runs once, then each band runs over

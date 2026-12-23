@@ -4,7 +4,7 @@
  * The dry signal always passes at unity, so you play over the held sound.
  *
  *  - Recording: the input goes into a ring of FROST_FREEZE_LEN (8,192) samples, 186 ms at
- *    44.1 kHz, in the chain's delay workspace (int16, as SHIMMER).
+ *    48 kHz, in the chain's delay workspace (int16, as SHIMMER).
  *  - HOLD ON: 100 ms later (past the pick attack) that ring is frozen.
  *  - Playback: four grains of 4,096 samples a quarter apart, each starting at a random place
  *    in the frozen ring and never crossing its seam, two forwards and two backwards, under
@@ -33,7 +33,7 @@
 #define FROST_FREEZE_LEN 8192u                   /* samples a ring (power of two) */
 #define FROST_FREEZE_GRAIN 4096u                 /* samples a grain (power of two) */
 #define FROST_FREEZE_SPREAD_BITS 12u             /* grain starts: 0 .. 4,095 = LEN - GRAIN */
-#define FROST_FREEZE_WAIT 4410u                  /* HOLD to capture: 100 ms */
+#define FROST_FREEZE_WAIT 4800u                  /* HOLD to capture: 100 ms */
 #define FROST_FREEZE_AP1 487u                    /* 11 ms (prime) */
 #define FROST_FREEZE_AP2_DELAY 751u              /* 17 ms (prime), swept */
 #define FROST_FREEZE_AP2 (FROST_FREEZE_AP2_DELAY+12u)   /* its ring, with room for the sweep */

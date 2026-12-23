@@ -35,7 +35,7 @@ jobs:
           CC: clang
           PYTHONDONTWRITEBYTECODE: '1'
           PYTHONPATH: tests
-        run: python -m unittest test_fcm_converter test_web_pedal test_fcm test_fcm_files test_web_store test_ir_files test_package_beta test_pages -v
+        run: python -m unittest test_fcm_converter test_web_pedal test_pedal_files test_web_store test_ir_files test_package_beta test_pages -v
   deploy:
     needs: check
     runs-on: ubuntu-latest

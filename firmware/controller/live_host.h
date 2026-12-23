@@ -12,11 +12,18 @@
  *   7E 16 slot on     enable/bypass                                  -> 7E 16 ok
  *   7E 17 slot type   change the slot's effect type (255 = empty)    -> 7E 17 ok
  *   7E 19 slot        IR CAB: ok slot cab busy error exists name[16]
- *   7E 1A slot cab    set IR CAB 0..FROST_IR_SLOTS (63, or 42 above six slots) -> 7E 1A ok
+ *   7E 1A slot cab    set IR CAB 0..FROST_IR_SLOTS (0 built in, 1..42 IR files) -> 7E 1A ok
+ *                     Both also for a NAM block that has a cab of its own (a full preset of before the separate IR
+ *                     block): 0 none, 1 built in; without one a NAM answers 0 and takes only 0.
+ *                     7E 17 refuses a second NAM or IR, as the pedal's own list does. An IR block stands right after
+ *                     the NAM: 7E 17 and 7E 1F put it there.
  * 7E 1F (chain order) and 7E 20 (save live sound to a preset) are handled in
  * slot_editor.h fw_files_host (32p).
  * ok = 1 accepted, 0 refused (busy, bad slot/parameter). Values use the
  * pedal's control integers (engine/control_catalog.h: value / scale + unit). */
+/* The controller runs one NAM and one cab. */
+static unsigned one_cab(const uint8_t *types)
+{unsigned i,nam=0,ir=0;for(i=0;i<FROST_SLOT_COUNT;++i){nam+=types[i]==FROST_NAM;ir+=types[i]==FROST_IR;}return nam<=1u && ir<=1u;}
 static unsigned live_host(const uint8_t *q,unsigned n,uint8_t *pl,unsigned max)
 {
     unsigned i,ok=0,slot=n>=3?q[2]:FROST_SLOT_COUNT;
@@ -31,6 +38,20 @@ static unsigned live_host(const uint8_t *q,unsigned n,uint8_t *pl,unsigned max)
         pl[at+5]=(uint8_t)editor.refusals;pl[at+6]=(uint8_t)refusal_code();return at+7u;
     }
     if(slot>=FROST_SLOT_COUNT){pl[2]=0;return 3;}
+    if(q[1]==0x19 && n==3 && max>=25u && editor.types[slot]==FROST_NAM){
+        unsigned cab=ir_cabs[slot];
+        const char *name=cab?"BUILT-IN":"NONE";
+        pl[2]=editor.ready;pl[3]=(uint8_t)slot;pl[4]=(uint8_t)cab;pl[5]=(uint8_t)(ir_file_client.held_cab[slot]!=cab);
+        pl[6]=0;pl[7]=1;
+        for(i=0;i<16u;++i){pl[8+i]=(uint8_t)*name;if(*name)++name;}
+        pl[24]=(uint8_t)globals.cab_override;return 25;
+    }
+    if(q[1]==0x1a && n==4 && editor.types[slot]==FROST_NAM){
+        if((ir_cabs[slot]?q[3]<=1u:!q[3]) && fw_editor_ready() && editor_editable(&editor)){
+            ir_cabs[slot]=q[3];ir_file_client.held_cab[slot]=64;ir_file_client.next_check=0;changed=1;++generation;ok=1;
+        }
+        pl[2]=(uint8_t)ok;return 3;
+    }
     if(q[1]==0x19 && n==3 && max>=25u){
         unsigned cab=ir_cabs[slot];uint32_t crc=0,rec=cab?store_ir_record(cab-1u,&crc):0;const char *name="BUILT IN";
         if(editor.types[slot]!=FROST_IR){pl[2]=0;return 3;}
@@ -68,7 +89,9 @@ static unsigned live_host(const uint8_t *q,unsigned n,uint8_t *pl,unsigned max)
         if((type<FROST_EFFECTS || type==FROST_EMPTY) && editor_editable(&editor)){
             uint8_t types[FROST_SLOT_COUNT],order[FROST_SLOT_COUNT];
             for(i=0;i<FROST_SLOT_COUNT;++i){types[i]=editor.types[i];order[i]=editor.order[i];}
-            types[slot]=(uint8_t)type;ok=(unsigned)editor_queue_route(&editor,types,order,editor.pre);if(ok){changed=1;++generation;if(editor.types[slot]!=type)arm_new_effect(slot,type);}
+            types[slot]=(uint8_t)type;
+            if(!one_cab(types)){pl[2]=0;return 3;}
+            ok=(unsigned)editor_queue_route(&editor,types,order,editor.pre);if(ok){changed=1;++generation;if(editor.types[slot]!=type)arm_new_effect(slot,type);}
         }
     }else return 0;
     pl[2]=(uint8_t)ok;return 3;

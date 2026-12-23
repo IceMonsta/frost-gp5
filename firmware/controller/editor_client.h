@@ -152,7 +152,7 @@ static int editor_refuse_route(FrostEditor *e,const uint8_t *types)
 {e->clash=editor_holder(e,types);e->error=e->clash==FROST_EMPTY?3u:6u;if(e->error==6u)++e->refusals;return 0;}
 static int editor_queue_route(FrostEditor *e,const uint8_t *types,const uint8_t *order,unsigned pre)
 {
-    unsigned i,irs=0,delays=0,mods=0,reverbs=0,ants=0,mask=0;
+    unsigned i,irs=0,delays=0,mods=0,reverbs=0,ants=0,mask=0;uint8_t paired[FROST_SLOT_COUNT];
     if(!editor_editable(e) || pre>FROST_SLOT_COUNT)return 0;
     for(i=0;i<FROST_SLOT_COUNT;++i){
         if(!frost_control_find(types[i]) || order[i]>=FROST_SLOT_COUNT || (mask&(1u<<order[i])))return 0;
@@ -163,8 +163,10 @@ static int editor_queue_route(FrostEditor *e,const uint8_t *types,const uint8_t 
         ants=frost_ring_step(ants,types[i]);   /* ANT DELAY's and the tail delays' pairing (engine/metadata.h) */
     }
     if(!frost_ring_admits(ants))return editor_refuse_route(e,types);
+    for(i=0;i<FROST_SLOT_COUNT;++i)paired[i]=order[i];
+    frost_pair_order(types,paired,FROST_SLOT_COUNT);
     for(i=0;i<FROST_SLOT_COUNT;++i){
-        e->route_types[i]=types[i];e->route_order[i]=order[i];
+        e->route_types[i]=types[i];e->route_order[i]=paired[i];
         e->basis_types[i]=e->types[i];e->basis_order[i]=e->order[i];
     }
     e->route_pre=pre;e->basis_pre=e->pre;e->route_state=1;e->error=0;return 1;

@@ -6,7 +6,10 @@
 //   presets:    firmware FPST, six-slot pedals (storage 2): pst-0..pst-3, 15 x 264-byte records (1..60);
 //               nine-slot pedals: storage 3 psn-* (8 parameters), storage 4 psx-* (10); 42 IR slots
 // Legacy single amp-NN files (Frost 31s/31t3) are migrated into the groups.
+//   storage 5, the experimental 48 kHz firmware with native NAM: the files of storage 4, presets saved there as record
+//   version 4, and NAM captures in a store of their own (native/files.js). It has no use for the amp-* files.
 import { FILES, crc32, fileHeader, parseHeader, recordLabel, checkRecord } from './pedal.js?v=1.18.19';
+import { CaptureFiles, CAPTURES, KINDS, cleanName } from './native/files.js?v=1.18.19';
 
 export const GROUPS = {
   amp: { firm: 0x4d434646, prefix: 'amp-', files: 7, slots: 10, size: 400 },
@@ -15,12 +18,13 @@ export const GROUPS = {
   glb: { firm: 0x424c4746, prefix: 'glb-', files: 1, slots: 1, size: 4032 },
 };
 export const PRESETS = 60;
+export const NATIVE_STORAGE = 6;   // 5: test builds, which kept other cabs next to 30 captures
 /** The pedal's file layout for its storage version (who().storage): 2 = six-slot presets and
  * 63 IR slots, 3 = nine-slot presets (psn-0..psn-5) and 42 IR slots (ir-00..ir-13). */
 export function storageLayout(storage) {
   const nine = storage >= 3;
   return {
-    storage, slots: nine ? 9 : 6, irSlots: nine ? 42 : 63,
+    storage, native: storage === NATIVE_STORAGE, slots: nine ? 9 : 6, irSlots: nine ? 42 : 63,
     groups: { ...GROUPS, ir: { ...GROUPS.ir, files: nine ? 14 : 21 },
       pst: storage >= 4 ? { firm: GROUPS.pst.firm, prefix: 'psx-', files: 7, slots: 9, size: 436 } : nine ? { firm: GROUPS.pst.firm, prefix: 'psn-', files: 6, slots: 11, size: 364 } : GROUPS.pst },
   };
@@ -43,8 +47,12 @@ const recordRefs = r => r[2] >= 2 ? 32 + recordStride(r) * r[3] : 248;
 const recordIrSlots = r => r[2] >= 2 ? 42 : 63;
 const recordCtl = r => r[2] >= 2 ? r[30] | r[31] << 8 : r[27];
 const sealPreset = r => { new DataView(r.buffer, r.byteOffset, r.length).setUint32(r.length - 4, crc32(r.subarray(0, r.length - 4)), true); return r; };
-const isPreset = r => r[0] === 0x46 && r[1] === 0x50 && (r[2] === 1 || ((r[2] === 2 || r[2] === 3) && r[3] > 6 && r[3] <= 9)) &&
+const isPreset = r => r[0] === 0x46 && r[1] === 0x50 && (r[2] === 1 || ((r[2] >= 2 && r[2] <= 4) && r[3] > 6 && r[3] <= 9)) &&
   r.length === recordSize(r) && slotOk(r, r.length);
+/** Saved by the 48 kHz firmware (record version 4): version 3 whose type 33 block is a native NAM, its MODEL a stored
+ *  capture (0 = none). With a NAM the first reference is a cab of its own (0 none, 1 built in; only presets
+ *  of before the separate IR block have one) and the second the IR block's. */
+export const isNativePreset = r => r[2] === 4;
 export function presetName(rec) { let e = 4; while (e < 20 && rec[e]) e++; return new TextDecoder().decode(rec.subarray(4, e)); }
 export function checkPreset(rec) { if (!(rec instanceof Uint8Array) || !isPreset(rec)) throw new Error('not a Frost preset'); }
 export function renamePreset(rec, name) {
@@ -55,9 +63,14 @@ export function renamePreset(rec, name) {
 }
 /** `rec` as a record for a pedal with `slots` slots (6 or 9). Six-slot presets gain EMPTY slots
  * 7..9; a nine-slot preset fits a six-slot pedal only when blocks 7..9 are empty. Cabinet numbers
- * the target pedal does not have (43..63 on nine slots) become the built-in cabinet. */
-export function convertPreset(rec, slots, parameters = 8) {
+ * the target pedal does not have (43..63 on nine slots) become the built-in cabinet. native: for the 48 kHz firmware,
+ * which reads the nine-slot records of regular Frost itself. */
+export function convertPreset(rec, slots, parameters = 8, native = false) {
   checkPreset(rec);
+  if (isNativePreset(rec)) {
+    if (!native) throw new Error('This preset was saved by the 48 kHz firmware with native NAM. Regular Frost cannot play it.');
+    return Uint8Array.from(rec);
+  }
   const from = recordSlots(rec);
   const stride = parameters > 8 ? 44 : 36, srcStride = recordStride(rec);
   if (from === slots && stride === srcStride) return Uint8Array.from(rec);
@@ -92,11 +105,19 @@ const b64dec = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 // (type 3, in block order) keep their cabinet at 248/250 as a uint16 storage
 // index (CAB 1..63 = 0..62; 0xffff = built in).
 export const NAM_TYPE = 33, IR_TYPE = 3;
+/** Whether a version 4 record has a NAM block: its IR block's cab is then the second reference. */
+export const nativeNam = r => Array.from({ length: recordSlots(r) }, (_, i) => r[32 + recordStride(r) * i]).includes(NAM_TYPE);
 function presetRefs(rec, visit) {
   const dv = new DataView(rec.buffer, rec.byteOffset, rec.length), irSlots = recordIrSlots(rec); let b = 0;
   for (let i = 0; i < recordSlots(rec); i++) {
     const o = 32 + recordStride(rec) * i, type = rec[o];
-    if (type === NAM_TYPE) {
+    if (type === NAM_TYPE && isNativePreset(rec)) {
+      const v = Math.round(dv.getFloat32(o + 4, true)), n = v >= 1 && v <= CAPTURES ? v : 0;
+      visit('capture', n, m => dv.setFloat32(o + 4, m, true));
+    } else if (type === IR_TYPE && isNativePreset(rec)) {
+      const at = recordRefs(rec) + (nativeNam(rec) ? 2 : 0), ref = dv.getUint16(at, true);
+      visit('cab', ref < irSlots ? ref + 1 : 0, c => dv.setUint16(at, c ? c - 1 : 0xffff, true));
+    } else if (type === NAM_TYPE) {
       const v = rec[o + 3] > 0 ? dv.getFloat32(o + 4, true) : 0, n = v >= 0.5 ? Math.min(63, Math.round(v)) : 0;
       visit('model', n, m => { if (rec[o + 3] > 0) dv.setFloat32(o + 4, m, true); });
     } else if (type === IR_TYPE && b < 2) {
@@ -105,16 +126,19 @@ function presetRefs(rec, visit) {
     }
   }
 }
-/** The user MODEL (1..63) and CAB (1..63) numbers a preset plays; built-in ones are left out. */
+const LISTS = { model: 'models', cab: 'cabs', capture: 'captures' };
+/** The user MODEL (1..63) and CAB (1..63) numbers a preset plays, and for the 48 kHz firmware its captures
+ *  (1..55); built-in ones are left out. */
 export function presetAssets(rec) {
-  checkPreset(rec); const out = { models: [], cabs: [] };
-  presetRefs(rec, (kind, n) => { const l = kind === 'model' ? out.models : out.cabs; if (n && !l.includes(n)) l.push(n); });
+  checkPreset(rec); const out = { models: [], cabs: [], captures: [] };
+  presetRefs(rec, (kind, n) => { const l = out[LISTS[kind]]; if (n && !l.includes(n)) l.push(n); });
   return out;
 }
-/** A copy of `rec` with MODEL and CAB numbers renumbered by the maps {old: new}. */
-export function remapPreset(rec, models = {}, cabs = {}) {
+/** A copy of `rec` with MODEL and CAB (and capture) numbers renumbered by the maps {old: new}. */
+export function remapPreset(rec, models = {}, cabs = {}, captures = {}) {
+  const maps = { model: models, cab: cabs, capture: captures };
   checkPreset(rec); const r = Uint8Array.from(rec);
-  presetRefs(r, (kind, n, set) => { const m = kind === 'model' ? models : cabs; if (n && m[n] != null && m[n] !== n) set(m[n]); });
+  presetRefs(r, (kind, n, set) => { const m = maps[kind]; if (n && m[n] != null && m[n] !== n) set(m[n]); });
   return sealPreset(r);
 }
 /** Checksum (last 4 bytes) of a stored AMP (400 B) or cabinet (1048 B) record: identifies identical files. */
@@ -136,12 +160,23 @@ export function parsePresetFile(text) {
     }
     return out;
   };
-  return { record, name: presetName(record), used, models: take(j.models, 'model', GROUPS.amp.size), cabs: take(j.cabs, 'cab', GROUPS.ir.size) };
+  const takeNative = (list, wanted, most) => {
+    const out = [];
+    for (const a of Array.isArray(list) ? list : []) {
+      const n = a?.number;
+      if (!Number.isInteger(n) || !wanted.includes(n) || out.some(x => x.number === n) || typeof a.data !== 'string') continue;
+      let data; try { data = b64dec(a.data); } catch { continue; }
+      if (!data.length || data.length % 4 || data.length > most || crc32(data) !== a.crc) continue;
+      out.push({ number: n, name: cleanName(String(a.name ?? '')) || `${n}`, data, crc: a.crc });
+    }
+    return out;
+  };
+  return { record, name: presetName(record), native: isNativePreset(record), used, captures: takeNative(j.captures, used.captures, KINDS.nam.most), models: take(j.models, 'model', GROUPS.amp.size), cabs: take(j.cabs, 'cab', GROUPS.ir.size) };
 }
 
 export class Store {
-  /** files: a PedalFiles (pedal.js); storage: who().storage (2 six-slot, 3 nine-slot). */
-  constructor(files, storage = 2) { this.f = files; this.layout = storageLayout(storage); this.slots = this.layout.slots; this.irSlots = this.layout.irSlots; }
+  /** files: a PedalFiles (pedal.js); storage: who().storage (2 six-slot, 3 nine-slot, 6 the 48 kHz firmware). */
+  constructor(files, storage = 2) { this.f = files; this.layout = storageLayout(storage); this.slots = this.layout.slots; this.irSlots = this.layout.irSlots; this.native = this.layout.native; this.library = this.native ? new CaptureFiles(files) : null; this.held = null; this.fileAccess = null; }
   group(kind) {
     const group = this.layout.groups[kind];
     if (!group) throw new Error(`Unknown storage group "${kind}". Reload the website with Ctrl+Shift+R to update its files.`);
@@ -189,7 +224,7 @@ export class Store {
     const G = this.group(kind), d = await this.readGroup(kind, Math.floor(index / G.slots), files);
     if (!d) return null;
     const r = d.subarray((index % G.slots) * G.size, (index % G.slots + 1) * G.size);
-    return slotOk(r, G.size) && (kind !== 'pst' || isPreset(r)) ? Uint8Array.from(r) : null;
+    return slotOk(r, G.size) && (kind !== 'pst' || this.plays(r)) ? Uint8Array.from(r) : null;
   }
   async putSlot(kind, index, rec, say) {
     const G = this.group(kind), g = Math.floor(index / G.slots), o = (index % G.slots) * G.size;
@@ -218,6 +253,33 @@ export class Store {
   }
   ampRename(i, name, expectedCrc) { return this.renameAsset('amp', i, name, expectedCrc); }
   irRename(i, name, expectedCrc) { return this.renameAsset('ir', i, name, expectedCrc); }
+  // ---- captures of the 48 kHz firmware (native/files.js), kind 'nam', numbers from 1 ----
+  /** { nam: { n: { label, crc } } }. Only this page writes them, so they are read once per connection. */
+  async nativeFiles(again = false) {
+    if (!this.native) return { nam: {} };
+    if (this.held && !again) return this.held;
+    if (!this.fileAccess) {   // the first 48 kHz builds refuse these addresses
+      const r = await this.f.ask([0x7e, 0x05, 0, 0, 6, 0, 4]);
+      if (!r) throw new Error('The pedal does not answer');
+      this.fileAccess = r[2] === 1;
+    }
+    const held = { nam: {} };
+    if (this.fileAccess) for (const [n, h] of await this.library.entries('nam')) held.nam[n] = { label: h.name, crc: h.crc };
+    return this.held = held;
+  }
+  needFileAccess() { if (!this.fileAccess) throw new Error('This build of the 48 kHz firmware cannot load files over USB. Install a newer build first.'); }
+  async nativePut(kind, n, name, data, progress) {
+    await this.nativeFiles(); this.needFileAccess();
+    const held = this.held; this.held = null;                // read again if this fails
+    await this.library.add(kind, n, data, name, progress);
+    held[kind][n] = { label: cleanName(name) || `${kind.toUpperCase()} ${n}`, crc: crc32(data) }; this.held = held;
+  }
+  async nativeRemove(kind, n) {
+    await this.nativeFiles(); this.needFileAccess();
+    const held = this.held; this.held = null;
+    await this.library.remove(kind, n);
+    delete held[kind][n]; this.held = held;
+  }
   // ---- AMP models ----
   /** Move legacy amp-NN single files into the groups (MODEL numbers kept). Returns how many moved. */
   async migrate(say = () => {}) {
@@ -237,6 +299,7 @@ export class Store {
     return Object.keys(best).length;
   }
   async amps(onProgress) {
+    if (this.native) return { models: (await this.nativeFiles()).nam, used: 0 };
     const files = await this.scan(onProgress), out = {};
     for (let g = 0; g < GROUPS.amp.files; g++) {
       const d = await this.readGroup('amp', g, files); if (!d) continue;
@@ -249,7 +312,7 @@ export class Store {
     return { models: out, used: files.reduce((s, h) => s + h.sectors, 0) };
   }
   async ampGet(i) { await this.migrate(); return this.slot('amp', i); }
-  async ampPut(i, rec, say) { checkRecord(rec); if (!(i >= 0 && i < 64)) throw new Error('MODEL must be 0..63'); await this.migrate(say); await this.putSlot('amp', i, rec, say); }
+  async ampPut(i, rec, say) { if (this.native) throw new Error('The 48 kHz firmware plays NAM captures, not Frost models (.fcm). Load the original .nam file instead.'); checkRecord(rec); if (!(i >= 0 && i < 64)) throw new Error('MODEL must be 0..63'); await this.migrate(say); await this.putSlot('amp', i, rec, say); }
   async ampRemove(i) { await this.migrate(); await this.putSlot('amp', i, null); }
   // ---- cabinet IRs (CAB 1..63, or 1..42 on nine-slot pedals; storage indices from 0) ----
   async irs() {
@@ -273,34 +336,54 @@ export class Store {
     const G = this.group('pst');
     for (let g = 0; g < G.files; g++) {
       const d = await this.readGroup('pst', g, files); if (!d) continue;
-      for (let s = 0; s < G.slots && g * G.slots + s < PRESETS; s++) { const r = d.subarray(s * G.size, (s + 1) * G.size); if (isPreset(r)) { out[g * G.slots + s] = { name: presetName(r) }; records[g * G.slots + s] = Uint8Array.from(r); } }
+      for (let s = 0; s < G.slots && g * G.slots + s < PRESETS; s++) { const r = d.subarray(s * G.size, (s + 1) * G.size); if (this.plays(r)) { out[g * G.slots + s] = { name: presetName(r) }; records[g * G.slots + s] = Uint8Array.from(r); } }
     }
     // the whole records came in this same read: the preset list draws every chain from them, with no read per preset
     // (not enumerable: the list's keys stay the slots)
     Object.defineProperty(out, 'records', { value: records });
     return out;
   }
+  /** Whether this pedal's firmware reads the record: regular Frost shows presets of the 48 kHz firmware as empty. */
+  plays(r) { return isPreset(r) && (this.native || !isNativePreset(r)); }
   presetGet(i) { return this.slot('pst', i); }
-  async presetPut(i, rec) { if (!(i >= 0 && i < PRESETS)) throw new Error('preset must be 1..60'); await this.putSlot('pst', i, rec ? convertPreset(rec, this.slots, this.layout.storage >= 4 ? 10 : 8) : null); }
+  async presetPut(i, rec) { if (!(i >= 0 && i < PRESETS)) throw new Error('preset must be 1..60'); await this.putSlot('pst', i, rec ? convertPreset(rec, this.slots, this.layout.storage >= 4 ? 10 : 8, this.native) : null); }
   async presetRename(i, name) { const r = await this.presetGet(i); if (!r) throw new Error('empty preset'); await this.presetPut(i, renamePreset(r, name)); }
   presetDelete(i) { return this.presetPut(i, null); }
   /** Preset i as a .frostpreset object, with the AMP models and cabinets it uses. */
   async presetFile(i) {
     const rec = await this.presetGet(i); if (!rec) throw new Error('the preset could not be read');
     const used = presetAssets(rec), models = [], cabs = [];
+    if (this.native) used.models = [];   // an older preset's FCM model: this firmware has no capture for it
     for (const n of used.models) { const r = await this.ampGet(n); if (r) models.push({ number: n, name: recordLabel(r), record: b64enc(r) }); }
     for (const n of used.cabs) { const r = await this.irGet(n - 1); if (r) cabs.push({ number: n, name: recordLabel(r), record: b64enc(r) }); }
-    return { format: 'frost-preset', version: 1, number: i + 1, name: presetName(rec), record: b64enc(rec), models, cabs };
+    const file = { format: 'frost-preset', version: 1, number: i + 1, name: presetName(rec), record: b64enc(rec), models, cabs };
+    if (isNativePreset(rec)) {
+      const take = async (kind, list) => {
+        const out = [];
+        if (list.length) await this.nativeFiles();
+        for (const n of this.fileAccess ? list : []) { const h = await this.library.get(kind, n); if (h) out.push({ number: n, name: h.name, crc: h.crc, data: b64enc(h.data) }); }
+        return out;
+      };
+      file.captures = await take('nam', used.captures);
+    }
+    return file;
   }
   /** Import a parsed preset file as preset i. `models` / `cabs` map each
    * included file's number to {to, write}: written to MODEL/CAB `to` when
    * `write`, and the preset renumbered to play it there. Files first, the
    * preset last: a failed file write leaves the preset unwritten. */
-  async presetImport(i, file, models = {}, cabs = {}, say) {
-    const mm = {}, cm = {};
+  async presetImport(i, file, models = {}, cabs = {}, say, captures = {}) {
+    const mm = {}, cm = {}, nm = {};
+    convertPreset(file.record, this.slots, this.layout.storage >= 4 ? 10 : 8, this.native);   // refuse it before any file is written
+    for (const a of file.captures || []) {
+      const c = captures[a.number]; if (!c) continue;
+      if (!(c.to >= 1 && c.to <= CAPTURES)) throw new Error(`Slots are 1 to ${CAPTURES}`);
+      if (c.write) await this.nativePut('nam', c.to, a.name, a.data);
+      nm[a.number] = c.to;
+    }
     for (const a of file.models) { const c = models[a.number]; if (!c) continue; if (!(c.to >= 1 && c.to <= 63)) throw new Error('MODEL must be 1..63'); if (c.write) await this.ampPut(c.to, a.record, say); mm[a.number] = c.to; }
     for (const a of file.cabs) { const c = cabs[a.number]; if (!c) continue; if (!(c.to >= 1 && c.to <= this.irSlots)) throw new Error(`CAB must be 1..${this.irSlots}`); if (c.write) await this.irPut(c.to - 1, a.record, say); cm[a.number] = c.to; }
-    await this.presetPut(i, remapPreset(file.record, mm, cm));
+    await this.presetPut(i, remapPreset(file.record, mm, cm, nm));
   }
   /** Swap presets a and b (either may be empty). beta.12: one scan and one read
    * per group file, then one write per group (was three scans and reads first). */
@@ -343,13 +426,24 @@ export class Store {
   async backup() {
     await this.migrate(); const files = await this.scan(), out = [];
     for (const kind of Object.keys(GROUPS)) for (let g = 0; g < this.group(kind).files; g++) { const d = await this.readGroup(kind, g, files); if (d) out.push({ kind, g, data: b64enc(d) }); }
+    if (this.native) {
+      const held = await this.nativeFiles();
+      for (const n of Object.keys(held.nam).map(Number)) { const h = await this.library.get('nam', n); if (h) out.push({ kind: 'native-nam', g: n, name: h.name, crc: h.crc, data: b64enc(h.data) }); }
+    }
     return JSON.stringify({ format: 'frost-backup', version: 1, storage: this.layout.storage, created: new Date().toISOString(), files: out }, null, 1);
   }
   async restore(text, say = () => {}) {
     const j = JSON.parse(text); if (j.format !== 'frost-backup' || j.version !== 1) throw new Error('not a Frost backup file');
-    const want = {}, source = storageLayout(j.storage || 2), presets = [];
+    const want = {}, source = storageLayout(j.storage || 2), presets = [], own = {};
     for (const f of j.files) {
+      if (f.kind === 'native-cab') continue;   // a cab of a test build, which kept them next to the captures
+      if (f.kind === 'native-nam') {
+        const data = b64dec(f.data);
+        if (!(f.g >= 1 && f.g <= CAPTURES) || !data.length || data.length % 4 || data.length > KINDS.nam.most || crc32(data) !== f.crc) throw new Error('bad backup entry');
+        own[f.g] = { name: f.name, crc: f.crc, data }; continue;
+      }
       const G = source.groups[f.kind]; if (!G || !(f.g >= 0 && f.g < G.files)) throw new Error('bad backup entry');
+      if (this.native && f.kind === 'amp') continue;   // FCM models: this firmware does not play them
       const d = b64dec(f.data); if (d.length !== G.slots * G.size) throw new Error('bad backup entry size');
       if (f.kind === 'pst') { for (let s = 0; s < G.slots; s++) { const r = d.subarray(s * G.size, (s + 1) * G.size); if (isPreset(r)) presets[f.g * G.slots + s] = r; } }
       else if (f.kind !== 'ir' || f.g < this.group('ir').files) want[f.kind + f.g] = d;   // IR files past this pedal's slots are left out
@@ -359,12 +453,20 @@ export class Store {
       presets.forEach((r, i) => {
         if (i >= PRESETS) return; const g = Math.floor(i / P.slots);
         if (!want['pst' + g]) want['pst' + g] = new Uint8Array(P.slots * P.size);
-        want['pst' + g].set(convertPreset(r, this.slots, this.layout.storage >= 4 ? 10 : 8), (i % P.slots) * P.size);
+        want['pst' + g].set(convertPreset(r, this.slots, this.layout.storage >= 4 ? 10 : 8, this.native), (i % P.slots) * P.size);
       });
     }
     if (want.glb0) { const r = await this.f.ask([0x7e, 0x1b]); if (!r || r.length !== 8 || r[2] !== 1) throw new Error('This backup needs Frost 31z6 or later.'); }
+    if (this.native && source.storage >= 5) {   // a backup of regular Frost holds no captures: those on the pedal stay
+      const held = await this.nativeFiles(true);
+      if (this.fileAccess) for (let n = 1; n <= CAPTURES; n++) {
+        const to = own[n], now = held.nam[n];
+        if (to && (now?.crc !== to.crc || now.label !== cleanName(to.name))) { say(`restoring capture ${n}`); await this.nativePut('nam', n, to.name, to.data); }
+        else if (!to && now) await this.nativeRemove('nam', n);
+      } else if (Object.keys(own).length) this.needFileAccess();
+    }
     await this.migrate();
     // Older backups had no global group: preserve settings/setlists in that case.
-    for (const kind of Object.keys(GROUPS)) for (let g = 0; g < this.group(kind).files; g++) { if (kind === 'glb' && !want.glb0) continue; say(`restoring ${this.group(kind).prefix}${g}`); await this.writeGroup(kind, g, want[kind + g] || null); }
+    for (const kind of Object.keys(GROUPS)) for (let g = 0; g < this.group(kind).files; g++) { if ((kind === 'glb' && !want.glb0) || (this.native && kind === 'amp')) continue; say(`restoring ${this.group(kind).prefix}${g}`); await this.writeGroup(kind, g, want[kind + g] || null); }
   }
 }

@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
 from host import build
-FS=44100.0
+FS=48000.0
 
 def tone(freqs,n,amp=0.3):
     return [sum(amp*math.sin(2*math.pi*f*i/FS+0.7*k) for k,f in enumerate(freqs)) for i in range(n)]
@@ -70,34 +70,34 @@ class PitchShiftTests(unittest.TestCase):
     def test_pitch_is_exact_at_every_ratio_with_bounded_delay(self):
         for ratio in (0.5,0.70710678,0.94387431,2.0):
             for f0 in (98.,220.):
-                y=self.run_splicer(harmonic(f0,44100),ratio)
+                y=self.run_splicer(harmonic(f0,48000),ratio)
                 self.assertGreater(self.c.ps_splices(),3,(ratio,f0))
-                self.assertLess(abs(pitch_cents(y[22050:22050+8192],f0*ratio)),1.5,(ratio,f0))
+                self.assertLess(abs(pitch_cents(y[24000:24000+8192],f0*ratio)),1.5,(ratio,f0))
                 self.assertGreaterEqual(self.c.ps_dmin(),2.,(ratio,f0))
                 self.assertLessEqual(self.c.ps_dmax(),1650.,(ratio,f0))
 
     def test_low_notes_and_chords_raise_without_collapsing(self):
         # E2 and an E power chord need jumps of one (535) or two (1070) source periods.
-        for x in (harmonic(82.41,44100),[a+b for a,b in zip(harmonic(82.41,44100,.15),harmonic(123.47,44100,.15))]):
+        for x in (harmonic(82.41,48000),[a+b for a,b in zip(harmonic(82.41,48000,.15),harmonic(123.47,48000,.15))]):
             y=self.run_splicer(x,2.,dmin=32.,dmax=1650.,jmax=1336,fade_max=256)
             self.assertGreater(self.c.ps_dmin(),2.)
-            self.assertLess(abs(pitch_cents(y[22050:22050+8192],164.82)),1.5)
+            self.assertLess(abs(pitch_cents(y[24000:24000+8192],164.82)),1.5)
 
     def test_pick_attacks_are_detected_but_sustained_low_chords_are_not(self):
-        held=[a+b+c for a,b,c in zip(harmonic(82.41,44100,.2),harmonic(123.47,44100,.2),harmonic(164.81,44100,.2))]
+        held=[a+b+c for a,b,c in zip(harmonic(82.41,48000,.2),harmonic(123.47,48000,.2),harmonic(164.81,48000,.2))]
         self.run_splicer(held,0.9);self.assertLessEqual(self.c.ps_onsets(),1)   # the start only
-        plucks=[0.]*44100;rng=random.Random(3)
-        for t in (4410,15000,30000):
+        plucks=[0.]*48000;rng=random.Random(3)
+        for t in (4800,15000,30000):
             for i in range(t,t+6000):plucks[i]+=0.3*math.exp(-(i-t)/2000.)*math.sin(2*math.pi*196*(i-t)/FS)+(0.1*rng.uniform(-1,1) if i<t+60 else 0.)
         self.run_splicer(plucks,0.9);self.assertEqual(self.c.ps_onsets(),3)
 
     def test_octave_voices(self):
-        x=harmonic(196.,22050)
+        x=harmonic(196.,24000)
         dry=self.octave(x,100.,0.,0.)
         self.assertLess(max(abs(a-b) for a,b in zip(dry,x)),1e-6)        # unused voices are off: dry only
         sub=self.octave(x,0.,100.,0.);up=self.octave(x,0.,0.,100.)
-        self.assertLess(abs(pitch_cents(sub[11025:11025+8192],98.)),2.)
-        self.assertLess(abs(pitch_cents(up[11025:11025+8192],392.)),2.)
+        self.assertLess(abs(pitch_cents(sub[12000:12000+8192],98.)),2.)
+        self.assertLess(abs(pitch_cents(up[12000:12000+8192],392.)),2.)
         self.assertTrue(all(math.isfinite(v) and abs(v)<=8. for v in self.octave([4. if i%2 else -4. for i in range(8000)],100.,100.,100.)))
 
 if __name__=='__main__':unittest.main()

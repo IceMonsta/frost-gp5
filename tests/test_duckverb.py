@@ -9,7 +9,7 @@ sys.path.insert(0,str(ROOT/'tools'))
 from host import build
 DUCKVERB=74;TAPE=42;RV6=19
 DECAY,TONE,DUCK,RELEASE,MIX,TAIL=range(6)
-FS=44100
+FS=48000
 CLEAR=8*64             # the ring is cleared over the first 8 blocks (dry only meanwhile)
 def rms(x):return math.sqrt(sum(v*v for v in x)/max(1,len(x)))
 def chord(n):          # a decaying low chord, like a strum
@@ -40,7 +40,7 @@ class DuckverbTests(unittest.TestCase):
         self.assertEqual(c.lib_workspace(DUCKVERB),c.lib_workspace(TAPE))      # the delay ring, one delay per chain
         self.assertEqual(c.lib_category(DUCKVERB),c.lib_category(RV6))         # REVERB
     def test_catalog(self):
-        d=json.loads((ROOT/'web/effects.json').read_text())
+        d=json.loads((ROOT/'web/effects-48k.json').read_text())
         e=d['effects'][str(DUCKVERB)]
         self.assertEqual(e['short'],'DUCKVERB')
         self.assertEqual([p['name'] for p in e['params']],['DECAY','TONE','DUCK','RELEASE','MIX','TAIL'])
@@ -48,7 +48,7 @@ class DuckverbTests(unittest.TestCase):
         self.assertEqual(e['params'][5]['labels'],['OFF','ON'])
         self.assertIn(DUCKVERB,d['picker'][3])
     def test_dry_while_the_ring_clears_then_reverb(self):
-        x=[.3*math.sin(2*math.pi*220*i/FS) for i in range(FS)]
+        x=[.3*math.sin(2*math.pi*233*i/FS) for i in range(FS)]
         y=self.render(x,{MIX:100.,DUCK:0.})
         for i in range(CLEAR):self.assertEqual(y[i],0.)                        # MIX 100 is all wet, the ring is still clearing
         self.assertGreater(rms(y[FS//2:]),.03)

@@ -24,7 +24,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
 from host import build
-FS=44100
+FS=48000
 DROP,OCTAVE=0,1
 
 def export_tree(rev,dest):
@@ -108,7 +108,7 @@ def write_wav(path,y,scale=1.):
         w.writeframes(struct.pack('<%dh'%len(y),*[max(-32768,min(32767,round(v*scale*32767))) for v in y]))
 def read_wav(path):
     with wave.open(str(path),'rb') as w:
-        if (w.getnchannels(),w.getsampwidth(),w.getframerate())!=(1,2,FS):raise ValueError('needs mono 16-bit 44.1 kHz: '+str(path))
+        if (w.getnchannels(),w.getsampwidth(),w.getframerate())!=(1,2,FS):raise ValueError('needs mono 16-bit 48.0 kHz: '+str(path))
         d=w.readframes(w.getnframes())
     v=struct.unpack('<%dh'%(len(d)//2),d);x=buf(len(v))
     for i,s in enumerate(v):x[i]=s/32768.
@@ -184,7 +184,7 @@ def main():
     a=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument('--out',required=True,help='output folder outside the repository')
     a.add_argument('--base',default='HEAD',help='Git revision of the previous algorithms')
-    a.add_argument('--input',nargs='*',default=[],help='extra mono 16-bit 44.1 kHz DI WAVs for listening renders')
+    a.add_argument('--input',nargs='*',default=[],help='extra mono 16-bit 48.0 kHz DI WAVs for listening renders')
     a.add_argument('--only',choices=('drop','octave'),nargs='*')
     a.add_argument('--no-wav',action='store_true')
     o=a.parse_args()

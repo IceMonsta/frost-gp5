@@ -17,8 +17,8 @@ restore-stock: the same, for Valeton's own image. The image must match the
         must be stock V1.0.6. The pedal cannot send its firmware back, so the
         stock image has to come from Valeton; this tool never reads firmware.
 
-Nothing here changes gp5tool, fcm_files or frost_store; it only calls them.
-A backup is restored with: python tools/fcm_files.py restore FILE
+Nothing here changes gp5tool, pedal_files or frost_store; it only calls them.
+A backup is restored with: python tools/pedal_files.py restore FILE
 """
 import argparse
 import datetime
@@ -121,7 +121,7 @@ def verify(gp, mode, before, open_pedal, store_cls, say, want=None, tries=10, wa
             if who == 'frost':
                 after = content_hash(store_cls(pedal).backup())
                 if after == before: return True, 'the pedal is back on Frost and its presets, AMP models and IRs read the same as the backup'
-                return False, 'the pedal is back on Frost, but its storage differs from the backup; restore it with: python tools/fcm_files.py restore FILE'
+                return False, 'the pedal is back on Frost, but its storage differs from the backup; restore it with: python tools/pedal_files.py restore FILE'
         except Exception as e:      # still restarting
             last = e
         time.sleep(wait)
@@ -165,8 +165,8 @@ def main(argv=None):
     say = lambda s: print(s, flush=True)
     try:
         gp, stage = load_gp5tool(a.stage)
-        import fcm_files, frost_store
-        opener = lambda: fcm_files.open_pedal(stage)
+        import pedal_files, frost_store
+        opener = lambda: pedal_files.open_pedal(stage)
         if a.cmd == 'backup':
             text, digest = read_twice(opener, frost_store.Store, say)
             say('Backup saved: %s (both reads match, %s…)' % (save_backup(text, digest, a.out), digest[:12])); return 0

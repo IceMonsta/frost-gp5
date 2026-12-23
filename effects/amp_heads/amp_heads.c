@@ -238,7 +238,7 @@ FROST_NOINLINE FROST_OVL(ampheads) float frost_amphead_sample(FrostAmpHead *s,fl
 /* Layout gap (2026-12-08): lead ADAA made this module 1,800 bytes larger; the
  * gap after its end (.ovl_gap.ampheads: not part of the module, not copied into
  * the pool) makes the shift of every later dsp-data module 2,048 bytes, a
- * multiple of 512, so their alignment is the same as before (see fcm_effect.c).
+ * multiple of 512, so their alignment is the same as before.
  * 2026-12-17: the lead voices moved to ampleads (module 4,436 -> 1,596 bytes); the gap
  * grows by the 2,840 bytes, so every later module keeps its address (ampleads is last). */
 __attribute__((section(".ovl_gap.ampheads"),used,noinline,naked)) void frost_amphead_layout_gap(void){ __asm__ volatile(".space 3088"); }   /* never called */

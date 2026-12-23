@@ -24,7 +24,7 @@ class FactoryBankTests(unittest.TestCase):
         self.assertTrue(may_replace(bytes([255])*264,new))
         self.assertFalse(may_replace(original,new))
     def test_bank_has_twenty_editable_builtin_records_with_cab80_and_low_reverb(self):
-        catalog=json.loads((ROOT/'web/effects.json').read_text(encoding='utf-8'))['effects']
+        catalog=json.loads((ROOT/'web/effects-48k.json').read_text(encoding='utf-8'))['effects']
         with tempfile.TemporaryDirectory() as d:
             rows=build_bank(d)
             self.assertEqual(len(rows),20)

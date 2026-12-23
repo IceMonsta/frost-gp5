@@ -2,9 +2,9 @@
 #define FROST_LOFI_H
 /* LOFI: a lo-fi tape reverb (VHS / cassette). A dark, warm reverb whose tail wobbles and melts
  * into tape saturation as it fades. Frost's own code: a four-line Hadamard feedback delay
- * network run at 11,025 Hz on purpose (the ~5 kHz ceiling is the tape's bandwidth).
- *  - Rates: the delay-class ring's 22,050 Hz path (frost_dr_*, delay.h), two poles at 3.8 kHz
- *    there, then each pair's mean into the tank at 11,025 Hz; the output comes back by linear
+ * network run at 12,000 Hz on purpose (the ~5 kHz ceiling is the tape's bandwidth).
+ *  - Rates: the delay-class ring's 24,000 Hz path (frost_dr_*, delay.h), two poles at 3.8 kHz
+ *    there, then each pair's mean into the tank at 12,000 Hz; the output comes back by linear
  *    interpolation and one pole at 5 kHz (holds down the interpolation's images).
  *  - Input: two allpass diffusers (10, 21 ms; g +0.65, -0.60) soften the attack.
  *  - Tank: four prime delay lines (111, 132, 154, 175 ms at SIZE 100; SIZE 0 = 55 %) mixed by

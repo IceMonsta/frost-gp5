@@ -1,6 +1,6 @@
 # Reverb
 
-Status: **implemented experimental**, stable type ID **8**, mono 44.1 kHz. An original fixed small network, not an emulation of a particular room or commercial pedal. The playable ADC profile is documented in the firmware build guide.
+Status: **implemented experimental**, stable type ID **8**, mono 48 kHz. An original fixed small network, not an emulation of a particular room or commercial pedal. The playable ADC profile is documented in the firmware build guide.
 
 | Parameter | Range | Default | Pedal detent |
 | --- | --- | --- | --- |
@@ -9,7 +9,7 @@ Status: **implemented experimental**, stable type ID **8**, mono 44.1 kHz. An or
 | MIX | 0–1 linear dry/wet | 0.25 | 0.025 |
 | QUALITY | 0 = STD, 1 = HQ (stepped) | 0 (STD) | — |
 
-QUALITY selects the network rate. **HQ** (1) is the full-rate network described here. **STD** (0, the default) runs the same FDN at 22,050 Hz inside the first half of each existing line partition (primes near half the HQ lengths, half-length input diffusers, two-step one-pole coefficients, half-band interpolation back to 44.1 kHz — the same scheme as SPACE's half-rate modes), at roughly half the DSP cost; its tail loses the octave above ~10 kHz and tracks HQ's level within ~3 dB on broadband material. QUALITY is stepped (no smoothing): changing it restarts the tail. Presets written before QUALITY existed store 0 in that slot and load as STD with DECAY/DAMP/MIX untouched.
+QUALITY selects the network rate. **HQ** (1) is the full-rate network described here. **STD** (0, the default) runs the same FDN at 24,000 Hz inside the first half of each existing line partition (primes near half the HQ lengths, half-length input diffusers, two-step one-pole coefficients, half-band interpolation back to 48 kHz — the same scheme as SPACE's half-rate modes), at roughly half the DSP cost; its tail loses the octave above ~10 kHz and tracks HQ's level within ~3 dB on broadband material. QUALITY is stepped (no smoothing): changing it restarts the tail. Presets written before QUALITY existed store 0 in that slot and load as STD with DECAY/DAMP/MIX untouched.
 
 Two serial input all-pass diffusers of 149/211 samples (gains `+0.6`/`-0.6`: read `d`, output `o = d - g * input`, store `input + g * o`) smear the high-passed excitation before it enters a four-line feedback delay network of 1,009/1,153/1,289/1,423 samples. Per line, read `d` (lines 0 and 2 read through modulated taps at `length - 12 ± 10` samples, opposite phases of a fixed ~0.6 Hz parabolic-triangle LFO, linearly interpolated; lines 1 and 3 read at their exact length), update low-pass state `h += (1 - 0.95 * DAMP) * (d - h)`, low-shelf the feedback below 300 Hz (amount `1 - g_i`), and scale it by `g_i = DECAY^(L_i/1218.5)` for line length `L_i` (mean 1,218.5 samples), so every line decays at the same dB-per-second rate instead of the longest line ringing on alone. The four scaled feedbacks are cross-coupled through a strictly orthogonal 4x4 Hadamard mix (0.5 scale) with `0.25 * diffused_input` added to every line, and the output taps alternate in sign: `wet = 0.25 * (fb0 - fb1 + fb2 - fb3)` over the shelved feedbacks. All stored samples and final wet output are limited to ±16. Output is `(1-MIX) * dry + MIX * wet`.
 

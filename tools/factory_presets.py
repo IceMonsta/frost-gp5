@@ -14,7 +14,7 @@ ROOT=Path(__file__).resolve().parents[1]
 
 def build_bank(output, header=None):
     source=json.loads((ROOT/'presets/factory.json').read_text(encoding='utf-8'))
-    catalog=json.loads((ROOT/'web/effects.json').read_text(encoding='utf-8'))['effects']
+    catalog=json.loads((ROOT/'web/effects-48k.json').read_text(encoding='utf-8'))['effects']
     rows=source['presets'];records=[];manifest=[]
     if len(rows)!=20:raise ValueError('factory bank requires exactly 20 presets')
     for number,row in enumerate(rows,1):

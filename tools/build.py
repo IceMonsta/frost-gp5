@@ -1,4 +1,7 @@
-"""Build and package beta/release firmware locally. Never flashes or publishes."""
+"""Build and package beta/release firmware locally. Never flashes or publishes.
+
+Stopped since 2026-12-23: the source builds the 48 kHz firmware, which tools/build_native_frost.py makes. This package
+script has not been adapted to it yet."""
 import argparse
 import datetime
 import hashlib
@@ -123,6 +126,7 @@ def main(argv=None):
     parser.add_argument('--cab-ir', type=Path)
     parser.add_argument('--notes', type=Path, help='Optional release notes to include verbatim')
     args = parser.parse_args(argv)
+    parser.error('This source builds the 48 kHz firmware, which has no release package yet: use tools/build_native_frost.py')
     version = build_version(ROOT, args.channel, args.beta_number)
     out = ROOT / 'build' / ('frost-' + version)
     if out.exists():

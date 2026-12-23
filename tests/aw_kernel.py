@@ -5,7 +5,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(ROOT/'tools'),str(ROOT/'tests')]
 from host import build
-FS=44100
+FS=48000
 def sine(n,f,a=.3,start=0):return [0.0]*start+[a*math.sin(2*math.pi*f*i/FS) for i in range(n)]
 def bits(x):return [struct.pack('<f',v) for v in x]
 def rms(x):return math.sqrt(sum(v*v for v in x)/len(x)) if x else 0.0

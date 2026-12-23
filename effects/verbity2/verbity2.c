@@ -1,6 +1,6 @@
 /* VERBITY2: port of Airwindows Verbity2 (Chris Johnson) to the GP-5.
  * Original code: Copyright (c) 2023 Airwindows, MIT license (see verbity2.h
- * and THIRD_PARTY_NOTICES.md). Adapted to float32, 22,050 Hz (HQ) / 11,025 Hz
+ * and THIRD_PARTY_NOTICES.md). Adapted to float32, 24,000 Hz (HQ) / 12,000 Hz
  * (STD) core on the shared int16 delay ring, and Frost's parameter/TAIL/
  * stereo plumbing. No sine, no divide in the core loop, no out-of-line
  * calls per sample. */
@@ -103,7 +103,7 @@ static inline __attribute__((always_inline)) float vb_abs(float x)
 #ifndef VB_OUT_STD
 #define VB_OUT_STD 0.76f    /* STD sits 3.7 dB under HQ at the same gain */
 #endif
-/* STD (11,025 Hz core): the first three groups (15 lines, the longest), at half
+/* STD (12,000 Hz core): the first three groups (15 lines, the longest), at half
  * the lengths, on one pointer over a 16,384-word window of the ring (as SHIMMER):
  * written at (base - t), read len steps later at (base + len - t). */
 #ifndef VB_STD_G
@@ -151,11 +151,11 @@ FROST_HOT FROST_NOINLINE VERBITY2_OVL void frost_verbity2_block(void *state,cons
     const unsigned st=frost_side_on();   /* stereo output: also write the side (engine/stereo.h) */
     const unsigned hq=!(p[5]>0.5f);      /* QUALITY: 0 HQ (pre-QUALITY presets), 1 STD */
     const float size01=p[0]*0.01f,dec01=p[1]*0.01f,tone01=p[2]*0.01f,mix=p[3]*0.01f;
-    const float size=0.1f+0.9f*size01*size01;              /* original: pow(p,2)*0.9+0.1 */
+    const float size=frost_clampf(0.108843537f+0.979591837f*size01*size01,0.0f,1.0f);              /* original: pow(p,2)*0.9+0.1 */
     const float regen=(1.0f-(1.0f-dec01)*(1.0f-dec01)*(1.0f-dec01))*VB_REGEN;
     const float mulch=1.0f-tone01;                          /* Frost TONE: 0 dark .. 100 bright */
     const float a_lp0=1.0f-mulch*0.75f;                     /* original lowpass at its 2x undersample (HQ core rate) */
-    const float a_hp0=0.007f+mulch*0.022f;                  /* original highpass */
+    const float a_hp0=0.00645f+mulch*0.0203f;                  /* original highpass */
     const float interp=0.07f+mulch*0.4f;                    /* feedback softening (was random fpd) */
     const float rate_scale=hq?1.0f:0.5f;                    /* STD lengths halve (same times) */
     const float a_hp=hq?a_hp0:1.0f-(1.0f-a_hp0)*(1.0f-a_hp0);   /* input HP: once per core step */
@@ -190,7 +190,7 @@ FROST_HOT FROST_NOINLINE VERBITY2_OVL void frost_verbity2_block(void *state,cons
             float r0,r1,r2,r3,r4,c0,c1,c2,c3,c4,sum;VbLine *l=ln;   /* values stay in registers: no arrays, no line loop */
             unsigned step=1u;
             if(!hq){
-                /* STD: core at 11,025 Hz (every second half-rate step, each pair's mean
+                /* STD: core at 12,000 Hz (every second half-rate step, each pair's mean
                  * in, linear interpolation out), the first VB_STD_G groups at half the
                  * lengths on one masked pointer (t, kept in pos[0]). */
                 za0+=ain*(u-za0);
@@ -277,11 +277,11 @@ FROST_HOT FROST_NOINLINE FROST_OVL(verbity2) void frost_verbity2_block(void *sta
     const unsigned st=frost_side_on();   /* stereo output: also write the side (engine/stereo.h) */
     const unsigned hq=!(p[5]>0.5f);      /* QUALITY: 0 HQ (pre-QUALITY presets), 1 STD */
     const float size01=p[0]*0.01f,dec01=p[1]*0.01f,tone01=p[2]*0.01f,mix=p[3]*0.01f;
-    const float size=0.1f+0.9f*size01*size01;              /* original: pow(p,2)*0.9+0.1 */
+    const float size=frost_clampf(0.108843537f+0.979591837f*size01*size01,0.0f,1.0f);              /* original: pow(p,2)*0.9+0.1 */
     const float regen=(1.0f-(1.0f-dec01)*(1.0f-dec01)*(1.0f-dec01))*VB_REGEN;
     const float mulch=1.0f-tone01;                          /* Frost TONE: 0 dark .. 100 bright */
     const float a_lp0=1.0f-mulch*0.75f;                     /* original lowpass at its 2x undersample (HQ core rate) */
-    const float a_hp0=0.007f+mulch*0.022f;                  /* original highpass */
+    const float a_hp0=0.00645f+mulch*0.0203f;                  /* original highpass */
     const float interp=0.07f+mulch*0.4f;                    /* feedback softening (was random fpd) */
     const float rate_scale=hq?1.0f:0.5f;                    /* STD lengths halve (same times) */
     const float a_hp=hq?a_hp0:1.0f-(1.0f-a_hp0)*(1.0f-a_hp0);   /* input HP: once per core step */
@@ -315,7 +315,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(verbity2) void frost_verbity2_block(void *sta
             float r0,r1,r2,r3,r4,c0,c1,c2,c3,c4,sum;VbLine *l=ln;   /* values stay in registers: no arrays, no line loop */
             unsigned step=1u;
             if(!hq){
-                /* STD: core at 11,025 Hz (every second half-rate step, each pair's mean
+                /* STD: core at 12,000 Hz (every second half-rate step, each pair's mean
                  * in, linear interpolation out), the first VB_STD_G groups at half the
                  * lengths on one masked pointer (t, kept in pos[0]). */
                 za0+=ain*(u-za0);
