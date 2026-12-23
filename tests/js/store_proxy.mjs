@@ -14,6 +14,7 @@ for (const [op, ...a] of JSON.parse(process.argv[2])) {
   else if (op === 'setDamage') { const d = await s.readGroup('glb', 0); d[64+97]=255; new DataView(d.buffer).setUint32(4028,crc32(d.subarray(64,4028)),true); await s.writeGroup('glb',0,d); out.push(true); }
   else if (op === 'setPut') { const sets = new SetlistStore(s); await sets.read(); await sets.write(a[0]); out.push(true); }
   else if (op === 'irPut') out.push(await s.irPut(a[0], new Uint8Array(fs.readFileSync(a[1]))));
+  else if (op === 'nativePut') { await s.nativePut('nam', a[0], a[1], new Uint8Array(a[2])); out.push(true); }   // a[2] zero bytes: a name to show, no sound
   else if (op === 'irRemove') out.push(await s.irRemove(a[0]));
   else if (op === 'irRename') out.push(await s.irRename(a[0], a[1]));
   else if (op === 'irs') out.push(await s.irs());

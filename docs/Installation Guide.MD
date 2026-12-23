@@ -27,6 +27,8 @@ See [Build Firmware](Build%20Firmware.md) for source builds.
 2. For an existing Frost installation, connect in Frost Studio, open
    **Presets → Back up everything**, and keep the `.frostbackup` file.
 3. Keep stock and Frost backups separately; they are different formats.
+   From Frost 0.1 or 0.2, install 0.3.0 and let it start once before installing
+   0.4.0 or later: only 0.3.0 converts those presets.
 
 Firmware updates preserve existing Frost storage. Backups do not include
 unsaved live edits, so save those to a preset first.

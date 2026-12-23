@@ -208,7 +208,7 @@ After the parameters, the menu has these controls:
 <td align="center"><img src="../assets/docs/screen-block-position.png" alt="POSITION" width="330"><br><sub>POSITION: the place of the block in the chain</sub></td>
 <td align="center"><img src="../assets/docs/screen-block-remove-sure.png" alt="REMOVE asks SURE" width="330"><br><sub>REMOVE asks <b>SURE</b> before it removes the effect</sub></td>
 </tr><tr>
-<td align="center"><img src="../assets/docs/screen-block-power.png" alt="CTL and POWER" width="330"><br><sub>CTL and POWER: slide switches</sub></td>
+<td align="center"><img src="../assets/docs/screen-block-power.png" alt="POWER" width="330"><br><sub>POWER: a slide switch, like CTL</sub></td>
 <td align="center"><img src="../assets/docs/screen-block-back.png" alt="BACK" width="330"><br><sub>BACK: the last control</sub></td>
 </tr></table>
 

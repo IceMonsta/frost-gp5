@@ -27,7 +27,8 @@ sys.path[:0] = [str(ROOT / 'tools'), str(ROOT / 'tests')]
 from host import build   # noqa: E402
 from test_ir_files import wav   # noqa: E402
 
-# made-up names only (never a real capture); the NAM block has no capture, the IR block plays the built-in cab
+# made-up names only (never a real capture): the captures hold no sound; the IR block plays the built-in cab
+CAPTURES = ['CLEAN CAPTURE', 'BRITISH CRUNCH', 'LEAD CHANNEL', 'BASS TUBE DI']
 CABINETS = ['GREENBACK 412', 'OPEN BACK 112', 'V30 212']
 PRESETS = ['GLASSY CLEAN', 'EDGE OF BREAKUP', 'CRUNCH RHYTHM', 'SOLO LEAD']
 # SQUASH COMP, GOLD HORSE, NAM (with its cab), EQ, TAPE ECHO, SPACE REVERB
@@ -85,10 +86,13 @@ class Pedal:
             record = json.loads(subprocess.check_output(['node', str(ROOT / 'tests/js/ir_convert.mjs'), str(source), name], text=True))['record']
             path = work / f'cabinet{i}.fir'; path.write_bytes(bytes.fromhex(record))
             assert self.js(['irPut', i, str(path)]), name    # store IR slot i is CAB i+1 (CAB 00 is built in)
+        for i, name in enumerate(CAPTURES, 1):
+            self.js(['nativePut', i, name, 4448]); c.ge_plant_native(0, i, name.encode())
         for s, t in reversed([*enumerate(CHAIN)]):   # last first: the starting chain has an IR block, which cannot sit beside a NAM
             self.host(bytes([0x7e, 0x17, s, t])); self.settle()
         for s in range(len(CHAIN)):
             self.host(bytes([0x7e, 0x16, s, 0 if s == 1 else 1])); self.settle()   # all on but the drive
+        self.host(bytes([0x7e, 0x15, CHAIN.index(33), 0, 1, 0])); self.settle()   # MODEL 01
         for i, name in enumerate(PRESETS):
             for _ in range(50):   # a save waits while the pedal still loads a cabinet
                 if c.ge_flash_save(i):

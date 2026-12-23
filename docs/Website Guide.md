@@ -68,7 +68,7 @@ top, with Firmware and About alongside it. Click the **Frost logo** to return
 to the Editor from any page. Other skins keep their own navigation layout.
 The website header uses a geometric ice-blue Frost monogram.
 NAMs & IRs combines captures and cabinets in one library; use its
-**Amp models / Cabinet IRs** switch to choose which list to manage.
+**Amp models** (or **NAM captures**) **/ Cabinet IRs** switch to choose which list to manage.
 
 The **language** menu beside the status (🌐) chooses the interface language:
 English, the default, or Brazilian Portuguese. It starts in your browser's
@@ -109,7 +109,7 @@ STANDARD uses less DSP; ENHANCED uses 2× oversampling. The selected button also
 updates when the setting changes on the pedal. This does not make the converted
 capture identical to its source NAM.
 
-<p align="center"><img src="../assets/docs/website-live-editor.webp" alt="Editor: preset arrows and 01 GLASSY CLEAN at top left, a six-effect chain followed by an Add effect card, the NAM block selected with its model selector, knobs and QUALITY buttons, and the Effects list with search and family filters on the right" width="760"><br><sub>Editor: preset selector, free chain, the selected NAM block with its controls, and the Effects list to drag from (simulated pedal, made-up names)</sub></p>
+<p align="center"><img src="../assets/docs/website-live-editor.webp" alt="Editor: preset arrows and 01 GLASSY CLEAN at top left, a six-effect chain followed by an Add effect card, the NAM block selected with its model selector and knobs, and the Effects list with search and family filters on the right" width="760"><br><sub>Editor: preset selector, free chain, the selected NAM block with its controls, and the Effects list to drag from (simulated pedal, made-up names)</sub></p>
 
 The preset selector is the main control at the top left of the Editor, above
 the signal chain. Its **◀ ▶** arrows go to the previous or next
@@ -284,7 +284,11 @@ contains stored data, not unsaved live settings.
 
 ## NAMs & IRs
 
-<p align="center"><img src="../assets/docs/website-nams-irs.webp" alt="NAMs and IRs library with Amp models selected, search, Add model and Rename, Download and Remove buttons" width="760"><br><sub>Amp models: search stored names or numbers, add a file, or manage an existing model (simulated pedal, made-up names)</sub></p>
+<p align="center"><img src="../assets/docs/website-nams-irs.webp" alt="NAMs and IRs library with NAM captures selected: a box to choose or drop files, and four stored captures with Rename and Remove buttons" width="760"><br><sub>NAM captures on 48 kHz Frost: add NAM A2 files, or rename and remove stored ones (simulated pedal, made-up names)</sub></p>
+
+The first list is **NAM captures** on [48 kHz Frost](#48-khz-frost), as in the
+picture, and **Amp models** on regular Frost. The steps below describe the
+regular Frost list; Cabinet IRs works the same on both.
 
 The library starts with your stored files and a search by name or number.
 Click **Add model** or **Add cabinet** to open an import form; **Close** hides
@@ -299,7 +303,7 @@ matching library view.
 1. Choose **Amp models** or **Cabinet IRs**, then find the stored file by name
    or number.
 2. Click that row's **Rename**. The window starts with the current name.
-3. Enter a name of up to 15 characters: letters, numbers, spaces and standard
+3. Enter a name of up to 15 characters (24 for a NAM capture): letters, numbers, spaces and standard
    punctuation. A blank name cannot be saved; outside spaces are trimmed.
 4. Choose **Save** to write the name to the pedal, or **Cancel** / Esc to keep
    the old name. Enter also saves. Saving an unchanged name does not rewrite it.
@@ -308,7 +312,7 @@ The model/cabinet stays at the same number with the same audio data, so
 presets keep referencing it. Names in the Editor and library refresh after
 saving. Storage writes can briefly interrupt audio.
 
-<p align="center"><img src="../assets/docs/website-rename.webp" alt="Rename MODEL 01 dialog prefilled with CLEAN CAPTURE, with Cancel and Save buttons" width="580"><br><sub>Rename starts with the stored name; Save writes it and Cancel leaves it unchanged</sub></p>
+<p align="center"><img src="../assets/docs/website-rename.webp" alt="Rename capture 01 dialog prefilled with CLEAN CAPTURE, with Cancel and Save buttons" width="580"><br><sub>Rename starts with the stored name; Save writes it and Cancel leaves it unchanged</sub></p>
 
 ### Use an uploaded file
 

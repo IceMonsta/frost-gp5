@@ -94,7 +94,15 @@ const visible = id => `(e => e && !e.hidden && e.offsetParent)(document.getEleme
   await sleep(5000);   // the "Connected" notice fades
   await p.shot('live-editor');
   await p.eval('location.hash = "#models"');
-  // website-nams-irs.webp and website-rename.webp show regular Frost's amp models: its firmware is not in this source
+  await p.until('document.body.innerText.includes("BRITISH CRUNCH")', 'the captures');
+  await sleep(800);
+  await p.shot('nams-irs');
+  await p.click('document.querySelector("[aria-label=\'Rename capture 01\']")');
+  await p.until('document.getElementById("confirm").open', 'the Rename window');
+  await sleep(500);
+  const box = await p.eval('(r => ({ x: Math.floor(r.x) - 20, y: Math.floor(r.y) - 20, width: Math.ceil(r.width) + 40, height: Math.ceil(r.height) + 40 }))(document.getElementById("confirm").getBoundingClientRect())');
+  await p.shot('rename', box);
+  await p.eval('document.getElementById("confirm").close()');
   await p.until(byText('button', 'Cabinet IRs'), 'the cabinet tab');
   await p.click(byText('button', 'Cabinet IRs'));
   await p.until('document.body.innerText.includes("GREENBACK 412")', 'the cabinets');

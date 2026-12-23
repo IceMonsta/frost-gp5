@@ -232,7 +232,7 @@ preset or switching off discards unsaved edits. The selector above the chain
 shows the current preset; its arrows load the previous/next saved preset,
 and clicking its name opens preset search.
 
-<p align="center"><img src="../assets/docs/website-live-editor.webp" alt="Editor with preset 01 GLASSY CLEAN, a nine-block chain with three empty blocks, and the NAM block selected with MODEL 01 CLEAN CAPTURE" width="760"><br><sub>Website Editor (simulated pedal with made-up names)</sub></p>
+<p align="center"><img src="../assets/docs/website-live-editor.webp" alt="Editor with preset 01 GLASSY CLEAN, a six-effect chain, and the NAM block selected with 01 CLEAN CAPTURE" width="760"><br><sub>Website Editor (simulated pedal with made-up names)</sub></p>
 
 There are nine slots, but processing capacity depends on the effects chosen.
 An amp with several lighter effects fits; nine heavy effects together do not,
@@ -1161,11 +1161,11 @@ your own sounds. Updating firmware preserves an existing Frost bank.
 
 ### Coming from an earlier Frost
 
-Presets of regular nine-slot Frost load as they are, with a NAM block off (see
+Presets of Frost 0.3.0 load as they are, with a NAM block off (see
 [section 4](#4-amp-heads-and-capture-models)); longer times than the ones
-this version reaches play at its maximum. Six-slot presets (0.1) and the first nine-slot
-ones have to be converted by regular Frost 0.2 first: until then the pedal shows them as
-empty and refuses to save, so nothing is lost. Presets saved by this version look empty on regular Frost.
+this version reaches play at its maximum. Presets of Frost 0.1 and 0.2 have to be converted
+by Frost 0.3.0 first: install 0.3.0, let it start once, then install this version. Until then
+the pedal shows them as empty and refuses to save, so nothing is lost. Presets saved by this version look empty on regular Frost.
 **Back up everything first** (section 9).
 
 ### Save the current sound

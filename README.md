@@ -54,10 +54,9 @@ in GLOBAL SETTINGS → SYSTEM → VERSION; release notes come with each release.
   **NAMs & IRs** library with import, rename and download, preset management
   and patch loading, backups and USB firmware installation.
 
-This source runs at 48 kHz and plays NAM A2 Lite natively. The released Frost
-versions run at 44.1 kHz and play converted approximations (FCM) instead; the
-website serves both. The 48 kHz firmware has no release package yet: see
-[Build Firmware](docs/Build%20Firmware.md#6-build-frost).
+From 0.4.0 Frost runs at 48 kHz and plays NAM A2 Lite natively. Versions up
+to 0.3.0 run at 44.1 kHz and play converted approximations (FCM) instead; the
+website serves both.
 Heavy chains can exceed the DSP budget. Preset changes do not provide
 effect-tail spillover. Recall fades through a silent gap; changed custom IRs
 still take time to load. Storage writes can briefly interrupt audio.

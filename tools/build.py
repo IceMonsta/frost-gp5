@@ -15,6 +15,7 @@ sys.dont_write_bytecode = True
 from version import build_version
 
 ROOT = Path(__file__).resolve().parents[1]
+CAB = ROOT / 'assets/cabinet/cookie-monster-512-48k.cab'
 CAB_SHA = '2fd3a99b6688c038c72dba7d52f7da2941b11fa3423538adc8091303449795bf'   # the built-in cabinet, "Cookie Monster" (CC0)
 
 
@@ -68,7 +69,7 @@ def package(stage, out, channel, beta_number=1, notes=None):
     shutil.copy2(stage / 'build/GP5_Frost_line_test.bin', bundle / name)
     digest = sha(bundle / name)
     sums = bundle / 'SHA256SUMS.txt'
-    sums.write_text(f'{digest}  {name}\n', encoding='utf-8')
+    sums.write_text(f'{digest}  {name}\n', encoding='utf-8', newline='\n')
     subprocess.run(['node', str(ROOT / 'tools/prepare_pages.mjs'), '--out', str(bundle / 'web'),
                     '--firmware', str(bundle / name), '--checksums', str(sums), '--version', version], check=True)
     # Exercise every firmware section through the simulated browser flasher.
@@ -80,7 +81,7 @@ def package(stage, out, channel, beta_number=1, notes=None):
         f'# Frost {version}\n\nBuild channel: {channel}.\n\n'
         'Built locally; not flashed or published. Hardware/audio qualification is pending.\n'
         'Review and complete these notes with changes and physical validation before publication.\n')
-    (bundle / 'RELEASE_NOTES.md').write_text(text, encoding='utf-8')
+    (bundle / 'RELEASE_NOTES.md').write_text(text, encoding='utf-8', newline='\n')
     testers = packaging / 'testers'
     testers.mkdir()
     for filename in (name, 'SHA256SUMS.txt', 'RELEASE_NOTES.md'):
@@ -103,10 +104,10 @@ def package(stage, out, channel, beta_number=1, notes=None):
                     packaging_tools={name: sha(ROOT / 'tools' / name) for name in ('build.py', 'version.py', 'prepare_pages.mjs')},
                     git_commit=revision, source_dirty=dirty,
                     built_at=datetime.datetime.now(datetime.timezone.utc).isoformat(), files=files)
-    (bundle / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
+    (bundle / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8', newline='\n')
     # Cover every delivered file, including both ZIPs, provenance and manifest.
     sums.write_text(''.join(f'{sha(p)}  {p.relative_to(bundle).as_posix()}\n'
-                           for p in sorted(bundle.rglob('*')) if p.is_file() and p != sums), encoding='utf-8')
+                           for p in sorted(bundle.rglob('*')) if p.is_file() and p != sums), encoding='utf-8', newline='\n')
     out.parent.mkdir(parents=True, exist_ok=True)
     shutil.copytree(bundle, out)
     return manifest
@@ -120,7 +121,7 @@ def main(argv=None):
     parser.add_argument('--platform', type=Path)
     parser.add_argument('--media-platform', type=Path)
     parser.add_argument('--toolchains', type=Path)
-    parser.add_argument('--cab', type=Path, help='Built-in cabinet, a 512-tap 48 kHz CAB1 file (default: <work>/assets/cookie-monster-512-48k.cab)')
+    parser.add_argument('--cab', type=Path, help='Built-in cabinet, a 512-tap 48 kHz CAB1 file (default: assets/cabinet/cookie-monster-512-48k.cab)')
     parser.add_argument('--notes', type=Path, help='Optional release notes to include verbatim')
     args = parser.parse_args(argv)
     version = build_version(ROOT, args.channel, args.beta_number)
@@ -141,7 +142,7 @@ def main(argv=None):
     platform = (args.platform or (ROOT / '.deps/OpenGP5' if (ROOT / '.deps/OpenGP5').exists() else work / 'OpenGP5')).resolve()
     media = (args.media_platform or work / 'OpenGP5Media').resolve()
     tools = (args.toolchains or work / 'toolchains').resolve()
-    cab = (args.cab or work / 'assets/cookie-monster-512-48k.cab').resolve()
+    cab = (args.cab or CAB).resolve()
     for component, path in (('platform', platform), ('media', media)):
         if not path.exists():
             linux_run(['python3', ROOT / 'tools/fetch_platform.py', '--component', component, '--destination', path])
@@ -152,7 +153,7 @@ def main(argv=None):
     if not cab.is_file():
         parser.error('Cabinet file not found: ' + str(cab))
     if not args.cab and sha(cab) != CAB_SHA:
-        raise ValueError('Default public cabinet checksum mismatch')
+        raise ValueError('Built-in cabinet checksum mismatch')
     job = Path(tempfile.mkdtemp(prefix=f'frost-{version}-', dir=work))
     build = job / 'build'
     stage = build / 'stage'

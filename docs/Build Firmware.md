@@ -36,8 +36,7 @@ archives; it needs internet access. Later builds reuse
 these dependencies. Defaults live in `../local-build/`; `--work` or `FROST_WORK`
 can select another external directory. `--platform`, `--media-platform`,
 `--toolchains` and `--cab` can reuse existing dependencies. The built-in cabinet
-is not downloaded: put it at `<work>/assets/cookie-monster-512-48k.cab` or name it
-with `--cab`.
+is `assets/cabinet/cookie-monster-512-48k.cab`; `--cab` takes another one.
 
 Each command builds the same complete audio-capable USB audio/BLE profile,
 checks the firmware container and verifies browser identity/checksum and
@@ -336,12 +335,12 @@ time in an old preset plays at the maximum. A tapped beat that does not fit play
 python3 -B tools/build_native_frost.py \
   --work "$FROST_WORK/frost-merged-48k" --toolchains "$FROST_WORK/toolchains" \
   --platform "$FROST_WORK/OpenGP5" --media-platform "$FROST_WORK/OpenGP5Media" \
-  --cab "$FROST_WORK/cab-512-48k.cab"
+  --cab assets/cabinet/cookie-monster-512-48k.cab
 ```
 
-It needs Clang and the same cab file as the image above. No capture is needed: the tests use one
-with random weights that the tool makes up, which does not go into the image. Release images use the
-"Cookie Monster" cab (CC0, see `THIRD_PARTY_NOTICES.md`). The
+It needs Clang. No capture is needed: the tests use one
+with random weights that the tool makes up, which does not go into the image. Release images use
+`assets/cabinet/cookie-monster-512-48k.cab`, the "Cookie Monster" cab (CC0, see `THIRD_PARTY_NOTICES.md`). The
 tool runs both processors' link code and the screens on the computer, then writes
 `GP-5_Frost_Merged_48k.bin` to the work directory. It never accesses a pedal.
 `tools/build.py` (see "Quick build") runs this tool and packages its image.
@@ -373,7 +372,7 @@ reference is the IR block's. Version 5, in 48 kHz test builds, also kept 20 cabs
 
 Version 3 records of regular Frost load as they are, with the NAM block off. The
 firmware does not convert six-slot `pst-*` or eight-parameter `psn-*` presets: it
-leaves them alone and refuses to save until regular Frost 0.2 has converted them.
+leaves them alone and refuses to save until Frost 0.3.0 has converted them.
 Regular Frost shows version 4 records as empty places.
 The website and Python tools read record versions 1 to 4 and convert for
 the connected pedal. A preset using more than eight parameters is refused
