@@ -1,6 +1,6 @@
 // Cabinet .wav -> the 512-tap, 48 kHz CAB1 file of the experimental native NAM firmware. The level and fade follow
 // NAM-Loader's tools/make_cab.py (MIT, ../flasher/LICENSE-OpenGP5).
-import { readWav, resample } from '../ir.js?v=1.18.19';
+import { readWav, resample } from '../ir.js?v=1.19.0';
 
 export const TAPS = 512, RATE = 48000;
 const LOUDNESS_DB = 2.8, PEAK_MAX_DB = 14;

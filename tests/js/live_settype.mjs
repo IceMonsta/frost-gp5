@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 const catalog = JSON.parse(readFileSync(new URL('../../web/effects.json', import.meta.url)));
 globalThis.fetch = async () => ({ json: async () => catalog });
 globalThis.document = { documentElement: { dataset: {} }, addEventListener() {}, getElementById: () => null };
-const { LiveChain, LiveView, typeRefusalText } = await import('../../web/live.js?v=1.18.19');
+const { LiveChain, LiveView, typeRefusalText } = await import('../../web/live.js?v=1.19.0');
 
 const N = 9, E = 255, sleep = ms => new Promise(r => setTimeout(r, ms));
 /** A pedal with an empty chain. lose(q, i) -> true drops the i-th reply to q (after `cost` ms, as a time-out would).

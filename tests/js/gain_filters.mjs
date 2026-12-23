@@ -1,8 +1,8 @@
 // The page follows the pedal: merged GAIN / HLPF, or the separate GAIN, BOOST, HPF and LPF of an earlier Frost (web/gain_filters.js).
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import { fitSwitch, isOld, oldPair, playedBlock, useOldPairs, wholeCatalog } from '../../web/gain_filters.js?v=1.18.19';
-import { storedValuesToHuman } from '../../web/stored_units.js?v=1.18.19';
+import { fitSwitch, isOld, oldPair, playedBlock, useOldPairs, wholeCatalog } from '../../web/gain_filters.js?v=1.19.0';
+import { storedValuesToHuman } from '../../web/stored_units.js?v=1.19.0';
 const read = async () => JSON.parse(await fs.readFile(new URL('../../web/effects.json', import.meta.url), 'utf8'));
 const cat = await read(), fresh = await read();
 

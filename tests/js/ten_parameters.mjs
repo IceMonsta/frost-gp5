@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { paramCC, paramOf, toMessage, actionBytes, actionOf } from '../../web/chocolate.js?v=1.18.19';
-import { buildPresetRecord, readPresetRecord } from '../../web/demo_store.js?v=1.18.19';
-import { convertPreset, storageLayout, recordSlots, recordStride } from '../../web/store.js?v=1.18.19';
-import { simulatedPedal } from '../../web/sim.js?v=1.18.19';
-import { LiveChain } from '../../web/live.js?v=1.18.19';
+import { paramCC, paramOf, toMessage, actionBytes, actionOf } from '../../web/chocolate.js?v=1.19.0';
+import { buildPresetRecord, readPresetRecord } from '../../web/demo_store.js?v=1.19.0';
+import { convertPreset, storageLayout, recordSlots, recordStride } from '../../web/store.js?v=1.19.0';
+import { simulatedPedal } from '../../web/sim.js?v=1.19.0';
+import { LiveChain } from '../../web/live.js?v=1.19.0';
 
 assert.equal(paramCC(2, 3), 22);
 assert.deepEqual(toMessage({ kind: 'bypass', on: true }), { channel: 1, type: 1, d1: 0, d2: 127 });
@@ -49,7 +49,7 @@ await pedal.ask([0x7e, 0x18]); await pedal.ask([0x7e, 0x18]);
 await pedal.ask([0x7e, 0x15, 0, 9, 100, 0]);
 const slot = await new LiveChain(q => pedal.ask(q)).slot(0);
 assert.equal(slot.values.length, 10); assert.equal(slot.values[9], 100);
-const { isGraphicEq, pedalLayout } = await import('../../web/gear.js?v=1.18.19');
+const { isGraphicEq, pedalLayout } = await import('../../web/gear.js?v=1.19.0');
 assert.equal(isGraphicEq(catalog.effects[31]), true);
 assert.equal(pedalLayout(catalog.effects[31]).sliders.length, 10);
 console.log('Ten-parameter addressing, records, legacy conversion and live replies passed');

@@ -12,7 +12,7 @@
 // are not in them. A name is never translated anywhere, even when it matches interface text (a preset
 // called "Language" or "Editor"): elements that show one are marked with data-i18n-skip (see keepName),
 // and inside a sentence a name fills a {} hole of a pattern, which is shown as written (see makeTranslator).
-import { LANGUAGES } from './lang/index.js?v=1.18.19';
+import { LANGUAGES } from './lang/index.js?v=1.19.0';
 
 const LANGS = LANGUAGES.map(l => l.code);
 const KEY = 'frost.lang';

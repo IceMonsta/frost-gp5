@@ -7,7 +7,7 @@
 // them up: no affiliation, and Frost's models are its own DSP (see NOTE). When unsure, an effect has none.
 // tests/js/effect_info.mjs checks that every effect in effects.json has an entry.
 
-import { controlNotes, tipFor } from './effect_controls.js?v=1.18.19';
+import { controlNotes, tipFor } from './effect_controls.js?v=1.19.0';
 
 export const NOTE = 'References are for comparison only. Product and company names are trademarks of their owners; Frost is not affiliated with or endorsed by them, and its models are its own DSP, not exact copies.';
 export const LIKE = 'Similar to / inspired by';

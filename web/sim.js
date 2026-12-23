@@ -1,8 +1,8 @@
 // index.html?demo: a simulated pedal for the live effects editor (7E 14..18,
 // same replies as firmware/controller/live_host.h), to try the page without
 // hardware. Nothing here talks to a real pedal.
-import { buildPresetRecord, readPresetRecord } from './demo_store.js?v=1.18.19';
-import { pairOrder, ringAdmits } from './dsp_cost.js?v=1.18.19';
+import { buildPresetRecord, readPresetRecord } from './demo_store.js?v=1.19.0';
+import { pairOrder, ringAdmits } from './dsp_cost.js?v=1.19.0';
 
 // A nine-slot pedal: six effects, then three empty blocks. store (optional, a demo_store.js DemoStore): the presets
 // 7E 1C / 1D / 20 recall and save, all in memory. Six-slot records load with blocks 7 to 9 empty.

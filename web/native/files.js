@@ -1,7 +1,7 @@
 // Captures and cabs on a pedal that runs the experimental native NAM firmware: the browser's side of
 // tools/native_nam_files.py. Layout: firmware/native_nam/nds32/storage.h. A file is written beside the one it replaces
 // and its header last, so an interrupted write leaves the old file in place.
-import { crc32 } from '../pedal.js?v=1.18.19';
+import { crc32 } from '../pedal.js?v=1.19.0';
 
 export const BASE = 0x060000, END = 0x102000, NAME = 24, VERSION = 1;
 export const KINDS = {

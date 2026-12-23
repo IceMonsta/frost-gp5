@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 const el = () => ({ addEventListener() {}, getElementById() { return null; }, textContent: '' });
 globalThis.document = { addEventListener() {}, getElementById: () => el() };
-const { LiveView } = await import('../../web/live.js?v=1.18.19');
+const { LiveView } = await import('../../web/live.js?v=1.19.0');
 const v = new LiveView(el(), el(), {});
 const events = []; v.addEventListener('history', e => events.push({ ...e.detail }));
 assert.equal(v.canUndo, false);

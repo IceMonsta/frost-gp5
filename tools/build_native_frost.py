@@ -176,6 +176,8 @@ def main():
     parser.add_argument("--platform", required=True, type=Path, help="regular Frost's OpenGP5 checkout")
     parser.add_argument("--media-platform", required=True, type=Path, help="regular Frost's OpenGP5Media checkout")
     parser.add_argument("--cab", required=True, type=Path, help="built-in cab: 512-tap 48 kHz CAB1 file")
+    parser.add_argument("--channel", choices=("beta", "release"), default="release")
+    parser.add_argument("--beta-number", type=int, default=1)
     options = parser.parse_args()
     cabinet, taps = read_cab(options.cab)
     # As loud as an imported cabinet: those are levelled to a response peak of one when they load (ir_normalize.h).
@@ -188,8 +190,8 @@ def main():
     stage = work / "stage"
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
     run(sys.executable, "-B", source / "tools/prepare_gp5.py", "--platform", options.platform.resolve(),
-        "--media-platform", options.media_platform.resolve(), "--stage", stage, "--channel", "release",
-        "--beta-number", "1", "--audio-input", "adc", "--audio-output", "line-test", "--control-scheduler",
+        "--media-platform", options.media_platform.resolve(), "--stage", stage, "--channel", options.channel,
+        "--beta-number", str(options.beta_number), "--audio-input", "adc", "--audio-output", "line-test", "--control-scheduler",
         "--large-code", "--xflash", "--overlays", "--reverb-int16", "--dsp-usage", "--ir-link", cwd=source, env=env)
     frost = stage / "firmwares/frost"
     shutil.copyfile(source / "firmware/dsp/nam_link.h", frost / "dsp/nam_link.h")

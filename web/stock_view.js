@@ -3,8 +3,8 @@
 // shows where each Frost block would sit in the stock layout, and which blocks the stock chain cannot hold.
 // Only generic module labels are used: no stock model names, no stock preset contents. Nothing here is audio.
 // The optional backup reader lists the preset NAMES of the user's own OpenGP5 backup file, locally.
-import { loadCatalog } from './live.js?v=1.18.19';
-import { keepName } from './i18n.js?v=1.18.19';
+import { loadCatalog } from './live.js?v=1.19.0';
+import { keepName } from './i18n.js?v=1.19.0';
 
 const KEY = 'frost.stockcompare';
 /** The stock chain in signal order, drawn in three groups. */

@@ -1,7 +1,7 @@
 // Dual-IR blender: two cabinet IRs mixed in the browser into one, which then goes through the usual cabinet upload
 // (ir.js convertIr: 44.1 kHz, 512 taps, response-peak calibration). The pedal plays one CAB block as before, so the
 // blend costs the DSP nothing. Everything here is plain math on Float64Arrays, so it runs in tests too.
-import { readWav, resample } from './ir.js?v=1.18.19';
+import { readWav, resample } from './ir.js?v=1.19.0';
 
 export const RATE = 44100, TAPS = 512, MAX_DELAY_MS = 20;
 /** Samples the blend keeps: the 512 taps the pedal plays plus room for the largest alignment delay. */

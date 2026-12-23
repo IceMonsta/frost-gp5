@@ -1,6 +1,6 @@
 // A dropped file for the 48 kHz firmware (native.html and the editor's library): what it is, and its conversion off the
 // page's main thread.
-import { cleanName } from './files.js?v=1.18.19';
+import { cleanName } from './files.js?v=1.19.0';
 
 const MOST_BYTES = 20e6;
 let nextId = 0;
@@ -13,7 +13,7 @@ export async function convertFile(file, changed) {
   if (file.size > MOST_BYTES) return failed('This file is too large for a capture or a cabinet.');
   let bytes;
   try { bytes = new Uint8Array(await file.arrayBuffer()); } catch { return failed('This file could not be read.'); }
-  const worker = new Worker(new URL('./worker.js?v=1.18.19', import.meta.url), { type: 'module' });
+  const worker = new Worker(new URL('./worker.js?v=1.19.0', import.meta.url), { type: 'module' });
   const done = result => {
     worker.terminate();
     if (result.error) failed(result.error);

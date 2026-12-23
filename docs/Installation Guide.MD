@@ -107,6 +107,10 @@ reset; that reset erases user data.
 
 To return to stock, obtain the correct official GP-5 image from Valeton and
 choose it in the same installer. Stock firmware is not distributed here.
+**Valeton's firmware erases all NAM files stored in the pedal**, because it is larger
+than Frost and needs that space. Your Frost presets, IRs and settings stay and are
+there again when you reinstall Frost. Open **Presets → Back up everything** first and
+restore that file afterwards to get the NAM files back.
 Use your stock backup with the stock editor; a Frost backup is not converted
 into Valeton presets by changing firmware.
 

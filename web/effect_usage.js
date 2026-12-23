@@ -2,8 +2,8 @@
 // preset records the Presets page already reads (store.js presets): no firmware change, nothing sent anywhere.
 // It tells what the stored sounds are built from, not how long each one was played (that would need counters in the
 // firmware).
-import { readPresetRecord } from './demo_store.js?v=1.18.19';
-import { playedBlock } from './gain_filters.js?v=1.18.19';
+import { readPresetRecord } from './demo_store.js?v=1.19.0';
+import { playedBlock } from './gain_filters.js?v=1.19.0';
 
 const EMPTY = 255;
 

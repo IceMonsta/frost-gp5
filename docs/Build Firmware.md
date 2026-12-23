@@ -17,7 +17,7 @@ The website's JavaScript cache version is independent of firmware releases.
 A fork or test build can say which image it is on the pedal: set
 `FROST_BUILD_TAG` (1 to 6 uppercase letters or digits) before staging, for
 example `FROST_BUILD_TAG=F1216` for a 16 December image. GLOBAL SETTINGS >
-SYSTEM > VERSION then shows `0.3.0-F1216`; `FROST_VERSION`, the filenames and
+SYSTEM > VERSION then shows `0.4.0-F1216`; `FROST_VERSION`, the filenames and
 the manifest keep the base version. A tagged display must fit 12 characters.
 
 After installing the Linux/WSL prerequisites in section 1 and Node.js 22+ on
@@ -32,10 +32,12 @@ Beta appends `-beta.1`; use `python tools/build.py beta --beta-number 2` for
 another beta of the same base version. Release uses the base version unchanged.
 On Windows the helper invokes the Linux compilers through WSL automatically.
 The first run fetches missing pinned platform checkouts, verified compiler
-archives and the public cabinet; it needs internet access. Later builds reuse
+archives; it needs internet access. Later builds reuse
 these dependencies. Defaults live in `../local-build/`; `--work` or `FROST_WORK`
 can select another external directory. `--platform`, `--media-platform`,
-`--toolchains` and `--cab-ir` can reuse existing dependencies.
+`--toolchains` and `--cab` can reuse existing dependencies. The built-in cabinet
+is not downloaded: put it at `<work>/assets/cookie-monster-512-48k.cab` or name it
+with `--cab`.
 
 Each command builds the same complete audio-capable USB audio/BLE profile,
 checks the firmware container and verifies browser identity/checksum and
@@ -342,8 +344,7 @@ with random weights that the tool makes up, which does not go into the image. Re
 "Cookie Monster" cab (CC0, see `THIRD_PARTY_NOTICES.md`). The
 tool runs both processors' link code and the screens on the computer, then writes
 `GP-5_Frost_Merged_48k.bin` to the work directory. It never accesses a pedal.
-There is no release package yet: `tools/build.py` stops with a message because it has not
-been adapted to this firmware.
+`tools/build.py` (see "Quick build") runs this tool and packages its image.
 
 ## 7. Check and identify the output
 

@@ -44,7 +44,7 @@ HTMLInputElement.prototype.setCustomValidity = function () {};
 for (const k of ['sessionStorage']) globalThis[k] = globalThis.localStorage;
 
 // ---------- hook the pedal: wrap whatever app.js attaches ----------
-const { LiveView } = await import('../../web/live.js?v=1.18.19');
+const { LiveView } = await import('../../web/live.js?v=1.19.0');
 LiveView.prototype.poll = function () {};   // no timer: pollOnce() is driven by hand
 let V = null, realAsk = null, fault = null; const sent = [];
 const origAttach = LiveView.prototype.attach;
@@ -57,7 +57,7 @@ LiveView.prototype.attach = function (ask) {
   });
 };
 const raw = q => realAsk(q);
-await import('../../web/app.js?v=1.18.19');
+await import('../../web/app.js?v=1.19.0');
 setTimeout(() => { console.log('WATCHDOG', sent.length, JSON.stringify(sent.slice(-8)), byId('status').dataset.kind, byId('status-text').textContent); process.exit(2); }, 100000).unref();
 
 // ---------- helpers ----------

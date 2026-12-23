@@ -8,8 +8,8 @@
 // Legacy single amp-NN files (Frost 31s/31t3) are migrated into the groups.
 //   storage 5, the experimental 48 kHz firmware with native NAM: the files of storage 4, presets saved there as record
 //   version 4, and NAM captures in a store of their own (native/files.js). It has no use for the amp-* files.
-import { FILES, crc32, fileHeader, parseHeader, recordLabel, checkRecord } from './pedal.js?v=1.18.19';
-import { CaptureFiles, CAPTURES, KINDS, cleanName } from './native/files.js?v=1.18.19';
+import { FILES, crc32, fileHeader, parseHeader, recordLabel, checkRecord } from './pedal.js?v=1.19.0';
+import { CaptureFiles, CAPTURES, KINDS, cleanName } from './native/files.js?v=1.19.0';
 
 export const GROUPS = {
   amp: { firm: 0x4d434646, prefix: 'amp-', files: 7, slots: 10, size: 400 },

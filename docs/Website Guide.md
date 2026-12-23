@@ -660,7 +660,8 @@ nothing is downloaded. You can also add your own loops.
 Use this page to select a local `.bin`, review its identity/sections and
 confirm installation. A bundled Install Frost button is available only when
 that site copy includes a firmware download. The installer also accepts the
-correct official Valeton image you supply for restoring stock firmware.
+correct official Valeton image you supply for restoring stock firmware, and
+warns that Valeton's firmware erases the NAM files stored in the pedal.
 
 <p align="center"><img src="../assets/docs/website-firmware.webp" alt="Firmware page explaining that stock-firmware users can install directly without connecting the editor first" width="760"><br><sub>Install from stock firmware here; this local source copy has no bundled firmware, so it shows the file-based installation path</sub></p>
 

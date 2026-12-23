@@ -1,7 +1,7 @@
 // The editor's library for the 48 kHz firmware with native NAM (app.js, NAMS & IRS): convert .nam files in the
 // browser, and load, rename and remove the captures. It shows in place of the FCM models; cabinets are the IR files (app.js).
-import { CAPTURES, NAME, cleanName } from './files.js?v=1.18.19';
-import { convertFile } from './convert.js?v=1.18.19';
+import { CAPTURES, NAME, cleanName } from './files.js?v=1.19.0';
+import { convertFile } from './convert.js?v=1.19.0';
 
 const pad2 = n => String(n).padStart(2, '0');
 function el(tag, props = {}, ...children) {

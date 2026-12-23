@@ -6,7 +6,7 @@
 // length in bars; rows follow PIECES in looper_engine.js (kick, snare, hi-hat, open hat, clap, crash, low tom,
 // high tom, rim), one character a sixteenth ('x' a hit), 16 steps a bar in 4/4 and 12 in 3/4. Trailing empty rows
 // are left out; a row shorter than the pattern repeats.
-import { LoopEngine } from './looper_engine.js?v=1.18.19';
+import { LoopEngine } from './looper_engine.js?v=1.19.0';
 
 const _ = '';
 export const DRUM_PATTERNS = [

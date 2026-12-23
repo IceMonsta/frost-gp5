@@ -7,6 +7,9 @@ const $ = id => document.getElementById(id);
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 let frost = null, chosen = null, busy = false, hooks = {};
 
+// Valeton's app is long: it ends just below Frost's files (0x13F000) and covers the stored captures (0x060000 on).
+const STOCK_ERASES = 'Valeton\'s firmware erases all NAM files stored in the pedal. Your Frost presets, IRs and settings stay. To keep the NAM files, cancel and use Presets → Back up everything first.';
+
 export function isBusy() { return busy; }
 /** hooks.blocked() -> reason or null; hooks.confirm(title, text, ok) -> Promise<bool>;
  *  hooks.before(): release the page's own pedal connection; hooks.after(mode): reconnect;
@@ -55,7 +58,7 @@ export async function initFirmware(h) {
     if (!chosen) return;
     const id = chosen.id;
     install(id.kind === 'frost' ? `Frost${id.version ? ' ' + id.version : ''} (${chosen.name})` : id.kind === 'stock' ? `Valeton stock firmware (${chosen.name})` : `"${chosen.name}"`, chosen.bytes, true,
-      id.kind === 'custom' ? 'This file is neither Frost nor Valeton\'s firmware. Only install it if you trust where it came from.' : '');
+      id.kind === 'custom' ? 'This file is neither Frost nor Valeton\'s firmware. Only install it if you trust where it came from.' : id.kind === 'stock' ? STOCK_ERASES : '');
   };
 }
 

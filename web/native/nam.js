@@ -1,7 +1,7 @@
 // NAM A2 capture (.nam) -> the .a2r file the experimental native NAM firmware plays.
 // From OpenGP5's docs/remote/lib/gp5nam.js (MIT, ../flasher/LICENSE-OpenGP5): the same checks, made-up calibration
 // signal and rounding as NAM-Loader's tools/a2r_export.py, so both write the same bytes. No browser APIs in here.
-import { crc32 } from '../pedal.js?v=1.18.19';
+import { crc32 } from '../pedal.js?v=1.19.0';
 
 // ------------------------------------------------------------------ the made-up calibration signal (calib_synth.py)
 

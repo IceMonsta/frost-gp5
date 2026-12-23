@@ -2,9 +2,9 @@
 // guitar the GP-5 sends to this computer by USB, always that input and never another microphone (audio_input.js
 // gp5Input), and shows the note, how far off it is and its frequency on its own screen (web/tuner.js finds the pitch).
 // Its footswitch, or the Tuner button beside undo, starts and stops it; leaving the Editor gives the input back.
-import { RAW_AUDIO, audioError, gp5Input, listAudioDevices, probeAudioInput } from './audio_input.js?v=1.18.19';
-import { detectPitch, noteOf } from './tuner.js?v=1.18.19';
-import { CSIZES, CTOP, colorFace, colorPedal, dotCell } from './color.js?v=1.18.19';
+import { RAW_AUDIO, audioError, gp5Input, listAudioDevices, probeAudioInput } from './audio_input.js?v=1.19.0';
+import { detectPitch, noteOf } from './tuner.js?v=1.19.0';
+import { CSIZES, CTOP, colorFace, colorPedal, dotCell } from './color.js?v=1.19.0';
 
 const KEY = 'frost-tuner-pedal', REF_KEY = 'frost-tuner-a4';
 /** The A4 the notes are measured against, as on the pedal's own tuner: 425 to 450 Hz. */

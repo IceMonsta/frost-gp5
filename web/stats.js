@@ -1,5 +1,5 @@
 // The stats page: reads the public usage counters (telemetry.js) and shows people, firmware versions and effects.
-import { TELEMETRY_URL, COUNTER, readCounts, countsCsv } from './telemetry.js?v=1.18.19';
+import { TELEMETRY_URL, COUNTER, readCounts, countsCsv } from './telemetry.js?v=1.19.0';
 
 const $ = id => document.getElementById(id), status = $('status'), out = $('out');
 let counts = null;
@@ -27,7 +27,7 @@ if (!COUNTER.test(TELEMETRY_URL)) { status.textContent = 'The counters are not s
 $('load').onclick = async () => {
   $('load').disabled = true; status.textContent = 'Loading…';
   try {
-    const catalog = await (await fetch('effects.json?v=1.18.19')).json();
+    const catalog = await (await fetch('effects.json?v=1.19.0')).json();
     counts = await readCounts(catalog, { progress: (i, n) => { status.textContent = `Loading… ${Math.round(100 * i / n)}%`; } });
     render(counts); status.textContent = ''; $('csv').hidden = false;
   } catch (e) { status.textContent = 'Could not load the counts: ' + e.message; }

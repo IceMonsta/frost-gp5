@@ -1,7 +1,4 @@
-"""Build and package beta/release firmware locally. Never flashes or publishes.
-
-Stopped since 2026-12-23: the source builds the 48 kHz firmware, which tools/build_native_frost.py makes. This package
-script has not been adapted to it yet."""
+"""Build (tools/build_native_frost.py) and package beta/release firmware locally. Never flashes or publishes."""
 import argparse
 import datetime
 import hashlib
@@ -12,15 +9,13 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import urllib.request
 import zipfile
 
 sys.dont_write_bytecode = True
 from version import build_version
 
 ROOT = Path(__file__).resolve().parents[1]
-CAB_URL = 'https://github.com/freelender/frost-gp5/releases/download/v0.1.1/01-cookie-monster.wav'
-CAB_SHA = '48b4e8dc8bde8595f8b8153128e99debd981c30b2b7a427e8bf8f3db0a84f49f'
+CAB_SHA = '2fd3a99b6688c038c72dba7d52f7da2941b11fa3423538adc8091303449795bf'   # the built-in cabinet, "Cookie Monster" (CC0)
 
 
 def sha(path):
@@ -59,6 +54,8 @@ def package(stage, out, channel, beta_number=1, notes=None):
         raise ValueError('Packaging requires audio-capable USB audio/BLE and IR-link firmware')
     for group, base in (('inputs', ROOT), ('staging_tools', ROOT / 'tools')):
         for name, digest in info[group].items():
+            if name.startswith('firmware/native_link/'):   # made by build_native_frost.py from the pinned NAM Loader
+                continue
             if sha(base / name) != digest:
                 raise ValueError('Stage/source mismatch: ' + name)
     if out.exists():
@@ -123,10 +120,9 @@ def main(argv=None):
     parser.add_argument('--platform', type=Path)
     parser.add_argument('--media-platform', type=Path)
     parser.add_argument('--toolchains', type=Path)
-    parser.add_argument('--cab-ir', type=Path)
+    parser.add_argument('--cab', type=Path, help='Built-in cabinet, a 512-tap 48 kHz CAB1 file (default: <work>/assets/cookie-monster-512-48k.cab)')
     parser.add_argument('--notes', type=Path, help='Optional release notes to include verbatim')
     args = parser.parse_args(argv)
-    parser.error('This source builds the 48 kHz firmware, which has no release package yet: use tools/build_native_frost.py')
     version = build_version(ROOT, args.channel, args.beta_number)
     out = ROOT / 'build' / ('frost-' + version)
     if out.exists():
@@ -145,7 +141,7 @@ def main(argv=None):
     platform = (args.platform or (ROOT / '.deps/OpenGP5' if (ROOT / '.deps/OpenGP5').exists() else work / 'OpenGP5')).resolve()
     media = (args.media_platform or work / 'OpenGP5Media').resolve()
     tools = (args.toolchains or work / 'toolchains').resolve()
-    cab = (args.cab_ir or work / 'assets/01-cookie-monster.wav').resolve()
+    cab = (args.cab or work / 'assets/cookie-monster-512-48k.cab').resolve()
     for component, path in (('platform', platform), ('media', media)):
         if not path.exists():
             linux_run(['python3', ROOT / 'tools/fetch_platform.py', '--component', component, '--destination', path])
@@ -153,23 +149,17 @@ def main(argv=None):
         archives = work / 'compiler-archives'
         linux_run(['python3', ROOT / 'tools/fetch_pinned_toolchains.py', '--output', archives])
         linux_run(['bash', ROOT / 'tools/setup_toolchains.sh', archives, tools])
-    if not cab.exists() and not args.cab_ir:
-        cab.parent.mkdir(parents=True, exist_ok=True)
-        with urllib.request.urlopen(CAB_URL, timeout=120) as response:
-            data = response.read()
-        if hashlib.sha256(data).hexdigest() != CAB_SHA:
-            raise ValueError('Public cabinet download checksum mismatch')
-        cab.write_bytes(data)
-    if not args.cab_ir and sha(cab) != CAB_SHA:
+    if not cab.is_file():
+        parser.error('Cabinet file not found: ' + str(cab))
+    if not args.cab and sha(cab) != CAB_SHA:
         raise ValueError('Default public cabinet checksum mismatch')
     job = Path(tempfile.mkdtemp(prefix=f'frost-{version}-', dir=work))
-    stage = job / 'stage'
+    build = job / 'build'
+    stage = build / 'stage'
     print(f'Building {version}; work and audit files: {job}', flush=True)
-    linux_run(['python3', ROOT / 'tools/prepare_gp5.py', '--platform', platform, '--media-platform', media,
-               '--stage', stage, '--channel', args.channel, '--beta-number', str(args.beta_number),
-               '--audio-input', 'adc', '--audio-output', 'line-test', '--control-scheduler', '--large-code',
-               '--xflash', '--overlays', '--reverb-int16', '--dsp-usage', '--ir-link', '--cab-ir', cab, '--cab-ir-taps', '512'])
-    linux_run(['bash', ROOT / 'tools/build_gp5.sh', stage, tools])
+    linux_run(['python3', ROOT / 'tools/build_native_frost.py', '--work', build, '--toolchains', tools,
+               '--platform', platform, '--media-platform', media, '--cab', cab,
+               '--channel', args.channel, '--beta-number', str(args.beta_number)])
     package(stage, out, args.channel, args.beta_number, args.notes)
     print(f'Release files: {out}\nExternal build/audit stage: {stage}\nNo device was flashed and nothing was published.')
 

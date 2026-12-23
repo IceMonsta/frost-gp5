@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(Frost VERSION 0.3.0 LANGUAGES C)
+project(Frost VERSION 0.4.0 LANGUAGES C)
 add_library(frost_dsp STATIC
   engine/chain.c
   engine/preset.c
