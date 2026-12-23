@@ -108,7 +108,8 @@ html[data-palette="poster"][data-gear] #view-models:not([hidden]) {
   & > .model-tabs #models-tab-amps { grid-column: 1; }
   & > .model-tabs #models-tab-cabs { grid-column: 2; }
   & > .model-pane, & > .model-pane[hidden] { display: block !important; grid-row: 4; min-width: 0; }
-  & > #models-amps { grid-column: 1; }
+  & > #models-amps, & > #models-native { grid-column: 1; }
+  &:not(.native) > #models-native, &.native > #models-amps { display: none !important; }
   & > #models-cabs { grid-column: 2; }
   /* search and add, then the list under a thin rule */
   & .library-toolbar { display: flex; gap: 10px; margin: 0 0 18px; }

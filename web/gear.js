@@ -3,7 +3,7 @@
 // engine/control_catalog.h). The skin's CSS variables (rig.css, [data-skin]) only restyle what carries no category
 // (knobs, the empty slot, cables). Pure functions: they return SVG text.
 
-import { isColor, isPoster, colorLayout, colorPedal, colorEmpty, colorShape } from './color.js?v=1.18.19';
+import { isColor, isPoster, colorLayout, colorPedal, colorEmpty, colorShape } from './color.js?v=1.19.0';
 const CAB = 3, NAM = 33, AMP_CATEGORY = 7;
 /** What a block looks like: 'pedal', 'amp', 'capture', 'cab' or 'empty'. */
 export const gearKind = (type, eff) => !eff ? 'empty' : type === CAB ? 'cab' : type === NAM ? 'capture' : eff.category === AMP_CATEGORY ? 'amp' : 'pedal';
@@ -52,9 +52,14 @@ export const switchY = () => SWITCH_Y;
  *  panel is taller than the others (the pedal keeps its 100 x 175 shape; the LED, name plate and footswitch stay where they are). */
 export const isNam = eff => !!eff && eff.short === 'NAM';
 export const NAM_PANEL = { x: PANEL.x, y: PANEL.y, w: PANEL.w, h: 88 };
+/** The knobs of the cab a 48 kHz NAM may still have of its own (CAB VOL, LOW CUT, HIGH CUT): a full preset of before the
+ *  separate IR block. `eff.ownCab` (live.js faceEff) says this block has one; without it they are not on the pedal. */
+export const isCabKnob = (eff, i) => isNam(eff) && eff.params.length === 9 && i >= 6;
 export const panelOf = eff => (isNam(eff) ? NAM_PANEL : PANEL);
-export function namCells() {
+export function namCells(eff) {
   const k = 28, px = 27, cx = PANEL.x + PANEL.w / 2, r1 = 32, r2 = 64, at = (c, y) => ({ x: cx + (c - 1) * px, y, k });
+  // a 48 kHz NAM with a cab of its own: GAIN, LEVEL and the tone in one row, the cab picked under them, then its three knobs
+  if (eff?.ownCab) return { pick: { y: 14, h: 11, margin: 4 }, knobs: [0, 1, 2, 3, 4].map(i => ({ x: cx + (i - 2) * 16, y: 29, k: 19 })).concat([-1, 0, 1].map(i => ({ x: cx + i * 24, y: 71, k: 19 }))), cab: { y: 56 } };
   // knobs in the order of pedalLayout (GAIN, LEVEL, BASS, MIDDLE, TREBLE); the toggle sits in row 1, its label level with the knobs' labels
   return { pick: { y: 15, h: 12, margin: 4 }, knobs: [at(0, r1), at(1, r1), at(0, r2), at(1, r2), at(2, r2)], toggle: { x: cx + px, y: r1 + k * 0.86 + 0.6 - 9 } };
 }
@@ -65,7 +70,8 @@ export function pedalLayout(eff) {
   const knobs = [], toggles = [], rest = [];
   (eff?.params || []).forEach((p, i) => {
     if (eff.short === 'NAM' && i === 0) return;   // the capture's model: live.js modelField, in the "more" popover or the strip
-    if (!p.labels) (knobs.length < MAX_KNOBS ? knobs : rest).push(i);
+    if (isCabKnob(eff, i) && !eff.ownCab) return;
+    if (!p.labels) (knobs.length < MAX_KNOBS || eff.ownCab ? knobs : rest).push(i);
     else if (p.labels.length === 2) (toggles.length < MAX_SWITCHES ? toggles : rest).push(i);
     else rest.push(i);
   });
@@ -105,7 +111,7 @@ export const eqLabel = name => /^LEVEL$/i.test(name) ? 'LVL' : name;
 export function pedalSvg(eff, color, on, { bare = false } = {}) {
   if (isColor()) return colorPedal(eff, color, on, bare, pedalLayout(eff));
   const id = ++uid, ink = inkOn(color), dark = ink === '#fff', name = String(eff.name || '').toUpperCase();
-  const lay = pedalLayout(eff), cells = isNam(eff) ? namCells().knobs : knobCells(lay.knobs.length), PN = panelOf(eff);
+  const lay = pedalLayout(eff), cells = isNam(eff) ? namCells(eff).knobs : knobCells(lay.knobs.length), PN = panelOf(eff);
   let lines = [name], size = fitSize(name, 72, 11.5, 0.66);
   if (size < 7.6 && name.includes(' ')) {
     const w = name.split(' '); let cut = 1, best = 1e9;

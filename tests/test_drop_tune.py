@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
 from host import build
-FS=44100.0
+FS=48000.0
 def run(c,x,drop,mix=100.0):
     c.dt_init();n=len(x);a=(ct.c_float*n)(*x);y=(ct.c_float*n)();c.dt_run(a,y,n,ct.c_float(drop),ct.c_float(mix));return list(y)
 def tone(freqs,n,amp=0.3):
@@ -43,13 +43,13 @@ class DropTuneTests(unittest.TestCase):
     def test_pitch_is_exact_for_half_and_whole_step(self):
         for f in (82.41,110.0,196.0,329.63):
             for k,semis in ((0,1),(1,2)):
-                y=run(self.c,tone([f],44100),k)[11025:]
+                y=run(self.c,tone([f],48000),k)[12000:]
                 got=zc_freq(y);want=f*2**(-semis/12)
                 self.assertLess(abs(1200*math.log2(got/want)),1.0,(f,semis,got,want))
     def test_single_notes_stay_clean_through_splices(self):
         for f in (82.41,146.83,246.94):
             for k,semis in ((0,1),(1,2)):
-                y=run(self.c,tone([f],22050),k)[8192:16384]
+                y=run(self.c,tone([f],24000),k)[8192:16384]
                 self.assertGreater(self.c.dt_splices(),1,(f,semis))
                 self.assertGreater(snr_db(y,[f*2**(-semis/12)]),50.0,(f,semis))
     def test_power_chord_and_triad(self):
@@ -65,7 +65,7 @@ class DropTuneTests(unittest.TestCase):
                 if semis<=2:self.assertGreater(sum(w)/len(w),35.0,(chord,semis,w))
     def test_latency_is_bounded(self):
         for f,limit_ms in ((82.41,16.0),(196.0,9.0),(329.63,7.0)):
-            self.c.dt_init();x=tone([f],44100);y=run(self.c,x,1)
+            self.c.dt_init();x=tone([f],48000);y=run(self.c,x,1)
             self.assertLess(self.c.dt_max_distance()/FS*1000,limit_ms,(f,self.c.dt_max_distance()))
     def test_mix_zero_is_dry_and_state_is_small(self):
         x=[float(ct.c_float(v).value) for v in tone([196.0],4096)];y=run(self.c,x,0,0.0)

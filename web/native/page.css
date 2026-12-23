@@ -1,0 +1,39 @@
+/* native.html: tokens, buttons, panels and the drop area come from ../style.css */
+.nativebar { display: flex; align-items: center; gap: 16px; padding: 14px 24px; border-bottom: 1px solid var(--stroke); background: #0b1320; }
+body { min-height: 100vh; }
+.nativebar .brand { flex: 1; text-decoration: none; min-width: 0; align-items: center; padding: 0; margin: 0; }
+.nativebar .brandname, .nativebar .brandsub { display: block; }
+.nativemain { max-width: 1120px; margin: 0 auto; padding: 32px 24px 64px; }
+.nativemain h1 { font: 700 28px/1.2 var(--head); letter-spacing: -.03em; margin: 0 0 8px; }
+.nativemain h2 { margin: 0; }
+.nativemain > .hint { margin: 0 0 24px; max-width: 70ch; }
+.nativemain .banner { display: block; margin: 0 0 20px; }
+.nativemain .banner[hidden] { display: none; }
+.nativemain .btn { min-height: 44px; }
+.nativemain .drop { position: relative; margin-bottom: 0; }
+.queue, .slots { list-style: none; margin: 0; padding: 0; }
+.queue li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto; gap: 12px; align-items: end; padding: 18px 0; border-top: 1px solid var(--stroke); }
+.queue li:first-child { margin-top: 18px; }
+/* a file that cannot be loaded has only this button */
+.queue .filename + .btn { justify-self: start; }
+.queue label { display: grid; gap: 6px; font-size: 13px; color: #a9bdd4; min-width: 0; }
+.queue .filename, .queue .note, .queue .meter { grid-column: 1 / -1; min-width: 0; overflow-wrap: anywhere; }
+.queue .filename { font-weight: 700; }
+.queue .note { margin: 0; font-size: 13px; color: #94a9c2; }
+.queue .note.warn { color: var(--warn); }
+.queue .note.bad { color: var(--bad); }
+.slots li { display: grid; grid-template-columns: 2ch minmax(0, 1fr) auto auto; gap: 12px; align-items: center; min-height: 60px; border-top: 1px solid var(--stroke); }
+.slots .number { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+.slots .name { font-weight: 600; overflow-wrap: anywhere; }
+.slots .pill { justify-self: end; }
+.slots .empty { display: block; padding: 18px 0; color: #94a9c2; }
+.confirmrow { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+@media (max-width: 620px) {
+  .nativebar { flex-wrap: wrap; padding: 12px 16px; }
+  .nativebar .btn { width: 100%; }
+  .nativemain { padding: 24px 16px 48px; }
+  .nativemain .panel.pad { padding: 18px 16px; }
+  .queue li { grid-template-columns: 1fr 1fr; }
+  .queue label { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) { .nativebar *, .nativemain * { animation: none !important; transition: none !important; } }

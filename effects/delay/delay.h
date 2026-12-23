@@ -2,17 +2,17 @@
 #define FROST_DELAY_H
 #include <stdint.h>
 #include <string.h>
-/* One caller-owned mono ring, fixed 44.1 kHz. No bulk clear in reset.
+/* One caller-owned mono ring, fixed 48 kHz. No bulk clear in reset.
  * Valid samples are tracked so stale/uninitialized storage is never read. */
 #define FROST_DELAY_SAMPLES 22052u
 /* 31b: the ring holds 16-bit words. The generic delay and DM-2 store IEEE
  * binary16 (full rate, 11-bit significand, relative error <= 2^-12, about
  * -72 dB, wet path only); DD-3, TAPE and PING store fixed-point int16.
- * Nine slots (2026-12-01): DD-3, TAPE and PING run their echo path at 22,050 Hz
+ * Nine slots (2026-12-01): DD-3, TAPE and PING run their echo path at 24,000 Hz
  * (frost_dr_*), so 800 ms is 17,640 samples (plus the interpolation neighbour and
  * one spare). 88,220 -> 70,812 -> 66,716 -> 44,188 B.
  * One delay-class instance owns the object at a time. */
-#define FROST_DELAY_PCM 17644u
+#define FROST_DELAY_PCM 19204u   /* 800 ms at 24 kHz */
 /* Storage words (>= PCM and >= SAMPLES); the spare tail keeps the target's field offsets in
  * the encoding class of the original layout (boot-adjacent code size): position
  * sits at 0xAC90 = (0x2B << 10) + 0x90, like 0x11490 = (0x45 << 10) + 0x90 and 0x10490 before.
@@ -88,7 +88,7 @@ static inline __attribute__((always_inline)) int16_t *frost_ring_view(FrostRingV
 #else
 #define FROST_RING_PARTS 0
 #endif
-/* One-pole coefficient a at 44,100 Hz -> the same filter at 22,050 Hz (two steps). */
+/* One-pole coefficient a at 48,000 Hz -> the same filter at 24,000 Hz (two steps). */
 #define FROST_DR_POLE(a) (1.0f-(1.0f-(a))*(1.0f-(a)))
 /* Float -> binary16, integer-only so host and pedal agree bit for bit.
  * Normal range: round to nearest even. Below 2^-14 (subnormal binary16) the

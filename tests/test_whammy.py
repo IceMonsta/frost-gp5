@@ -33,7 +33,7 @@ class WhammyTests(Probe,unittest.TestCase):
         for f in (82.41,87.31,98.0):
             x=[.3*math.exp(-1.2*i/FS)*sum(math.sin(2*math.pi*f*h*i/FS+h)/h**1.2 for h in range(1,7))
                +(.1*math.exp(-i/10.)*(1 if i%3 else -1) if i<50 else 0.) for i in range(FS)]
-            y=self.render(x,{EXP:0.})[13230:13230+22050]
+            y=self.render(x,{EXP:0.})[14400:14400+24000]
             self.assertGreater(tone(y,2*f),4*tone(y,f),f)   # the octave's fundamental against what is left of the note's own
     def test_half_way_is_half_the_interval(self):
         y=self.shifted(196.,{INTERVAL:OCT_UP,PEDAL:50.,EXP:0.});g=196.*2**.5

@@ -15,7 +15,7 @@
  * Not POG-grade: a time-domain shifter still smears very dense chords. */
 #define FROST_OCT_SUB_MIN 48.0f
 #define FROST_OCT_UP_MIN 32.0f
-#define FROST_OCT_HOLD 1100u
+#define FROST_OCT_HOLD 1197u
 typedef struct { FrostModulation *ring; FrostPsInput in; FrostPsSplicer up,down; float sub_lp,up_hp; } FrostOctave;
 void frost_octave_reset(FrostOctave *s);
 float frost_octave_sample(FrostOctave *s,float x,const float *p);

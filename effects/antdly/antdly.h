@@ -8,7 +8,7 @@
  * ring, and frost_antdly_route_ok (engine/metadata.h) admits it beside at most one partner.
  *  - Ring: int16 words [FROST_ANTDLY_OFF, FROST_DELAY_WORDS) of FrostDelay.line.pcm, i.e. after
  *    SHIMMER's 18,432 words (two 8,192 rings + the 2,048-word diffuser ring). 3,656 words.
- *  - Rate: the echo path runs at 22,050 Hz like DD-3/TAPE/PING (frost_dr_*, delay.h), with its
+ *  - Rate: the echo path runs at 24,000 Hz like DD-3/TAPE/PING (frost_dr_*, delay.h), with its
  *    OWN FrostDelayRate in the slot state: the ring's rate (FrostDelay.rate) belongs to the
  *    partner (SHIMMER keeps its output interpolator there). Ring position and fill count are in
  *    the slot state too; FrostDelay.position/valid/distance are never touched.
@@ -25,8 +25,8 @@
 #include "../../engine/metadata.h"
 /* FROST_ANTDLY_OFF (engine/metadata.h): 18,432 = SHIMMER's SH_WORDS */
 #define FROST_ANTDLY_WORDS (FROST_DELAY_WORDS-FROST_ANTDLY_OFF)    /* 3,656 */
-#define FROST_ANTDLY_MAX_MS 165.0f
-#define FROST_ANTDLY_MAX_H 3639u                                 /* ceil(165 ms x 22.05) */
+#define FROST_ANTDLY_MAX_MS 150.0f                               /* the same words hold less time at 48 kHz */
+#define FROST_ANTDLY_MAX_H 3601u
 typedef char FrostAntDelayFits[(FROST_ANTDLY_MAX_H+2u<=FROST_ANTDLY_WORDS)?1:-1];
 typedef struct { FrostDelay *ring; FrostDelayRate rate; float distance,lp[2]; unsigned pos,valid; } FrostAntDelay;
 void frost_antdly_reset(FrostAntDelay *s);

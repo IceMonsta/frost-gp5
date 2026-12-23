@@ -112,3 +112,6 @@
 [data-gear="color"] #view-live .rig .colorkit .leverfield .leveropt:not(:disabled):hover { opacity: 1; }
 [data-gear="color"] #view-live .rig .colorkit .leverfield :is(.lever, .leveropt):disabled { cursor: default; }
 [data-gear="color"] #view-live .rig .colorkit .leverfield:has(.togglevalue:focus-visible) { outline: 2px solid var(--focus, #8acdf0); outline-offset: 2px; border-radius: 4px; }
+/* The NAM's CAB VOL, LOW CUT and HIGH CUT while no cab is chosen (live.js cabPick). */
+#view-live .rig .pedalkit .cabknob.nocab { opacity: .35; }
+#view-live .rig .pedalkit .cabknob.nocab * { cursor: default; }

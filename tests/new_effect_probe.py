@@ -4,7 +4,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
 from host import build
-FS=44100;F=ct.POINTER(ct.c_float)
+FS=48000;F=ct.POINTER(ct.c_float)
 def rms(x):return math.sqrt(sum(v*v for v in x)/max(1,len(x)))
 def sine(f,n,a=.2):return [a*math.sin(2*math.pi*f*i/FS) for i in range(n)]
 def tone(y,f):
@@ -33,7 +33,7 @@ class Probe:
         l,r=self.stereo(x,params,chunk,0);self.assertEqual(l,r);return l
     def check_registry(self,name,params,category,workspace,stereo=False):
         c=self.c;self.assertEqual(c.lib_name(self.TYPE),name);self.assertEqual([c.lib_parameter_name(self.TYPE,p).decode() for p in range(c.lib_parameter_count(self.TYPE))],params)
-        cat=json.loads((ROOT/'web/effects.json').read_text());e=cat['effects'][str(self.TYPE)]
+        cat=json.loads((ROOT/'web/effects-48k.json').read_text());e=cat['effects'][str(self.TYPE)]
         self.assertEqual(e['short'],name.decode());self.assertEqual([p['name'] for p in e['params']],params)
         self.assertEqual(cat['categories'][e['category']],category);self.assertIn(self.TYPE,cat['picker'][e['category']])
         self.assertEqual('room' in e,workspace)

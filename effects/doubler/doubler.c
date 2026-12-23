@@ -6,7 +6,7 @@
 #include "../../engine/overlay_far_on.h"
 
 #define DB_LEN FROST_DOUBLER_WORDS     /* 2,304: not a power of two, wrapped by compare */
-#define DB_STEP 22050u                 /* a new random target every half second */
+#define DB_STEP 24000u                 /* a new random target every half second */
 #define DB_SCALE 8192.0f               /* int16 store: +/- 4.0 */
 
 void frost_doubler_reset(FrostDoubler *s)
@@ -37,8 +37,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(doubler) void frost_doubler_block(void *state
         if(!cnt){cnt=DB_STEP;tdl=lo+span*db_u01(&r);tg=frost_exp2((db_u01(&r)-0.5f)*0.5f);}   /* +/- 0.25 octave of level = +/- 1.5 dB */
         --cnt;
         /* glide towards the target delay; the rate itself eases (no step in pitch) */
-        {float want=frost_clampf((tdl-dl)*(1.0f/4096.0f),-maxr,maxr);rate+=0.0005f*(want-rate);dl+=rate;}
-        g+=0.00005f*(tg-g);
+        {float want=frost_clampf((tdl-dl)*(1.0f/4458.0f),-maxr,maxr);rate+=0.000459384333f*(want-rate);dl+=rate;}
+        g+=4.59375933e-05f*(tg-g);
         q=(int32_t)(xi*DB_SCALE);if(q>32767)q=32767;else if(q< -32768)q=-32768;b[w]=(int16_t)q;
         k=(unsigned)dl;f=dl-(float)k;
         j0=w>=k?w-k:w+DB_LEN-k;j1=j0?j0-1u:DB_LEN-1u;

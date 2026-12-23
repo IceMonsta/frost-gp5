@@ -16,7 +16,7 @@
 #define FROST_PW_PARAMS (3u+4u*FROST_SLOT_COUNT)
 #define FROST_PW_TAPS (3u+7u*FROST_SLOT_COUNT)
 #define FROST_PW_IR (5u+7u*FROST_SLOT_COUNT)
-#define FROST_PW_IR_SAMPLES 512u
+#define FROST_PW_IR_SAMPLES 8u
 #define FROST_PRESET_WORDS (FROST_PW_IR+2u*FROST_PW_IR_SAMPLES)
 /* Versions 2/4 append parameters 3..7/3..9 in slot-major order after
  * the unchanged version-1 body. Versions 3/5 are their compact equivalents,

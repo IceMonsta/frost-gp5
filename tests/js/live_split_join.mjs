@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 const catalog = JSON.parse(readFileSync(new URL('../../web/effects.json', import.meta.url)));
 globalThis.fetch = async () => ({ json: async () => catalog });
 globalThis.document = { documentElement: { dataset: { skin: 'frost' } }, addEventListener() {}, getElementById: () => null };
-const { LiveView, loadCatalog, splitOpen, joinsSplit } = await import('../../web/live.js?v=1.18.19');
+const { LiveView, loadCatalog, splitOpen, joinsSplit } = await import('../../web/live.js?v=1.19.0');
 await loadCatalog();
 const GAIN = 0, EQ = 2, SPLIT = 84, RAINSEL = 79, E = 255;
 assert.equal(catalog.effects[SPLIT].short, 'SPLIT'); assert.equal(catalog.effects[RAINSEL].short, 'RAINSEL');

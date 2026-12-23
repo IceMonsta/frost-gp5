@@ -9,7 +9,7 @@
 void frost_shimmer_reset(FrostShimmer *s)
 {FrostDelay *r=s->ring;memset(s,0,sizeof(*s));s->ring=r;s->dir=1.0f;s->lfo2=1.0f;s->dir2=-1.0f;s->jit[0]=0x9E3779B9u;if(r){r->position=r->valid=0;frost_dr_reset(&r->rate);}}
 
-/* Tank line lengths in quarter-rate samples (11,025 Hz): Dattorro's tank figures (29,761 Hz)
+/* Tank line lengths in quarter-rate samples (12,000 Hz): Dattorro's tank figures (29,761 Hz)
  * scaled a little short so the plate stays tight, each moved to a nearby prime; the two
  * input diffusers are long (22 and 39 ms), so the attack swells instead of slapping. */
 #define SH_I1 241u                 /* input diffusers */
@@ -92,15 +92,15 @@ typedef char ShimClearCovers[(1024u*11u*2u)>=SH_WORDS?1:-1];
 #define SH_HIT 3200.0f
 #define SH_HIA0 3000.0f
 #define SH_HIA1 60.0f
-#define SH_IMG 4500.0f   /* the tank's interpolation images (11,025 Hz - f): */
+#define SH_IMG 4500.0f   /* the tank's interpolation images (12,000 Hz - f): */
 #define SH_IMGN 2u       /* two poles there */
 #ifndef SH_DCF
 #define SH_DCF 40.0f     /* the tank input's low cut */
 #endif
 #define SH_HPOLE(a) FROST_DR_POLE(a)                  /* a full-rate pole over two samples */
 #define SH_QPOLE(a) FROST_DR_POLE(FROST_DR_POLE(a))   /* a full-rate pole over four samples */
-#define SH_LFO1_STEP (4.0f*0.73f/11025.0f)  /* 0.73 and 0.51 Hz */
-#define SH_LFO2_STEP (4.0f*0.51f/11025.0f)
+#define SH_LFO1_STEP (4.0f*0.73f/FROST_QUARTER_FS)  /* 0.73 and 0.51 Hz */
+#define SH_LFO2_STEP (4.0f*0.51f/FROST_QUARTER_FS)
 
 /* One ring, one pointer: a word written at step t sits at (base-t); d steps later it is
  * read at (base+d-t). The rings were cleared after the reset, so no validity check. */
@@ -268,7 +268,7 @@ static inline __attribute__((always_inline)) float shimmer_oct_r(int16_t *h,int1
 FROST_HOT FROST_NOINLINE SHIMMER_OVL void frost_shimmer_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start)
 {
     FrostShimmer *s=(FrostShimmer *)state;FrostDelay *m=s->ring;unsigned i;ShimK k;
-    const float mix=p[2]*0.01f,size=0.55f+0.0045f*p[4],shr=p[1]*0.01f;
+    const float mix=p[2]*0.01f,size=frost_clampf(0.598639456f+0.00489795918f*p[4],0.0f,1.0f),shr=p[1]*0.01f;
     const unsigned st=frost_side_on();   /* stereo output: also write the side (engine/stereo.h) */
     const unsigned hq=p[6]>0.5f;         /* QUALITY: 0 STD, 1 HQ */
     const unsigned cl=p[7]>0.5f;         /* CLOUD: no octave; deeper movement, more diffusion */
@@ -323,7 +323,7 @@ FROST_HOT FROST_NOINLINE SHIMMER_OVL void frost_shimmer_block(void *state,const 
         for(i=0;i<n;++i){y[i]=x[i]-mix*x[i];if(st)frost_side_write(0.0f);}
         return;
     }
-    /* Half rate (22,050 Hz, frost_dr_*): the octave runs every step; the tank every second
+    /* Half rate (24,000 Hz, frost_dr_*): the octave runs every step; the tank every second
      * step on the pair's mean, its output and branch ends interpolated linearly back. */
     {float z[4],zo[6],zi[6],za0=s->lp[9],za1=s->lp[10],lfo[4],uh=s->uh,ol=s->ol,pl=s->pl,os=s->os,sl=s->sl,sw=s->sw,sv=s->sv;unsigned t=s->n,t2=s->n2,ph=s->ph,j,jt[3];
      int16_t *b=m->line.pcm,*h=m->line.pcm+(hq?SH_RING:SH_H_STD),*hd=m->line.pcm+(hq?D_OFF:SH_RING);FrostDelayRate rt=m->rate;
@@ -338,15 +338,15 @@ FROST_HOT FROST_NOINLINE SHIMMER_OVL void frost_shimmer_block(void *state,const 
         float u=0.0f,wet=0.0f,xi=x[i];unsigned odd=frost_dr_in(&rt,xi,&u);
         if(odd){
             float pin;
-            /* anti-alias before the tank's pair mean (11,025 Hz): two poles at 5 kHz, so the
+            /* anti-alias before the tank's pair mean (12,000 Hz): two poles at 5 kHz, so the
              * guitar's 5.5..11 kHz no longer folds back as inharmonic ringing */
             za0+=k.ain*(u-za0);za1+=k.ain*(za0-za1);u=za1;
             if(ph){float pn,ps,o=shimmer_tank(b,z,lfo,t,0.5f*(uh+u),k.sh*os,&k,&pn,&ps);++t;os=0.0f;
                    wet=0.5f*(ol+o);ol=o;pin=0.5f*(pl+pn);pl=pn;sw=0.5f*(sl+ps);sl=ps;}
             else{wet=ol;uh=u;pin=pl;sw=sl;}
             ph^=1u;
-            /* the tank comes back from 11,025 Hz by linear interpolation, which leaves images
-             * of everything at 11,025 Hz - f: inharmonic, the cymbal-like edge. SH_IMGN
+            /* the tank comes back from 12,000 Hz by linear interpolation, which leaves images
+             * of everything at 12,000 Hz - f: inharmonic, the cymbal-like edge. SH_IMGN
              * poles at SH_IMG hold them down (the tank has little above 4 kHz anyway). */
             for(j=0;j<SH_IMGN;++j)wet=frost_lp(&zi[j],wet,k.img);
             if(st)for(j=0;j<SH_IMGN;++j)sw=frost_lp(&zi[3u+j],sw,k.img);
@@ -358,7 +358,7 @@ FROST_HOT FROST_NOINLINE SHIMMER_OVL void frost_shimmer_block(void *state,const 
         wet=frost_dr_out(rt.a,wet,odd);
         y[i]=xi+mix*(wet-xi);
         /* side (STEREO only): band-limited by the tank (under 5.5 kHz), so linear
-         * interpolation to 44.1 kHz is enough; left + right stays the mono output */
+         * interpolation to 48 kHz is enough; left + right stays the mono output */
         if(st){float v=odd?0.5f*(sp+sv):sv;sp=sv;sd[sq&(FROST_SIDE_BLOCK-1u)]=mix*v;++sq;}
     }
     if(st){frost_side_pos=sq;frost_side_used=1;}rt.b[0]=sp;
@@ -450,7 +450,7 @@ static FROST_NOINLINE FROST_OVL(shimmer) void shimmer_clear(FrostShimmer *s,cons
 FROST_HOT FROST_NOINLINE FROST_OVL(shimmer) void frost_shimmer_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start)
 {
     FrostShimmer *s=(FrostShimmer *)state;FrostDelay *m=s->ring;unsigned i;ShimK k;
-    const float mix=p[2]*0.01f,size=0.55f+0.0045f*p[4],shr=p[1]*0.01f;
+    const float mix=p[2]*0.01f,size=frost_clampf(0.598639456f+0.00489795918f*p[4],0.0f,1.0f),shr=p[1]*0.01f;
     const unsigned st=frost_side_on();   /* stereo output: also write the side (engine/stereo.h) */
     const unsigned hq=p[6]>0.5f;         /* QUALITY: 0 STD, 1 HQ */
     const unsigned cl=p[7]>0.5f;         /* CLOUD: no octave; deeper movement, more diffusion */
@@ -498,7 +498,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(shimmer) void frost_shimmer_block(void *state
     k.tp[11]=B_DA1+((k.la1*26u)>>6);  /*        +DA1 .41  -AB .30  -DB2 .25 */
     k.tp[12]=B_AB+((SH_AB*19u)>>6);
     k.tp[13]=B_DB2+((k.lb2*16u)>>6);
-    /* Half rate (22,050 Hz, frost_dr_*): the octave runs every step; the tank every second
+    /* Half rate (24,000 Hz, frost_dr_*): the octave runs every step; the tank every second
      * step on the pair's mean, its output and branch ends interpolated linearly back. */
     {float z[4],zo[6],zi[6],za0=s->lp[9],za1=s->lp[10],lfo[4],uh=s->uh,ol=s->ol,pl=s->pl,os=s->os,sl=s->sl,sw=s->sw,sv=s->sv;unsigned t=s->n,t2=s->n2,ph=s->ph,j,jt[3];
      int16_t *b=m->line.pcm,*h=m->line.pcm+SH_RING,*hd=m->line.pcm+D_OFF;FrostDelayRate rt=m->rate;
@@ -513,15 +513,15 @@ FROST_HOT FROST_NOINLINE FROST_OVL(shimmer) void frost_shimmer_block(void *state
         float u=0.0f,wet=0.0f,xi=x[i];unsigned odd=frost_dr_in(&rt,xi,&u);
         if(odd){
             float pin;
-            /* anti-alias before the tank's pair mean (11,025 Hz): two poles at 5 kHz, so the
+            /* anti-alias before the tank's pair mean (12,000 Hz): two poles at 5 kHz, so the
              * guitar's 5.5..11 kHz no longer folds back as inharmonic ringing */
             za0+=k.ain*(u-za0);za1+=k.ain*(za0-za1);u=za1;
             if(ph){float pn,ps,o=shimmer_tank(b,z,lfo,t,0.5f*(uh+u),k.sh*os,&k,&pn,&ps);++t;os=0.0f;
                    wet=0.5f*(ol+o);ol=o;pin=0.5f*(pl+pn);pl=pn;sw=0.5f*(sl+ps);sl=ps;}
             else{wet=ol;uh=u;pin=pl;sw=sl;}
             ph^=1u;
-            /* the tank comes back from 11,025 Hz by linear interpolation, which leaves images
-             * of everything at 11,025 Hz - f: inharmonic, the cymbal-like edge. SH_IMGN
+            /* the tank comes back from 12,000 Hz by linear interpolation, which leaves images
+             * of everything at 12,000 Hz - f: inharmonic, the cymbal-like edge. SH_IMGN
              * poles at SH_IMG hold them down (the tank has little above 4 kHz anyway). */
             for(j=0;j<SH_IMGN;++j)wet=frost_lp(&zi[j],wet,k.img);
             if(st)for(j=0;j<SH_IMGN;++j)sw=frost_lp(&zi[3u+j],sw,k.img);
@@ -533,7 +533,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(shimmer) void frost_shimmer_block(void *state
         wet=frost_dr_out(rt.a,wet,odd);
         y[i]=xi+mix*(wet-xi);
         /* side (STEREO only): band-limited by the tank (under 5.5 kHz), so linear
-         * interpolation to 44.1 kHz is enough; left + right stays the mono output */
+         * interpolation to 48 kHz is enough; left + right stays the mono output */
         if(st){float v=odd?0.5f*(sp+sv):sv;sp=sv;sd[sq&(FROST_SIDE_BLOCK-1u)]=mix*v;++sq;}
     }
     if(st){frost_side_pos=sq;frost_side_used=1;}rt.b[0]=sp;

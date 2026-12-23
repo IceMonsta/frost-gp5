@@ -8,7 +8,7 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
 from host import build
 HLPF,GAIN,LPF,BOOST=37,0,38,57
-FS=44100
+FS=48000
 HPFREQ,HPQ,LPFREQ,LPQ,HPSLOPE,LPSLOPE=range(6)
 GAINDB,BRIGHT=range(2)
 def rms(x):return math.sqrt(sum(v*v for v in x)/max(1,len(x)))
@@ -34,7 +34,7 @@ class HlpfGainTests(unittest.TestCase):
         self.assertEqual(c.lib_name(HLPF),b'HLPF');self.assertEqual(c.lib_parameter_count(HLPF),6)
         self.assertEqual([c.lib_parameter_name(HLPF,p) for p in range(6)],[b'HP FREQ',b'HP Q',b'LP FREQ',b'LP Q',b'HP SLOPE',b'LP SLOPE'])
         self.assertEqual(c.lib_name(GAIN),b'GAIN');self.assertEqual(c.lib_parameter_count(GAIN),2)
-        e=json.loads((ROOT/'web/effects.json').read_text())['effects']
+        e=json.loads((ROOT/'web/effects-48k.json').read_text())['effects']
         self.assertEqual(e[str(HLPF)]['short'],'HLPF')
         self.assertEqual([(p['name'],p['unit'],p['min'],p['max']) for p in e[str(GAIN)]['params']],[('GAIN','DB',-240,240),('BRIGHT','',0,1)])
     def test_hlpf_stages_and_off_are_identity(self):

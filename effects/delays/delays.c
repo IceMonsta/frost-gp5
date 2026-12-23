@@ -46,15 +46,15 @@ __attribute__((used)) static float (*volatile frost_far_dd3_tap)(const FrostDela
  * parameter selects whether the controller footswitch toggles bypass or acts
  * as a momentary HOLD for this block (documented controller mode).
  * Nine slots (2026-12-01): the echo path (ring, glide, HOLD, 7 kHz low-passes) runs
- * at 22,050 Hz (frost_dr_*, delay.h); the dry signal and the mix stay at 44,100 Hz.
+ * at 24,000 Hz (frost_dr_*, delay.h); the dry signal and the mix stay at 48,000 Hz.
  * Distances are in half-rate samples; echoes come 0.09 ms late (resampling), repeats stay exact. */
-#define DD3_SEAM_H 64.0f   /* 3 ms at the half rate */
+#define DD3_SEAM_H 70.0f   /* 3 ms at the half rate */
 /* Time changes glide exponentially (~0.2 s to settle, at least 0.25 sample per sample), giving the
  * pitch-bend of a moving delay clock without the multi-second crawl of a fixed slew on large jumps.
  * First call snaps. Half-rate samples (DD-3 and DM-2). */
 static inline __attribute__((always_inline)) float dd3_glide_h(float distance,float desired)
 {
-    float d=desired-distance,step=d*(1.0f/512.0f);   /* the same ~0.2 s at half the steps */
+    float d=desired-distance,step=d*0.00179457607f;   /* the same ~0.2 s at half the steps */
     if(distance==0.0f)return desired;
     if(step<0.25f && step>-0.25f)step=d>0.25f?0.25f:d< -0.25f?-0.25f:d;   /* slew ratio: unchanged */
     return distance+step;
@@ -74,7 +74,7 @@ static inline __attribute__((always_inline)) float dd3_echo_h(FrostDD3 *s,FrostR
     s->distance=dd3_glide_h(s->distance,desired);
     if(hold){
         float g;
-        if(!s->holding){s->holding=1;s->hold_length=s->distance<1102.0f?1102.0f:s->distance;s->hold_position=0.0f;
+        if(!s->holding){s->holding=1;s->hold_length=s->distance<1200.0f?1200.0f:s->distance;s->hold_position=0.0f;
             if(s->hold_length>(float)m->valid-2.0f)s->hold_length=(float)m->valid-2.0f;}
         if(s->hold_length<2.0f)return 0.0f;
         echo=dd3_tap_local(m,s->hold_length-s->hold_position+1.0f);
@@ -91,14 +91,14 @@ static inline __attribute__((always_inline)) float dd3_echo_h(FrostDD3 *s,FrostR
     return echo;
 }
 static inline __attribute__((always_inline)) float dd3_desired(const float *p,float most)
-{float desired=p[2]*22.05f;if(desired>most)desired=most;if(desired<1.0f)desired=1.0f;return desired;}
+{float desired=p[2]*FROST_HALF_KHZ;if(desired>most)desired=most;if(desired<1.0f)desired=1.0f;return desired;}
 /* 9-slot work: a settled block in one call, knob values once, the ring read inlined. The per-sample entry is a
  * one-sample block (bit-identical). 2026-12-20: beside a ring owner (frost_ring_owner) the echo path runs in the
  * ring's free end, TIME capped by the room; with no ring and no owner it passes dry. */
 FrostBlockFn frost_dd3_block_kernel;   /* VARS layout placeholder (see frost_ts_block_kernel) */
 FROST_HOT FROST_NOINLINE FROST_OVL(dd3) void frost_dd3_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start)
 {
-    FrostDD3 *s=(FrostDD3 *)state;FrostDelay *m=s->ring;unsigned i,hold=p[3]>0.5f,tail=0;FrostDelayRate *rate;FrostRingRun r;float most=17640.0f;
+    FrostDD3 *s=(FrostDD3 *)state;FrostDelay *m=s->ring;unsigned i,hold=p[3]>0.5f,tail=0;FrostDelayRate *rate;FrostRingRun r;float most=19200.0f;
     const float fb=0.97f*p[1]*0.01f,el=1.2f*p[0]*0.01f;(void)p_start;
     if(m){r.pcm=m->line.pcm;r.pos=m->position;r.valid=m->valid;r.len=FROST_DELAY_PCM;rate=&m->rate;}
     else if(frost_ring_owner){   /* the tail delay beside a ring owner (delay.h) */
@@ -139,8 +139,8 @@ __attribute__((used)) static float (*volatile frost_far_dm2_tap)(const FrostDela
  * compander/BBD saturation (stable even when INTENS runs past unity), with a
  * slight clock wobble. Changing RATE bends pitch like a BBD clock sweep.
  * ECHO is the echo level, INTENS the regeneration; direct sound at unity.
- * 2026-12-12: the echo path (ring, glide, filters) runs at 22,050 Hz (frost_dr_*, delay.h); the dry signal
- * and the mix stay at 44,100 Hz. The ring is 8,192 binary16 words (a mask instead of wrap tests; 300 ms is
+ * 2026-12-12: the echo path (ring, glide, filters) runs at 24,000 Hz (frost_dr_*, delay.h); the dry signal
+ * and the mix stay at 48,000 Hz. The ring is 8,192 binary16 words (a mask instead of wrap tests; 300 ms is
  * 6,615).
  * The clock wobble (a 16-step line between LFO points) and the filter's divide run every DM2_TICK
  * half-rate samples, counted by the ring position, so any chunking gives the same output. */
@@ -152,7 +152,7 @@ FROST_HOT FROST_NOINLINE DM2_OVL void frost_dm2_block(void *state,const float *x
 {
     FrostDM2 *s=(FrostDM2 *)state;FrostDelay *m=s->ring;uint16_t *line;unsigned i,mask=DM2_RING-1u;
     const float regen=1.05f*p[2]*0.01f,level=1.1f*p[1]*0.01f,hpa=FROST_DR_POLE(frost_onepole(80.0f));
-    float desired=p[0]*22.05f,distance=s->distance,l0=s->lp[0],l1=s->lp[1],hp=s->hp,pole=s->pole,wob=s->wob,dwob=s->dwob;
+    float desired=p[0]*FROST_HALF_KHZ,distance=s->distance,l0=s->lp[0],l1=s->lp[1],hp=s->hp,pole=s->pole,wob=s->wob,dwob=s->dwob;
     unsigned pos,valid;FrostDelayRate r,*rate;
     (void)p_start;
     if(m){line=m->line.half;pos=m->position;valid=m->valid;rate=&m->rate;}
@@ -171,7 +171,7 @@ FROST_HOT FROST_NOINLINE DM2_OVL void frost_dm2_block(void *state,const float *x
             float read,f,a,b;unsigned d;
             if(distance!=desired)distance=dd3_glide_h(distance,desired);
             if(!(pos&(DM2_TICK-1u))){
-                const float fc=DM2_BRIGHT*frost_clampf(0.45f*0.5f*2048.0f*22050.0f/distance,1500.0f,4500.0f),one=frost_onepole(fc);
+                const float fc=DM2_BRIGHT*frost_clampf(0.45f*0.5f*2048.0f*FROST_HALF_FS/distance,1500.0f,4500.0f),one=frost_onepole(fc);
                 pole=FROST_DR_POLE(one);
                 wob=0.0015f*frost_sin01(s->phase);s->phase=frost_phase_advance(s->phase,0.6f*2.0f*(float)DM2_TICK);
                 dwob=(0.0015f*frost_sin01(s->phase)-wob)*(1.0f/(float)DM2_TICK);
@@ -209,7 +209,7 @@ FROST_HOT FROST_NOINLINE DM2_OVL float frost_dm2_sample(FrostDM2 *s,float x,cons
 FROST_HOT FROST_NOINLINE FROST_OVL(dm2) void frost_dm2_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start)
 {
     FrostDM2 *s=(FrostDM2 *)state;FrostDelay *m=s->ring;uint16_t *line=m->line.half;unsigned i;
-    const float desired=p[0]*22.05f,regen=1.05f*p[2]*0.01f,level=1.1f*p[1]*0.01f,hpa=FROST_DR_POLE(frost_onepole(80.0f));
+    const float desired=p[0]*FROST_HALF_KHZ,regen=1.05f*p[2]*0.01f,level=1.1f*p[1]*0.01f,hpa=FROST_DR_POLE(frost_onepole(80.0f));
     float distance=s->distance,l0=s->lp[0],l1=s->lp[1],hp=s->hp,pole=s->pole,wob=s->wob,dwob=s->dwob;
     unsigned pos=m->position,valid=m->valid;FrostDelayRate r;
     (void)p_start;
@@ -222,7 +222,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(dm2) void frost_dm2_block(void *state,const f
             float read,f,a,b;unsigned d;
             if(distance!=desired)distance=dd3_glide_h(distance,desired);
             if(!(pos&(DM2_TICK-1u))){
-                const float fc=DM2_BRIGHT*frost_clampf(0.45f*0.5f*2048.0f*22050.0f/distance,1500.0f,4500.0f),one=frost_onepole(fc);
+                const float fc=DM2_BRIGHT*frost_clampf(0.45f*0.5f*2048.0f*FROST_HALF_FS/distance,1500.0f,4500.0f),one=frost_onepole(fc);
                 pole=FROST_DR_POLE(one);
                 wob=0.0015f*frost_sin01(s->phase);s->phase=frost_phase_advance(s->phase,0.6f*2.0f*(float)DM2_TICK);
                 dwob=(0.0015f*frost_sin01(s->phase)-wob)*(1.0f/(float)DM2_TICK);

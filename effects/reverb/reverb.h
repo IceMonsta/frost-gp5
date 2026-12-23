@@ -3,7 +3,7 @@
 #define FROST_REVERB_LINES 6u
 #define FROST_REVERB_COMBS 4u
 #define FROST_REVERB_SAMPLES 5234u
-/* Fixed 44.1 kHz mono network. Caller-owned storage, never bulk-cleared in
+/* Fixed 48 kHz mono network. Caller-owned storage, never bulk-cleared in
  * processing. First four lines are damped combs, last two are allpasses. */
 /* Mutable network state for the appended RV-6/spring-style models. It lives
  * with the exclusive workspace (one reverb-class instance at a time) instead

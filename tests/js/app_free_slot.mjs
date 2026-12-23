@@ -69,16 +69,16 @@ HTMLInputElement.prototype.setCustomValidity = function () {};
 globalThis.sessionStorage = globalThis.localStorage;
 
 // ---------- a store with MODEL 01, 02 and CAB 01, 02 already used ----------
-const { DemoStore } = await import('../../web/demo_store.js?v=1.18.19');
+const { DemoStore } = await import('../../web/demo_store.js?v=1.19.0');
 const models = { 1: { label: 'PLEXI' }, 2: { label: 'JCM' } }, cabs = { 0: { label: 'V30' }, 1: { label: 'GREEN' } }, written = [];
 Object.assign(DemoStore.prototype, {
   amps: async () => ({ models: { ...models }, used: Object.keys(models).length }),
   irs: async () => ({ ...cabs }),
   irPut: async (i, rec) => { written.push(i); cabs[i] = { label: new TextDecoder().decode(rec.subarray(0, 16)).replace(/\0.*$/s, '') }; },
 });
-const { LiveView } = await import('../../web/live.js?v=1.18.19');
+const { LiveView } = await import('../../web/live.js?v=1.19.0');
 LiveView.prototype.poll = function () {};
-await import('../../web/app.js?v=1.18.19');
+await import('../../web/app.js?v=1.19.0');
 setTimeout(() => { console.log('WATCHDOG'); process.exit(2); }, 60000).unref();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function until(ok, what) { for (let n = 0; n < 400; n++) { if (ok()) return; await sleep(20); } throw new Error('timed out: ' + what); }

@@ -25,7 +25,7 @@ static inline __attribute__((always_inline)) float de_line(FrostDualEcho *s,int1
 {
     float dist=s->dist[c],diff=k->want[c]-dist,echo=0.0f,lp;unsigned d;int32_t q;
     /* As TAPE, no final snap: the float glide may rest a fraction of a sample short, never steps. */
-    diff*=1.0f/512.0f;if(diff>k->slmax)diff=k->slmax;else if(diff< -k->slmax)diff=-k->slmax;
+    diff*=0.00179457607f;if(diff>k->slmax)diff=k->slmax;else if(diff< -k->slmax)diff=-k->slmax;
     dist+=diff;s->dist[c]=dist;d=(unsigned)dist;
     if(d<=s->valid){
         unsigned i=s->pos>=d?s->pos-d:s->pos+DE_LINE_WORDS-d,j=i?i-1u:DE_LINE_WORDS-1u;
@@ -55,7 +55,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(dualecho) void frost_dualecho_block(void *sta
 {
     FrostDualEcho *s=(FrostDualEcho *)state;FrostDelay *m=s->ring;unsigned i=0,c;DeK k;
     const unsigned hq=p[7]>0.5f,stereo=frost_side_on();   /* QUALITY: 0 STD, 1 HQ */
-    const float mix=p[5]*0.01f,rate=hq?22.05f:11.025f;
+    const float mix=p[5]*0.01f,rate=hq?FROST_HALF_KHZ:FROST_QUARTER_KHZ;
     (void)p_start;
     if(hq!=s->hq){FROST_FAR(frost_dualecho_reset)(s);s->hq=hq;}     /* QUALITY changed: empty lines */
     /* The ring holds another effect's words after a reset: clear it first, dry meanwhile. */

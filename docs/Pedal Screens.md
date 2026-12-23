@@ -90,7 +90,7 @@ The card is always light (the paper colour of the Flat Lite skin), with black te
 
 | Control | Action |
 |---|---|
-| Push the footswitch | Load the next preset. After the last preset, the first preset loads. |
+| Push the footswitch | Go to the next preset slot. After slot 60 comes slot 01. An empty slot shows **EMPTY** and loads an empty chain. |
 | Push and hold the footswitch | Open the tuner, or load the previous preset. GLOBAL SETTINGS → FOOTSWITCH → **HOLD** sets this (**TUNER** or **BACK**). |
 | Push PARA | Open the preset list. |
 | Turn PARA | Go back to the blocks of the chain. |
@@ -208,7 +208,7 @@ After the parameters, the menu has these controls:
 <td align="center"><img src="../assets/docs/screen-block-position.png" alt="POSITION" width="330"><br><sub>POSITION: the place of the block in the chain</sub></td>
 <td align="center"><img src="../assets/docs/screen-block-remove-sure.png" alt="REMOVE asks SURE" width="330"><br><sub>REMOVE asks <b>SURE</b> before it removes the effect</sub></td>
 </tr><tr>
-<td align="center"><img src="../assets/docs/screen-block-power.png" alt="CTL and POWER" width="330"><br><sub>CTL and POWER: slide switches</sub></td>
+<td align="center"><img src="../assets/docs/screen-block-power.png" alt="POWER" width="330"><br><sub>POWER: a slide switch, like CTL</sub></td>
 <td align="center"><img src="../assets/docs/screen-block-back.png" alt="BACK" width="330"><br><sub>BACK: the last control</sub></td>
 </tr></table>
 

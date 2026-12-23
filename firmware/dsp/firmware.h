@@ -44,12 +44,7 @@ __attribute__((pure)) int frost_ovl_fits_cached(const unsigned *types);
 #define FROST_ROUTE_ADMIT_LARGE(types) frost_ovl_fits_cached(types)
 #endif
 #ifdef FROST_IR_LINK
-#define FROST_IRL_REQUIRE_REMOTE 1       /* playable chains budget for controller IR */
 #define FROST_IRL_CLOCK() REG(0xE0001004u)   /* DWT cycle counter */
-/* IR-link exchange spacing below this counts as "near" in the link status (ir_link.h);
- * the block period is 278,494. FROST_IRL_MIN_GAP (skip sooner exchanges) is opt-in. */
-#define FROST_IRL_NEAR_GAP 240000u
-#define FROST_IRL_LAST_TOTAL() (frost_timing.records[FROST_TIMING_LAST].total)
 #define FROST_EDIT_BLOCKS 1                     /* 31y9: block paths while knobs move */
 #define FROST_LOAD_ADMIT 1                      /* 32i: refuse chains over the DSP budget (engine/load_budget.h) */
 #define FROST_LINE_LATE_RELEASE 1378u          /* 31y14: overload mute releases after 2 s on time */
@@ -64,13 +59,11 @@ __attribute__((pure)) int frost_ovl_fits_cached(const unsigned *types);
 #include "timing_watch.h"
 #include "firmware/protocol/control.h"
 #include "firmware/protocol/flash_hash_wire.h"
-#include "firmware/protocol/fcm_wire.h"
 #include "firmware/protocol/global_wire.h"
 #include "firmware/protocol/expression_wire.h"
 #include "firmware/protocol/tuner_wire.h"
 #include "effects/common/frost_dsp.h"
 #include "global_eq.h"
-#ifndef FROST_CONTROLLER_DELAY
 #include "effects/tuner/tuner.c"
 /* Stage 2c tuner: active = output muted, chain skipped, delay line borrowed. */
 static FrostTuner frost_tuner;
@@ -78,7 +71,6 @@ static FrostTuner frost_tuner;
 void frost_tuner_run(const float *dry,float *wet);
 FROST_NOINLINE void frost_tuner_run(const float *dry,float *wet)
 {unsigned k;frost_tuner_block(&frost_tuner,dry,GP5_BLOCK);for(k=0;k<GP5_BLOCK;++k)wet[k]=0.0f;}
-#endif
 #ifdef FROST_FLASH_PROBE
 #include "flash_probe.h"
 #endif
@@ -88,9 +80,7 @@ FROST_NOINLINE void frost_tuner_run(const float *dry,float *wet)
 #include "firmware/protocol/quick_preset.c"
 #include "firmware/protocol/preset_read.c"
 #include "firmware/protocol/policy.c"
-#if defined(FROST_CONTROLLER_DELAY) && defined(GP5_LARGE)
-static FrostChain frost_chain __attribute__((section(".frost_large_chain")));
-#elif defined(GP5_LARGE)
+#if defined(GP5_LARGE)
 /* 31b: chain state (slots, IR pool, buffers; 13.9 KB) lives in LARGE, the
  * data side of the RAM-resident audio path; VARS keeps code and control. */
 static FrostChain frost_chain FROST_LARGE_WORKSPACE;
@@ -112,6 +102,7 @@ FROST_COLD int frost_quick_builtin(FrostPreset *p)
 #ifndef FROST_IR_LINK
     if(taps>128u)taps=128u;
 #endif
+    if(taps>FROST_IR_MAX)taps=FROST_IR_MAX;     /* the controller runs the cab */
     for(i=0;i<FROST_SLOTS;++i)if(p->types[i]==FROST_IR){
         if(b>=FROST_PRESET_IRS)return 0;p->ir_taps[b]=taps;
         for(j=0;j<FROST_IR_MAX;++j){
@@ -141,29 +132,15 @@ FROST_COLD int frost_quick_builtin(FrostPreset *p)
 }
 #ifdef FROST_IR_LINK
 /* The receive buffer aliases coefficient storage until expansion completes. */
-#define FROST_IRL_ASSETS_BUSY (frost_ir_rx.state==FROST_IR_RECEIVING || frost_ir_rx.state==FROST_IR_VALIDATING || frost_ir_rx.state==FROST_IR_EXPANDING)
-#include "ir_link.h"
+#include "nam_link.h"
 #if FROST_IRL_QUIET_COMMAND == FROST_QUICK_COMMAND
 #error IR status/quiet must not share the quick-preset opcode
 #endif
 #endif
-#ifdef FROST_CONTROLLER_DELAY
-#define FROST_TUNER_ACTIVE frost_remote_delay.tuner_active
-#define FROST_TUNER_FREQ frost_remote_delay.tuner_freq
-#define FROST_TUNER_CLARITY frost_remote_delay.tuner_clarity
-#define FROST_TUNER_SEQ frost_remote_delay.tuner_seq
-void frost_tuner_run(const float *dry,float *wet);
-FROST_XCODE_TAIL_APPEND FROST_NOINLINE void frost_tuner_run(const float *dry,float *wet)
-{
-    unsigned k;frost_irl_tuner_block(dry);
-    for(k=0;k<GP5_BLOCK;++k)wet[k]=0.0f;
-}
-#else
 #define FROST_TUNER_ACTIVE frost_tuner.active
 #define FROST_TUNER_FREQ frost_tuner.freq
 #define FROST_TUNER_CLARITY frost_tuner.clarity
 #define FROST_TUNER_SEQ frost_tuner.seq
-#endif
 static FrostOutputMeter frost_output_meter;
 static FrostInputMeter frost_input_meter;
 /* 2026-12-19, the website's level meters: the peak since boot that version 1 of the input and output reads
@@ -175,9 +152,7 @@ static FrostMeterHeld frost_meter_held;
 #endif
 static FrostLinkRx frost_link_rx;
 #ifdef GP5_LARGE
-#ifndef FROST_CONTROLLER_DELAY
 static FrostDelay frost_delay_workspace FROST_LARGE_WORKSPACE;
-#endif
 #ifdef FROST_LARGE_CODE
 /* 31d: modulation buffers move to VARS so LARGE holds the library code. */
 static FrostModulation frost_modulation_pool[FROST_MOD_WORKSPACES];
@@ -198,9 +173,7 @@ static FrostIRFFT frost_ir_fft_workspace GP5_LARGE;
 #endif
 #else
 static FrostIRFFT frost_ir_fft_workspace;
-#ifndef FROST_CONTROLLER_DELAY
 static FrostDelay frost_delay_workspace; /* native fixture, not target layout */
-#endif
 static FrostModulation frost_modulation_pool[FROST_MOD_WORKSPACES];
 static FrostReverbWorkspace frost_reverb_workspace;
 #endif
@@ -266,7 +239,7 @@ static inline __attribute__((always_inline)) uint8_t *frost_ovl_at(unsigned offs
     M(dd3,FROST_DD3,frost_dd3_sample) \
     M(dm2,FROST_DM2,frost_dm2_sample) \
     M(pog,FROST_POG,frost_octave_sample) \
-    M(fcm,FROST_FCM,frost_fcm_sample) \
+    M(nam,FROST_NAM,frost_nam_sample) \
     M(drop,FROST_DROP,frost_drop_sample) \
     M(ns1x,FROST_NS1X,frost_ns1x_sample) \
     M(multiband,FROST_MULTIBAND,frost_multiband_sample) \
@@ -672,11 +645,7 @@ FROST_COLD static void fw_init(void)
     frost_bypass_mix=0.0f;frost_global_eq_init();
     frost_expr_volume.target=frost_expr_volume.last=frost_expr_volume.ramp=1.0f;frost_expr_volume.step=0.0f;frost_expr_volume.blocks=FROST_EXPR_RAMP_MAX;
     frost_in_gain=frost_in_gain_target=1.0f;frost_global_gain_ddb=0;frost_global_mode=0;frost_stereo_output=0;
-#ifdef FROST_CONTROLLER_DELAY
-    FROST_TUNER_ACTIVE=0;
-#else
     frost_tuner_stop(&frost_tuner);
-#endif
     frost_ir_file_init();
     frost_ir_bypass=0;frost_ir_bypass_pending=2u;
 #ifdef FROST_IR_LINK
@@ -705,9 +674,7 @@ FROST_COLD static void fw_init(void)
 #endif
     (void)frost_ir_bind_fft(&frost_chain.ir_pool[0],&frost_ir_fft_workspace); /* = frost_chain_bind_ir_fft(...,1) before start */
 #endif
-#ifndef FROST_CONTROLLER_DELAY
     (void)frost_chain_bind_delay(&frost_chain,&frost_delay_workspace);
-#endif
     (void)frost_chain_bind_modulation(&frost_chain,frost_modulation_pool);
     (void)frost_chain_bind_reverb(&frost_chain,&frost_reverb_workspace);
     for(i=0;i<FROST_SETTING_COUNT;++i)
@@ -789,11 +756,7 @@ FROST_HOT FROST_CORE __attribute__((noinline)) FROST_AUDIO_RAM static void fw_pr
     else
 #endif
     if(FROST_TUNER_ACTIVE){
-#ifdef FROST_CONTROLLER_DELAY
-        FROST_FAR(frost_tuner_run)(dry,wet);
-#else
         frost_tuner_run(dry,wet);
-#endif
     }
     else if(frost_chain.faults){for(i=0;i<GP5_BLOCK;++i)wet[i]=0.0f;}
     else {
@@ -921,11 +884,9 @@ void frost_tuner_ring_back(void);
 FROST_XCODE_TAIL_APPEND FROST_NOINLINE void frost_tuner_ring_back(void)
 {
     unsigned i;float r=frost_expr_volume.ramp;
-#ifndef FROST_CONTROLLER_DELAY
     uint32_t *w=(uint32_t *)(void *)frost_delay_workspace.line.pcm;
     for(i=0;i<(unsigned)(sizeof(frost_delay_workspace.line)/4u);++i)w[i]=0u;
     frost_delay_reset(&frost_delay_workspace);
-#endif
     for(i=0;i<FROST_SLOTS;++i)frost_instance_reset_history(&frost_chain.slots[i]);   /* delay blocks first need theirs: the ring is new */
     frost_in_gain=frost_in_gain_target*r*r;   /* = fw_process's target without the tuner */
 #ifdef FROST_LINE_TEST
@@ -1177,14 +1138,6 @@ static int fw_command(uint32_t cmd,const uint8_t *p,uint32_t n)
             uint32_t op=gp5_get32(p+8);
             if(op==FROST_IRL_LOADER_QUIET)frost_irl_quiet();else frost_irl_flash_control(op);
         }
-#ifdef FROST_IRL_CAPTURE
-        if(p && n==12 && gp5_get32(p+8)==FROST_IRL_CAPTURE_READ){   /* capture instead of status, then re-arm it */
-            r[0]=1;r[1]=st->cap_n;r[2]=st->frames_bad;for(i=0;i<15;++i)r[3+i]=st->cap[i];FROST_IRL->cap_n=0;
-            reply[0]=0x4e;reply[1]=0x7f;reply[2]=76;reply[3]=0;
-            for(i=0;i<18;++i)for(b=0;b<4;++b)reply[4+4*i+b]=(uint8_t)(r[i]>>(8*b));
-            gp5_reply(reply,sizeof(reply));return 1;
-        }
-#endif
         r[0]=1;r[1]=st->quiet;r[2]=frost_ir_remote;r[3]=st->frames_ok;r[4]=st->frames_bad;r[5]=st->busy;r[6]=st->switches;
         r[7]=st->ctl_cycles;r[8]=st->block;r[9]=st->ready;r[10]=st->version[0]|(st->version[1]<<8);
         r[11]=st->sync_seen;r[12]=st->magic_ok;r[13]=st->last_lag;r[14]=st->last_tag;
@@ -1208,23 +1161,10 @@ static int fw_command(uint32_t cmd,const uint8_t *p,uint32_t n)
             else if(v[2]>FROST_TUNER_STOP)status=FROST_SLOT_BAD_OPERATION;
             else {
                 status=FROST_SLOT_APPLIED;
-#ifdef FROST_CONTROLLER_DELAY
-                if(v[2]==FROST_TUNER_START && !FROST_TUNER_ACTIVE){
-                    FROST_FAR(frost_controller_delay_reset)();
-                    FROST_TUNER_FREQ=FROST_TUNER_CLARITY=0.0f;
-                    ++FROST_TUNER_SEQ;
-                    FROST_TUNER_ACTIVE=1;
-                }
-#else
                 if(v[2]==FROST_TUNER_START && !FROST_TUNER_ACTIVE &&
                    !frost_tuner_start(&frost_tuner,(void *)frost_delay_workspace.line.pcm,(unsigned)sizeof(frost_delay_workspace.line)))status=FROST_SLOT_BAD_VALUE;
-#endif
                 if(v[2]==FROST_TUNER_STOP && FROST_TUNER_ACTIVE){
-#ifdef FROST_CONTROLLER_DELAY
-                    FROST_TUNER_ACTIVE=0;
-#else
                     frost_tuner_stop(&frost_tuner);
-#endif
                     FROST_FAR(frost_tuner_ring_back)();                  /* the borrowed ring is not audio: clear it, reset its blocks */
                     if(frost_chain.transition==FROST_ROUTE_IDLE){frost_chain.fade_position=0;frost_chain.transition=FROST_ROUTE_IN;}  /* fade back in */
                 }
@@ -1239,11 +1179,6 @@ static int fw_command(uint32_t cmd,const uint8_t *p,uint32_t n)
     }
     if(cmd==FROST_IR_COMMAND){
         uint8_t reply[FROST_IR_REPLY_BYTES];frost_ir_file_command(p,n,reply);
-        gp5_reply(reply,sizeof(reply));return 1;
-    }
-    if(cmd==FROST_FCM_COMMAND){
-        /* AMP model record from the controller (firmware/protocol/fcm_wire.h). */
-        uint8_t reply[FROST_FCM_REPLY_BYTES];frost_fcm_command(p,n,reply);
         gp5_reply(reply,sizeof(reply));return 1;
     }
     /* No command can clear the hard mute. */

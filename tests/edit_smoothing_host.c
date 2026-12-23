@@ -12,7 +12,7 @@ static void original_edit(FrostInstance *s,const FrostEffect *d,float *x,unsigne
             s->current[j]=d->parameters[j].flags&FROST_PARAM_STEPPED?s->target[j]:effect_smooth(s->current[j],s->target[j]);
     }
     s->current[FROST_PARAMETERS]=s->wet_target;s->suspended=0;
-    if(s->type==FROST_FCM)frost_fcm_block_kernel(&s->state.fcm,x,y,n,s->current,p0);
+    if(s->type==FROST_NAM)frost_nam_block_kernel(&s->state.nam,x,y,n,s->current,p0);
     else if(s->type==FROST_RV6)frost_active_rv6_block(&s->state.reverb_model,x,y,n,s->current);
     else for(i=0;i<n;++i)y[i]=d->sample(&s->state,x[i],s->current);
     for(i=0;i<n;++i){float in=x[i];x[i]=in+wet[i]*(y[i]-in);}
@@ -33,7 +33,7 @@ API int edit_smoothing_matches(unsigned type,unsigned seed)
         }
         if(b%11u==0){lib_enable(0,0,(b/11u)&1u);lib_enable(1,0,(b/11u)&1u);}
         for(i=0;i<n;++i){rng=rng*1664525u+1013904223u;a[i]=z[i]=.15f*(float)((int)(rng>>16)-32768)/32768.0f;}
-        if(type==FROST_FCM)frost_fcm_ramped(s,d,a,n);else frost_instance_edit(s,d,a,n);
+        if(type==FROST_NAM)frost_nam_ramped(s,d,a,n);else frost_instance_edit(s,d,a,n);
         original_edit(ref,d,z,n);
         if(memcmp(a,z,n*sizeof(float)) || memcmp(s->current,ref->current,sizeof s->current) || memcmp(&s->wet,&ref->wet,sizeof(float)))return (int)b;
     }

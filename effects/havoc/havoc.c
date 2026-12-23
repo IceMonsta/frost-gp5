@@ -19,7 +19,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(havoc) void frost_havoc_block(void *state,con
     int hold;
     float time_ms=frost_clampf(p[0],20.0f,90.0f);
     float chaos=frost_clampf(p[1],0.0f,100.0f), tone=frost_clampf(p[2],0.0f,100.0f), tail=frost_clampf(p[3],0.0f,100.0f);
-    unsigned delay_samp=(unsigned)(time_ms*44.1f+0.5f);
+    unsigned delay_samp=(unsigned)(time_ms*FROST_KHZ+0.5f);
     float fb_hold=1.03f+0.15f*(chaos*0.01f), fb_tail=0.25f+0.67f*(tail*0.01f);
     float tone_hz=900.0f*frost_exp2(tone*0.01f*2.8524428f);
     float a_lp=frost_onepole(tone_hz), a_hp=frost_onepole(140.0f);

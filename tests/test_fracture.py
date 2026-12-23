@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(ROOT/'tools'),str(ROOT/'tests')]
 from host import build
-FS=44100
+FS=48000
 DRIVE,FRACT,THRESH,TONE,MIX,LEVEL=range(6)
 def rms(x):return math.sqrt(sum(v*v for v in x)/max(1,len(x)))
 def sine(n,f,a=.3):return [a*math.sin(2*math.pi*f*i/FS) for i in range(n)]
@@ -81,7 +81,7 @@ class FractureTests(unittest.TestCase):
     def test_a_slow_loud_sine_folds_like_the_original(self):
         """A 50 Hz sine driven to 3 pi / 2 at its peak, THRESH 100, TONE open: the output follows sin(u)
         (it turns back down past pi/2 and goes negative past pi), correlation > 0.995."""
-        n=8820;x=sine(n,50.,.5);drive=1.5*math.pi/.5;knob=math.log2(drive)/.06
+        n=9600;x=sine(n,50.,.5);drive=1.5*math.pi/.5;knob=math.log2(drive)/.06
         y=self.render(x,self.params(drive=knob,thresh=100.,tone_=100.,level=50.))
         want=[math.sin(f32(v*f32(2**(knob*.06)))) for v in x]
         a=y[2000:];b=want[2000:]
@@ -92,7 +92,7 @@ class FractureTests(unittest.TestCase):
         self.assertLess(y[peak],-.2)   # about -0.28: the wet makeup times sin = -1
     def test_adaa_aliases_less_than_the_plain_fold(self):
         """A 3,997 Hz sine folded hard: the energy away from its harmonics (aliases) against a plain sin() fold."""
-        n=4410;f=3997.;x=sine(n+400,f,.5)
+        n=4800;f=3997.;x=sine(n+400,f,.5)
         p=self.params(drive=70.,thresh=100.,tone_=100.,level=50.)
         y=self.render(x,p)[400:]
         d=f32(2**(70*.06));plain=[.28*math.sin(f32(v*d)) for v in x][400:]
@@ -103,7 +103,7 @@ class FractureTests(unittest.TestCase):
         print('aliased share of the energy: ADAA %.3f, plain %.3f'%(a,b))
         self.assertLess(a,.8*b)
     def test_more_fracture_is_brighter(self):
-        x=sine(8820,220.,.3);last=0.
+        x=sine(9600,220.,.3);last=0.
         for fract in (0.,1.,2.,3.):
             y=self.render(x,self.params(drive=55.,fract=fract,thresh=100.,tone_=100.))[1000:]
             hi=sum(tone(y,220.*k)**2 for k in range(5,20))/sum(tone(y,220.*k)**2 for k in range(1,20))

@@ -128,7 +128,8 @@ old count) and the guides (User Guide, Effects list, MIDI Command).
 - One cache version for the whole site: every `?v=` equals `VERSION` in
   `web/app.js` (`tests/js/web_modules.mjs` checks it). Bump it everywhere at
   once, never per module.
-- `web/effects.json` comes from `tools/export_effects.py`; do not hand-edit it.
+- `web/effects-48k.json` comes from `tools/export_effects.py`; do not hand-edit it. `web/effects.json` is
+  regular 44.1 kHz Frost's list, kept for its users.
 
 ## When you finish
 

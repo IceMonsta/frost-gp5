@@ -16,12 +16,13 @@ does not provide a supported Web MIDI connection.
 | setlist.js, setlist_view.js | Song library, performance order and browser drafts |
 | ir.js | WAV cabinet import and conversion |
 | convert_worker.js, converter/ | Browser-local capture conversion |
+| native.html, native/ | Captures and cabinets for the experimental native NAM firmware; `convert.js` and `library.js` also serve the editor with the 48 kHz Frost build |
 | firmware.js, flasher/ | Image recognition and USB firmware installation |
 | sim.js | Demo pedal; no real device writes |
 | looper_*.js, metronome*.js, tempo.js, tuner_view.js | Looper, Drums page (click and loops), one shared tempo and the tuner |
 | drum_patterns.js | Built-in drum patterns, written for Frost and rendered with the looper's synthesized kit (no samples) |
 | dsp_cost.js, effect_usage.js, usage_view.js | DSP load estimate and effect usage counts kept in this browser only |
-| effects.json | Generated effect/control catalog |
+| effects.json, effects-48k.json | Generated effect/control catalogs: regular Frost and the experimental 48 kHz build |
 
 After changing effect metadata, regenerate effects.json with
 `python tools/export_effects.py` from the repository root. After changing

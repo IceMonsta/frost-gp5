@@ -17,17 +17,19 @@ FROST_LARGE_ONLY static void frost_slots_modes(const FrostChain *chain,const uns
 {
     unsigned i,k;
     for(i=0;i<FROST_SLOTS;++i){k=frost_load_mode_param(types[i]);
+        if(types[i]==FROST_NAM && chain->slots[i].type==FROST_NAM){modes[i]=frost_load_nam_mode(chain->slots[i].target);continue;}
         modes[i]=k<FROST_PARAMETERS && chain->slots[i].type==types[i]?(unsigned)(chain->slots[i].target[k]+0.5f):FROST_LOAD_MODE_UNKNOWN;}
 }
 /* An edit in slot of the parameter that sets its cost (SPACE MODE, NAM QUALITY,
  * WHAMMY INTERVAL ...): refused only when the chain would not fit and the new
  * value costs more than the current one. */
-unsigned frost_slots_mode_fits(const FrostChain *chain,unsigned slot,float mode);
-FROST_XCODE unsigned frost_slots_mode_fits(const FrostChain *chain,unsigned slot,float mode)
+unsigned frost_slots_mode_fits(const FrostChain *chain,unsigned slot,unsigned parameter,float mode);
+FROST_XCODE unsigned frost_slots_mode_fits(const FrostChain *chain,unsigned slot,unsigned parameter,float mode)
 {
     unsigned i,t=chain->slots[slot].type,types[FROST_SLOTS],modes[FROST_SLOTS],m=mode>0.0f?(unsigned)(mode+0.5f):0u;
     for(i=0;i<FROST_SLOTS;++i)types[i]=chain->slots[i].type;
     frost_slots_modes(chain,types,modes);
+    if(t==FROST_NAM){float p[FROST_PARAMETERS];for(i=0;i<FROST_PARAMETERS;++i)p[i]=chain->slots[slot].target[i];p[parameter]=mode;m=frost_load_nam_mode(p);}
     if(m>=frost_load_modes(t) || frost_load_mode_cost(t,m)<=frost_load_mode_cost(t,modes[slot]))return 1;
     modes[slot]=m;return frost_load_fits_modes(types,modes);
 }
@@ -46,18 +48,10 @@ FROST_COLD unsigned frost_slots_request_route(FrostSlotProtocol *s,FrostChain *c
     if(!FROST_ROUTE_ADMIT(types))return FROST_SLOT_CHAIN_FULL;
 #endif
 #ifdef FROST_LOAD_ADMIT
-    unsigned lite=0;
-    {unsigned i,modes[FROST_SLOTS];frost_slots_modes(chain,types,modes);
-     if(!frost_load_fits_modes(types,modes)){
-         /* 9-slot work: a NAM added to a full chain starts in LITE when that fits. */
-         for(i=0;i<FROST_SLOTS;++i)if(types[i]==FROST_FCM && chain->slots[i].type!=FROST_FCM){modes[i]=1u;lite|=1u<<i;}
-         if(!lite || !frost_load_fits_modes(types,modes))return FROST_SLOT_DSP_LIMIT;
-     }}
+    {unsigned modes[FROST_SLOTS];frost_slots_modes(chain,types,modes);
+     if(!frost_load_fits_modes(types,modes))return FROST_SLOT_DSP_LIMIT;}
 #endif
     if(!frost_chain_request_route(chain,types,order,pre_count))return FROST_SLOT_BAD_ROUTE;
-#ifdef FROST_LOAD_ADMIT
-    chain->pending_policy_value=lite;   /* applied at the route commit (engine/chain.c) */
-#endif
     frost_slots_legacy_changed(s);return FROST_SLOT_APPLIED;
 }
 FROST_GAP_OR() FROST_COLD unsigned frost_slots_request_preset(FrostSlotProtocol *s,FrostChain *chain,const FrostPreset *preset,uint32_t expected_revision)
@@ -72,7 +66,7 @@ FROST_GAP_OR() FROST_COLD unsigned frost_slots_request_preset(FrostSlotProtocol 
 #endif
 #ifdef FROST_LOAD_ADMIT
      {unsigned k,modes[FROST_SLOTS];for(i=0;i<FROST_SLOTS;++i){k=frost_load_mode_param(types[i]);
-      modes[i]=k<FROST_PARAMETERS?(unsigned)(preset->parameters[i][k]+0.5f):FROST_LOAD_MODE_UNKNOWN;}
+      modes[i]=types[i]==FROST_NAM?frost_load_nam_mode(preset->parameters[i]):k<FROST_PARAMETERS?(unsigned)(preset->parameters[i][k]+0.5f):FROST_LOAD_MODE_UNKNOWN;}
       if(!frost_load_fits_modes(types,modes))return FROST_SLOT_DSP_LIMIT;}
 #endif
     }
@@ -112,7 +106,7 @@ FROST_CTL_RAM static unsigned frost_slots_apply(FrostSlotProtocol *s,FrostChain 
         union { uint32_t u;float f; } value;value.u=v[7];
         if(v[6]>=d->parameter_count)return FROST_SLOT_BAD_PARAMETER;
 #ifdef FROST_LOAD_ADMIT
-        if(v[6]==frost_load_mode_param(slot->type) && !frost_slots_mode_fits(chain,v[4],value.f))return FROST_SLOT_DSP_LIMIT;
+        if((v[6]==frost_load_mode_param(slot->type) || (slot->type==FROST_NAM && v[6]>=FROST_LOAD_NAM_FIRST)) && !frost_slots_mode_fits(chain,v[4],v[6],value.f))return FROST_SLOT_DSP_LIMIT;
 #endif
         if(!frost_chain_set(chain,v[4],v[6],value.f))return FROST_SLOT_BAD_VALUE;
     }else{

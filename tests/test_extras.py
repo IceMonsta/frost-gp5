@@ -6,7 +6,7 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
 from host import build
 ROTARY,RING,CRUSH,HTREM,MUFF,BOOST,SWELL=range(52,59)
-FS=44100
+FS=48000
 def sine(f,n,a=.25):return [a*math.sin(2*math.pi*f*i/FS) for i in range(n)]
 def rms(x):return math.sqrt(sum(v*v for v in x)/len(x))
 def tone(x,f):
@@ -41,11 +41,11 @@ class ExtrasTests(unittest.TestCase):
         lo=self.render(ROTARY,sine(100,FS),{2:0.0})[FS//2:];hi=self.render(ROTARY,sine(100,FS),{2:100.0})[FS//2:]
         self.assertGreater(rms(lo),3*rms(hi))                  # BALANCE 0 keeps the drum (lows)
     def test_ring_modulator_moves_energy_to_sum_and_difference(self):
-        y=self.render(RING,sine(1000,8820),{0:440.0,1:100.0})
+        y=self.render(RING,sine(1000,9600),{0:440.0,1:100.0})
         self.assertLess(tone(y,1000),.01);self.assertGreater(tone(y,560),.1);self.assertGreater(tone(y,1440),.1)
-        dry=self.render(RING,sine(1000,8820),{1:0.0});self.assertGreater(tone(dry,1000),.24)
+        dry=self.render(RING,sine(1000,9600),{1:0.0});self.assertGreater(tone(dry,1000),.24)
     def test_crusher_quantizes_and_mix_zero_is_dry(self):
-        x=sine(220,4410,.8)
+        x=sine(220,4800,.8)
         y=self.render(CRUSH,x,{0:2.0,1:44.1,2:100.0})
         self.assertLessEqual(len({round(v,6) for v in y}),5)  # 2 bits: a handful of levels
         y=self.render(CRUSH,x,{0:16.0,1:2.0,2:100.0})
@@ -59,22 +59,22 @@ class ExtrasTests(unittest.TestCase):
         self.assertLess(corr,-.5)
     def test_muff_gain_is_bounded_and_tone_tilts(self):
         y=self.render(MUFF,sine(196,FS//2,.02),{0:100.0,1:50.0,2:50.0})
-        self.assertGreater(rms(y[4410:]),.2);self.assertLess(max(abs(v) for v in y),2.0)
+        self.assertGreater(rms(y[4800:]),.2);self.assertLess(max(abs(v) for v in y),2.0)
         dark=self.render(MUFF,sine(196,FS//2,.05),{1:0.0});bright=self.render(MUFF,sine(196,FS//2,.05),{1:100.0})
-        ratio=lambda y:tone(y[4410:],196*9)/tone(y[4410:],196)
+        ratio=lambda y:tone(y[4800:],196*9)/tone(y[4800:],196)
         self.assertGreater(ratio(bright),3*ratio(dark))
     def test_boost_gain_in_db_and_bright_lift(self):   # the merged GAIN block (type 0) carries the old BOOST behaviour
-        x=sine(500,8820,.01)
+        x=sine(500,9600,.01)
         self.assertAlmostEqual(rms(self.render(0,x,{0:0.0}))/rms(x),1.0,places=2)
         self.assertAlmostEqual(rms(self.render(0,x,{0:20.0}))/rms(x),10.0,delta=.05)
-        h=sine(8000,8820,.01);plain=rms(self.render(0,h,{0:0.0,1:0.0})[441:]);lift=rms(self.render(0,h,{0:0.0,1:1.0})[441:])
+        h=sine(8000,9600,.01);plain=rms(self.render(0,h,{0:0.0,1:0.0})[441:]);lift=rms(self.render(0,h,{0:0.0,1:1.0})[441:])
         self.assertGreater(lift/plain,1.3)
     def test_swell_fades_in_each_note_after_silence(self):
-        note=[0.0]*4410+sine(220,FS,.3)
-        y=self.render(SWELL,note+[0.0]*8820+note,{0:500.0,1:50.0,2:50.0})
-        first=rms(y[4410:4410+2205]);later=rms(y[4410+FS-4410:4410+FS])
+        note=[0.0]*4800+sine(220,FS,.3)
+        y=self.render(SWELL,note+[0.0]*9600+note,{0:500.0,1:50.0,2:50.0})
+        first=rms(y[4800:4800+2205]);later=rms(y[4800+FS-4800:4800+FS])
         self.assertLess(first,.25*later)                       # first 50 ms of the note is quiet
-        self.assertAlmostEqual(later/rms(note[-4410:]),1.0,delta=.05)
-        start=4410+FS+8820+4410                                # second note swells again
+        self.assertAlmostEqual(later/rms(note[-4800:]),1.0,delta=.05)
+        start=4800+FS+9600+4800                                # second note swells again
         self.assertLess(rms(y[start:start+2205]),.25*later)
 if __name__=='__main__':unittest.main()

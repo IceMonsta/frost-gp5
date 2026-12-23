@@ -73,7 +73,7 @@ static int globals_valid(const FrostGlobals *g)
         g->brightness<=100 && g->brightness%10u==0 && g->home<HOMES && g->foot_hold<=1u && (g->last_preset<FROST_PRESETS || g->last_preset==255) && g->tuner_ref>=425u && g->tuner_ref<=450u && g->tap_note<=2u && g->tempo_light<=1u && g->tap_tempo<=1u && g->tap_target<=1u && g->footswitch_ctl<=FOOT_AB && g->direct_monitor<=1u && g->bluetooth<=1u && g->led_on<FROST_LED_ON_CHOICES && g->led_off<FROST_LED_OFF_CHOICES && g->chain_size<=2u && g->list_mode<LISTS && (g->ab_preset<FROST_PRESETS || g->ab_preset==255) && g->bass_input<=1u;}
 /* record: 'FG' 1 0 | in_gain(i8) out_level out_mode cab brightness home last_preset 0 | ... | led_on+1 @24 led_off+1 @25 chain_size+1 @26 list_mode+1 @27 usb_rec+1 @28 A/B @29 A/B pair+1 @30 instrument+1 @31 | 0... | crc32 @60 */
 static unsigned globals_instrument_kept;   /* the record holds INSTRUMENT (byte 31): an older one needs a save even when the choice is the same */
-static void globals_load(void)
+static void globals_read(void)
 {
     char name[8];uint32_t d;FrostGlobals g;
     globals_defaults(&globals);globals_instrument_kept=0;
@@ -104,9 +104,20 @@ static void globals_load(void)
     if(g.home==HOME_PRESET || g.home==HOME_SETLIST){g.list_mode=g.home==HOME_SETLIST?LIST_SETLIST:LIST_PRESETS;g.home=HOME_CHAIN;}   /* older homes: the chain with that LIST */
     if(globals_valid(&g)){globals=g;globals_instrument_kept=FROST_FILE_AT(d)[31]!=0u;}
 }
+static unsigned globals_kept_rec;
+static unsigned globals_due;static uint32_t globals_next;     /* a save waits for the background writer, not before globals_next */
+static void globals_load(void)
+{   /* recording is mono here: the choice stays in the record as it was */
+    globals_read();globals_kept_rec=globals.usb_rec;globals.usb_rec=0;globals_due=0;
+}
 /* 1 = written (or nothing to do). */
 static int globals_save(uint32_t now)
 {
+    (void)now;globals_due=1;return 1;       /* written by globals_service */
+}
+static int globals_write(uint32_t now)
+{
+    if(store_job.step)return 0;
     char name[8];unsigned i,bytes=FROST_GLB_BYTES;uint32_t old;
     if(files_host_written && (uint32_t)(now-files_host_write_ms)<FROST_STORE_GUARD_MS)return 0;
     old=store_group(FROST_GLB_FIRM,"glb-0",FROST_GLOBAL_GROUP_BYTES);
@@ -126,7 +137,9 @@ static int globals_save(uint32_t now)
     store_buf[24]=(uint8_t)(globals.led_on+1u);store_buf[25]=(uint8_t)(globals.led_off+1u);store_buf[26]=(uint8_t)(globals.chain_size+1u);store_buf[27]=(uint8_t)(globals.list_mode+1u);store_buf[28]=(uint8_t)(globals.usb_rec+1u);
     store_buf[30]=globals.ab_preset<FROST_PRESETS?(uint8_t)(globals.ab_preset+1u):0u;
     store_buf[31]=(uint8_t)(globals.bass_input+1u);
+    store_buf[28]=(uint8_t)(globals_kept_rec+1u);
     frost_wire_put32(store_buf+60,store_crc_ram(store_buf,60));
+    {uint32_t d=globals_record();for(i=0;d && i<FROST_GLB_BYTES && FROST_FILE_AT(d)[i]==store_buf[i];++i){}if(d && i==FROST_GLB_BYTES)return 1;}   /* nothing new */
     store_group_name(name,'g','l','b',0);
     if(!store_write_group(FROST_GLB_FIRM,name,bytes))return 0;
     globals_instrument_kept=1;return 1;
@@ -155,16 +168,27 @@ static void globals_apply_bluetooth(void)
 #endif
 }
 static inline unsigned globals_level(unsigned knob_level){return knob_level*globals.out_level/100u;}
+#define FROST_GLOBALS_RETRY_MS 5000u
+static void globals_service(uint32_t now)
+{
+    if(store_job_failed==FROST_GLB_FIRM){store_job_failed=0;globals_due=1;globals_next=now+FROST_GLOBALS_RETRY_MS;}
+    if(!globals_due || store_job.step || (int32_t)(now-globals_next)<0)return;
+    globals_due=0;
+    if(!globals_write(now)){globals_due=1;globals_next=now+FROST_GLOBALS_RETRY_MS;}
+}
 /* Factory reset: erase the whole storage area (presets, AMP models, IRs, settings). */
 static void globals_factory_erase(void)
 {
     unsigned s;
+    while(store_job.step)store_job_tick();
+    store_job_failed=0;
     for(s=0;s<FROST_FILES_SECTORS;++s)if(!store_sector_blank(s))(void)frost_flash_erase(FROST_FILES_BASE+s*FROST_FILES_SECTOR);
     gp5_uart0_rx_err_clear();gp5_uart0_rx_int_clear();++files_epoch;
     globals_defaults(&globals);globals_instrument_kept=0;
+    globals_kept_rec=0;   /* and the factory presets come again (factory_store.h) */
 }
 
-/* ---- DSP sync (reconcile, like fcm_client.h) ---- */
+/* ---- DSP sync (reconcile) ---- */
 enum { GLB_IDLE, GLB_SENT };
 typedef struct {
     unsigned state,awaiting,known,retries;

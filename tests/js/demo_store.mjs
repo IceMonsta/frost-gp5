@@ -1,8 +1,8 @@
 // Demo preset store and the simulated pedal's preset recall / save (7E 1C, 1D, 20). Host evidence only.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { DemoStore, buildPresetRecord, readPresetRecord } from '../../web/demo_store.js?v=1.18.19';
-import { simulatedPedal } from '../../web/sim.js?v=1.18.19';
+import { DemoStore, buildPresetRecord, readPresetRecord } from '../../web/demo_store.js?v=1.19.0';
+import { simulatedPedal } from '../../web/sim.js?v=1.19.0';
 const catalog = JSON.parse(readFileSync(new URL('../../web/effects.json', import.meta.url)));
 const store = new DemoStore(catalog);
 // seeds
@@ -42,8 +42,9 @@ for (let s = 0; s < 9; s++) {
   assert.equal(r[4], seed.types[s]); assert.equal(r[5], seed.enabled[s]);
   for (let k = 0; k < r[7]; k++) assert.equal(((r[8 + 2 * k] | (r[9 + 2 * k] << 8)) << 16) >> 16, seed.values[s][k]);
 }
-assert.equal((await q(0x7e, 0x1d, 30))[2], 0);   // empty preset: refused, chain unchanged
-assert.equal((await q(0x7e, 0x14, 0))[4], seed.types[0]);
+assert.equal((await q(0x7e, 0x1d, 30))[2], 1);   // an empty place: an empty chain
+assert.equal((await q(0x7e, 0x1c))[3], 30); assert.deepEqual([...(await q(0x7e, 0x18)).subarray(3, 12)], Array(9).fill(255));
+await q(0x7e, 0x1d, 4); assert.equal((await q(0x7e, 0x14, 0))[4], seed.types[0]);
 // save writes back
 await q(0x7e, 0x16, 0, 0);
 const name = [...new TextEncoder().encode('SAVED ONE')];

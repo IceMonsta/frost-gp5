@@ -26,7 +26,7 @@ API unsigned qp_dispatch(const uint8_t *p,unsigned n,uint8_t *r)
 API unsigned qp_fast_dispatch(const uint8_t *p,unsigned n,uint8_t *r)
 {unsigned i;response_bytes=0;frost_slot_command_ram(p,n);for(i=0;i<response_bytes;++i)r[i]=response[i];return response_bytes;}
 API void qp_poison_pending_assets(void)
-{unsigned i,j;for(i=0;i<2u;++i){frost_chain.pending_preset.ir_taps[i]=512u;for(j=0;j<FROST_IR_MAX;++j)frost_chain.pending_preset.ir_coefficients[i][j]=9.0f;}}
+{unsigned i,j;for(i=0;i<2u;++i){frost_chain.pending_preset.ir_taps[i]=FROST_IR_MAX;for(j=0;j<FROST_IR_MAX;++j)frost_chain.pending_preset.ir_coefficients[i][j]=9.0f;}}
 API unsigned qp_unused_assets_zero(void)
 {unsigned i,j,used=0;for(i=0;i<FROST_SLOT_COUNT;++i)used+=frost_chain.pending_preset.types[i]==FROST_IR;
  for(i=used;i<2u;++i){if(frost_chain.pending_preset.ir_taps[i])return 0;for(j=0;j<FROST_IR_MAX;++j)if(frost_chain.pending_preset.ir_coefficients[i][j]!=0.0f)return 0;}return 1;}
@@ -54,6 +54,7 @@ API unsigned qp_factory(void)
             if(!qp_record(i,d) || !store_convert_record(d,d))return 0;
         }
         store_group_name(name,'p','s',FROST_PST_LETTER,g);if(!store_write_group(FROST_PST_FIRM,name,FROST_PST_SLOTS*FROST_PST_BYTES))return 0;
+        host_write_now();
     }
     return 1;
 }
@@ -68,8 +69,6 @@ API void qp_old_probe_reply(void)
     preset_client.awaiting=1;(void)fw_editor_reply(r,32);
 }
 
-API unsigned qp_ir_phase(void){return frost_ir_rx.state;}
-API unsigned qp_ir_next(void){return frost_ir_rx.next;}
 API unsigned qp_pending_preset(void){return midi_preset;}
 API void qp_preset_home(void){globals.home=HOME_PRESET;view=PRESET_HOME;}
 

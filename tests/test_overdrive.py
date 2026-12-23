@@ -67,7 +67,7 @@ class OverdriveTests(unittest.TestCase):
         c=self.lib
         self.assertEqual([c.fx_type(0,i) for i in range(L.N)],list(L.slots(0,1,2,3)))
         self.assertEqual(c.fx_state_bytes(4),12);self.assertEqual(c.fx_workspace_bytes(4),0)
-        self.assertEqual(c.fx_instance_bytes(),264);self.assertEqual(c.fx_bytes(),{6:14312,9:15272}[L.N])   # SHIMMER (denser tail, 2026-12-12): +16 B a slot; ten parameters (PR 39): +16 B an instance, +24 B a slot; # includes recall-token field and native pointer alignment
+        self.assertEqual(c.fx_instance_bytes(),264);self.assertEqual(c.fx_bytes(),{6:2216,9:3176}[L.N])   # one cabinet of 8 samples   # SHIMMER (denser tail, 2026-12-12): +16 B a slot; ten parameters (PR 39): +16 B an instance, +24 B a slot; # includes recall-token field and native pointer alignment
         self.configure(0,[4]);self.assertEqual(c.fx_enabled(0,0),0)
         for p,initial in enumerate((4.,.5,.5)):
             self.assertEqual(c.fx_target(0,0,p),initial)
@@ -117,7 +117,7 @@ class OverdriveTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=ROOT/'build') as folder:
             source=Path(folder)/'in.wav';out=Path(folder)/'out.wav';dry=Path(folder)/'dry.wav'
             samples=[round(math.sin(i*.11)*26000) for i in range(10000)]
-            with wave.open(str(source),'wb') as w:w.setparams((1,2,44100,0,'NONE',''));w.writeframes(struct.pack('<'+'h'*len(samples),*samples))
+            with wave.open(str(source),'wb') as w:w.setparams((1,2,48000,0,'NONE',''));w.writeframes(struct.pack('<'+'h'*len(samples),*samples))
             run(source,dry,effects=[])
             run(source,out,effects=['overdrive','overdrive','eq'],overdrive=(20.,1.,2.),bypass_policy='cut')
             with wave.open(str(out),'rb') as w:

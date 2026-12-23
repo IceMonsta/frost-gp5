@@ -17,7 +17,7 @@ The website's JavaScript cache version is independent of firmware releases.
 A fork or test build can say which image it is on the pedal: set
 `FROST_BUILD_TAG` (1 to 6 uppercase letters or digits) before staging, for
 example `FROST_BUILD_TAG=F1216` for a 16 December image. GLOBAL SETTINGS >
-SYSTEM > VERSION then shows `0.3.0-F1216`; `FROST_VERSION`, the filenames and
+SYSTEM > VERSION then shows `0.4.0-F1216`; `FROST_VERSION`, the filenames and
 the manifest keep the base version. A tagged display must fit 12 characters.
 
 After installing the Linux/WSL prerequisites in section 1 and Node.js 22+ on
@@ -32,10 +32,11 @@ Beta appends `-beta.1`; use `python tools/build.py beta --beta-number 2` for
 another beta of the same base version. Release uses the base version unchanged.
 On Windows the helper invokes the Linux compilers through WSL automatically.
 The first run fetches missing pinned platform checkouts, verified compiler
-archives and the public cabinet; it needs internet access. Later builds reuse
+archives; it needs internet access. Later builds reuse
 these dependencies. Defaults live in `../local-build/`; `--work` or `FROST_WORK`
 can select another external directory. `--platform`, `--media-platform`,
-`--toolchains` and `--cab-ir` can reuse existing dependencies.
+`--toolchains` and `--cab` can reuse existing dependencies. The built-in cabinet
+is `assets/cabinet/cookie-monster-512-48k.cab`; `--cab` takes another one.
 
 Each command builds the same complete audio-capable USB audio/BLE profile,
 checks the firmware container and verifies browser identity/checksum and
@@ -165,83 +166,191 @@ Use a fresh archive destination for each run. Set `CC` to your compiler path
 if automatic discovery fails. On Windows, native Python can use Clang from
 Visual Studio's LLVM tools for these checks.
 
-## 6. Build the release firmware with USB audio and BLE MIDI
+### Other native NAM images
 
-This profile uses the pedal input and enables audio output. It includes the
-controller IR link, factory preset initialization, USB audio and BLE MIDI.
-This is the single distributed firmware configuration. It needs a built-in
-cabinet: release images embed the CC0 "Cookie Monster" cabinet (see
-THIRD_PARTY_NOTICES.md), attached to the
-[v0.1.1 release](https://github.com/freelender/frost-gp5/releases/tag/v0.1.1)
-as `01-cookie-monster.wav`. Download it into the work directory and check it:
+Two earlier images are kept for comparison: section 6 builds Frost itself.
 
-```sh
-curl -fL https://github.com/freelender/frost-gp5/releases/download/v0.1.1/01-cookie-monster.wav \
-  -o "$FROST_WORK/01-cookie-monster.wav"
-echo "48b4e8dc8bde8595f8b8153128e99debd981c30b2b7a427e8bf8f3db0a84f49f  $FROST_WORK/01-cookie-monster.wav" \
-  | sha256sum --check
-```
+#### Native NAM reference build
 
-Then stage and build:
+The experimental 48 kHz baseline builds the pinned OpenGP5 NAM-Loader for
+the GP-5. It uses NAM-Loader's own controls and capture/cabinet storage. Use
+it to compare native A2-Lite and controller cabinet processing while developing
+the Frost profile.
+
+From the Frost repository in Linux or WSL, with the toolchains from section 4:
 
 ```sh
-python tools/prepare_gp5.py \
-  --platform "$FROST_WORK/OpenGP5" \
-  --media-platform "$FROST_WORK/OpenGP5Media" \
-  --stage "$FROST_WORK/gp5-release" \
-  --audio-input adc --audio-output line-test \
-  --control-scheduler --large-code --xflash --overlays \
-  --reverb-int16 --dsp-usage --ir-link \
-  --cab-ir "$FROST_WORK/01-cookie-monster.wav" --cab-ir-taps 512
-bash tools/build_gp5.sh "$FROST_WORK/gp5-release" "$FROST_WORK/toolchains"
+python3 -B tools/build_native_nam_baseline.py \
+  --work "$FROST_WORK/native-nam-reference" --toolchains "$FROST_WORK/toolchains"
 ```
 
-Output: `$FROST_WORK/gp5-release/build/GP5_Frost_line_test.bin`.
-Despite its development filename, this is the audio-capable profile.
-Use the full options shown above: the historical bare-default diagnostic
-configuration does not fit the current complete effect library in flash.
-Do not enlarge memory regions to bypass a linker overflow.
+Use a fresh work directory. The tool checks the GP-5 container and retains the
+image, both ELFs, section listings and build identity in that directory. This
+command does not access a pedal.
 
-With this cabinet the DSP and DSP-data sections match the release byte for
-byte. Leave out `--cab-ir` and the build falls back to the synthetic diagnostic
-FIR in `tests/fixtures/diagnostic_ir.h`. That FIR is stored as 512 floats
-(2 KB) instead of 512 16-bit coefficients (1 KB), and the DSP link then fails
-with `region FLASH overflowed`. To bake your own cabinet instead, pass its WAV
-the same way:
+#### Experimental Frost native NAM image
+
+The four-block analog profile runs ten mono blocks at 48 kHz: NG, WAH, CMP, DRV,
+NAM, CAB, EQ, CHO, DLY and REV, in that order until you move one. NAM is an A2-Lite capture and CAB a
+512-tap controller cabinet. It sends model input, residuals and partial output in
+a 208-word early SPI frame with 20-bit block packing. Turn PARA to select a block,
+press to open it, and use the footswitch to bypass the selected block. NAM and
+CAB stay together and turn through OFF, the built-in file and your stored files by name. An effect
+opens a page: turn to a setting, press to change it, press again when done, and
+leave with BACK or by holding PARA. POSITION, under the settings, moves the
+effect: press, turn it to its new place, press again. Holding PARA instead leaves
+it where it was. The sound is gone for about 40 ms and old echoes end. A quickly turned knob moves five steps at a
+time. A block that is on has a bar under its name. Files, on/off values,
+settings and the order are saved two seconds after the last change. Before that first save, NAM
+and CAB start on and the effects off.
+
+The DSP runs the first two of the 23 model layers and the controller the rest.
+The controller's per-block audio code runs from RAM as one block (`HOT_CODE` in the
+build tool), so changes to the screen or menus do not move its load. Add a function
+there when the audio interrupt starts to use it.
+A new capture is checked, sent to the DSP over the audio link and heard after
+about 0.2 seconds of silence. Damaged files and models of another shape are
+refused, and the sound before them plays on.
+
+The effects run on the DSP and are retuned for 48 kHz. Each can go before the model
+or after the cabinet. The order travels with the settings as one word
+(`firmware/native_nam/order.h`). Computers read values 5 to 14 for the block at each
+place (0 NG, 1 WAH, 2 CMP, 3 DRV, 4 NAM, 5 CAB, 6 EQ, 7 CHO, 8 DLY, 9 REV) and set
+one to move a block there; a place between NAM and CAB is refused.
+
+| Block | Frost effect | Settings and defaults |
+| --- | --- | --- |
+| NG | GATE | THRESH -80 to -20 dB of full scale (-60) |
+| WAH | ENVWAH, MODE UP, MIX 100 | SENS, MANUAL 0 to 100 (50, 25), DECAY 10 to 1000 ms (250) |
+| CMP | SQUASH | SENS, OUTPUT 0 to 100 (50) |
+| DRV | SCREAM, MODEL CLASSIC | DRIVE, TONE, LEVEL 0 to 100 (50) |
+| EQ | EQ | LOW, MID, HIGH -12 to +12 dB (-2, +3, +2) |
+| CHO | CHORUS | RATE 0.05 to 5 Hz (0.80), DEPTH 0 to 100 (50), MIX 0 to 100 (30) |
+| DLY | DIGI | TIME 15 to 800 ms (320), F.BACK 0 to 100 (30), E.LEVEL 0 to 100 (50) |
+| REV | REVERB STD | DECAY 0 to 95 (90), DAMP 0 to 100 (50), MIX 0 to 100 (40) |
+
+The controller turns settings into DSP coefficients (`nds32/settings.c`) and sends
+them with a hash in every return frame, so a damaged frame cannot leave old
+settings behind. The DSP glides to new values over about 0.2 seconds. Computers can
+read and set them with platform commands `7E 11` and `7E 10` from value 16.
+
+WAH with SENS 0 stays at the MANUAL position.
+
+A bypassed effect fades out, clears its state and stops using DSP time. DSP
+commands `0x7F71` (delay, reverb, all effects after the cabinet) and `0x7F73` (gate,
+drive, EQ, chorus, wah, compressor, everything before the model) report worst cycle counts since the
+last read. A new effect takes the next free bit in `firmware/native_nam/stages.h`;
+saved choices store these bits. New settings go at the end of the list in
+`firmware/native_nam/nds32/settings.h`, because saved choices keep that order.
+
+The image is a 48 kHz, 16-bit stereo USB audio device: the computer records the
+finished sound and plays into the outputs. Playback takes words 200 to 263 of the
+link's return. The recording takes 32 words behind the 208-word frame, because
+both sides of the output are equal, so an exchange is 264 words long. The pedal
+also advertises Bluetooth MIDI as "Frost", with regular Frost's radio changes from
+`tools/media_compat.py`. On MIDI channel 1, over USB or Bluetooth, CC 1 to 9
+switch a block of the chain and CC 10 to 99 set a knob: 10 times the block plus
+the setting, counted from 0. Blocks count in the list's order above and keep their
+numbers when moved. REV has no CC yet.
+
+Use a NAM-Loader `.a2r` export and a 512-tap, 48 kHz `CAB1` file from the
+pinned NAM-Loader conversion tools. Keep the generated assets outside Frost.
 
 ```sh
---cab-ir /absolute/path/outside/repository/cabinet.wav --cab-ir-taps 512
+python3 -B tools/build_native_nam.py \
+  --work "$FROST_WORK/frost-native-48k" --toolchains "$FROST_WORK/toolchains" \
+  --capture "$FROST_WORK/capture.a2r" --cab "$FROST_WORK/cab-512-48k.cab"
 ```
 
-A different cabinet changes only the cabinet table and its scale in the DSP
-section. The 512-tap option requires the compact-reverb profile shown above.
-Use only assets you are entitled to use/share. No private capture, cabinet, generated
-model bank or proprietary stock firmware is needed for a source build.
+The tool verifies the host audio route and tagged link using a native C
+compiler, then builds and checks both target images. It writes the experimental
+`GP-5_Frost_Native_NAM_48k.bin` and build evidence to the work directory.
+The profile is separate from Frost. Device timing and sound require
+a separate pedal trial.
 
-Each stage directory must be new. Staging copies the locked platform and
-applies Frost adaptations to that copy; it does not patch your source checkout
-or flash the pedal.
+`tools/native_nam_files.py` manages 30 captures and 20 cabs over USB. It needs
+`mido`, `python-rtmidi` and the pinned platform's `tools` directory on
+`PYTHONPATH`. With `--nam-loader` it also converts A2 `.nam` files and `.wav`
+cabinets, which needs `numpy` and `soundfile`, and `scipy` for a `.wav` that is
+not at 48 kHz:
 
-For the controller delay and tuner experiment, add `--controller-delay` to the
-full USB audio and IR-link build. This moves MONO DELAY, DIGITAL DELAY, BUCKET
-BRIGADE DELAY, TAPE ECHO, PING PONG DELAY, DUAL ECHO, PITCH DELAY and all other
-effects that use Frost's shared delay workspace to the controller. The tuner
-borrows the same memory while the DSP mutes and suspends the chain. Exiting
-the tuner resets effect histories before the chain fades back in.
+```sh
+python tools/native_nam_files.py list
+python tools/native_nam_files.py add nam 1 "$FROST_WORK/my-amp.nam" --nam-loader "$FROST_WORK/frost-native-48k/nam-loader"
+python tools/native_nam_files.py select nam 1
+```
 
-A route can use one delay-workspace effect with one cabinet IR. The SPI link
-adds 128 samples (2.90 ms) to controller-processed audio. MONO DELAY and
-additive delay models keep their dry signal on the DSP. Models whose dry and
-processed signals are mixed in the kernel return them together, so their
-combined output has the link latency while active. Peak controller load and
-the audio behavior of these routes still need pedal measurements.
+The website's `native.html` does the same in Chrome or Edge without extra tools.
+See [Website Guide](Website%20Guide.md#experimental-native-nam-page).
+
+Files live at `0x060000-0x101FFF` in the controller flash, which regular Frost
+does not use. The flash driver of this image refuses every other address, so
+Frost and Valeton presets stay as they are. Each slot has two copies, and a new
+file replaces the older one. Sound may drop out during a write. Installing
+Valeton's firmware overwrites these files.
+
+## 6. Build Frost
+
+Frost runs at 48 kHz, with nine slots and a native A2-Lite NAM block. (Released
+versions, called regular Frost here, run at 44.1 kHz and play converted models;
+their source is the main branch and its tags.) A chain takes one NAM and one
+IR block, and the IR block stays right after the NAM. They play the
+captures and cabinets stored from the website. One cab is built in, but no
+capture: a NAM without one passes the guitar through. The effects were
+tuned at 44.1 kHz and retuned for this rate; `tests/test_native_rate.py` checks them
+against their stored levels. The whole model and the cab run on the controller,
+in one trip over the link, so the pair adds no more delay than one of them. Next to a NAM
+and an IR block there is room for seven effects.
+The pedal refuses chains over the DSP limit. The costs it adds up
+(`engine/load_costs.h`) were measured on the pedal, each
+effect alone. New blocks start off.
+
+Presets, settings and cabinets (CAB 1 to 42) share regular Frost's files and places.
+The captures have their own, `0x060000-0x13BFFF`: 55 slots of two copies each, so an
+interrupted write keeps the old file. The flash driver refuses every other address.
+The first 30 slots are where the image above keeps its captures. Its cabs are not used. A preset saved here is record version 4: version 3
+with the NAM's capture as MODEL and the IR block's cab in the second IR reference
+(in the first without a NAM). Regular
+Frost shows such a place as empty. A regular Frost preset loads with its NAM block
+off and without a capture; its stored record changes only when you save over it.
+A preset of an earlier 48 kHz build, whose NAM had a cab of its own, loads with an IR block
+playing the built-in one. With all nine blocks in use the cab stays in its NAM block. At power-on only a
+version 4 preset is loaded. Saving is refused while the pedal still holds `pst-*`
+or `psn-*` presets, which regular Frost has to convert first.
+
+A write runs in short pieces between audio blocks, so a save takes some seconds
+while you play on. The old copy counts until the new one has been read back.
+Recording stays mono. The website editor works with this build and also loads the
+NAM block's captures and cabs over USB: see
+[Website Guide](Website%20Guide.md#48-khz-frost). Its effect list,
+`web/effects-48k.json`, comes from `tools/export_effects.py`, with the
+effect code sizes of the last image in `tools/overlay_bytes_48k.json`.
+
+Effects that fill the delay memory hold less time at this rate: DELAY 459 ms (500),
+DUALECHO 915 (1000), REVERSE 650 (700), ANTDLY 150 (165), HAVOC 85 (90) and GRAIN
+918 (1000). The largest SHIMMER and VERBITY2 rooms are about 8 % smaller. A longer
+time in an old preset plays at the maximum. A tapped beat that does not fit plays as its half.
+
+```sh
+python3 -B tools/build_native_frost.py \
+  --work "$FROST_WORK/frost-merged-48k" --toolchains "$FROST_WORK/toolchains" \
+  --platform "$FROST_WORK/OpenGP5" --media-platform "$FROST_WORK/OpenGP5Media" \
+  --cab assets/cabinet/cookie-monster-512-48k.cab
+```
+
+It needs Clang. No capture is needed: the tests use one
+with random weights that the tool makes up, which does not go into the image. Release images use
+`assets/cabinet/cookie-monster-512-48k.cab`, the "Cookie Monster" cab (CC0, see `THIRD_PARTY_NOTICES.md`). The
+tool runs both processors' link code and the screens on the computer, then writes
+`GP-5_Frost_Merged_48k.bin` to the work directory. It never accesses a pedal.
+`tools/build.py` (see "Quick build") runs this tool and packages its image.
 
 ## 7. Check and identify the output
 
 ```sh
-python "$FROST_WORK/gp5-release/tools/gp5tool.py" check \
-  "$FROST_WORK/gp5-release/build/GP5_Frost_line_test.bin"
-sha256sum "$FROST_WORK/gp5-release/build/GP5_Frost_line_test.bin"
+python "$FROST_WORK/frost-merged-48k/stage/tools/gp5tool.py" check \
+  "$FROST_WORK/frost-merged-48k/GP-5_Frost_Merged_48k.bin"
+sha256sum "$FROST_WORK/frost-merged-48k/GP-5_Frost_Merged_48k.bin"
 ```
 
 The build script also checks the package and prints DSP/controller sizes.
@@ -253,18 +362,19 @@ does not replace user asset/preset storage.
 The chain length is `FROST_SLOT_COUNT` in `engine/metadata.h` (9), and
 `FROST_PARAMETERS` is 10. `tools/slot_layout.py` mirrors the wire and storage layouts.
 
-Current storage version **4** uses `psx-0..psx-6`, nine 436-byte preset records
-per file (60 presets total). Record version 3 keeps the name and order header,
+Current storage version **6** uses `psx-0..psx-6`, nine 436-byte preset records
+per file (60 presets total). Record version 4 keeps the name and order header,
 a CTL u16 at 30, nine 44-byte slots (type, enabled, bypass, count, ten float32
 values), two IR references at 428, and a CRC32 at 432. There are still 42
-custom cabinet slots. AMP, cabinet and global settings formats are unchanged.
+custom cabinet slots. Cabinet and global settings formats are unchanged. In
+version 4 the NAM block's MODEL names a stored capture; with a NAM in the chain the second
+reference is the IR block's. Version 5, in 48 kHz test builds, also kept 20 cabs next to 30 captures.
 
-On first boot the firmware converts six-slot `pst-*` and eight-parameter
-nine-slot `psn-*` presets before loading them. New parameter values use the
-effect's defaults. Each source group is erased only after all of its presets
-have durable replacements; a restart resumes completed groups. Downgrading
-requires restoring an older backup; old firmware cannot read `psx-*` records.
-The website and Python tools read all three record versions and convert for
+Version 3 records of regular Frost load as they are, with the NAM block off. The
+firmware does not convert six-slot `pst-*` or eight-parameter `psn-*` presets: it
+leaves them alone and refuses to save until Frost 0.3.0 has converted them.
+Regular Frost shows version 4 records as empty places.
+The website and Python tools read record versions 1 to 4 and convert for
 the connected pedal. A preset using more than eight parameters is refused
 when importing into older firmware.
 
@@ -279,12 +389,12 @@ EQ-9 uses effect ID 31 with nine gain bands at 62.5 Hz, 125 Hz, 250 Hz,
 control 10. Each control spans −15 to +15 dB.
 
 The DIGI/TAPE delay line holds 800 ms (PING 400 ms per hop) in the DSP's LARGE RAM
-with nine slots: the echo paths run at 22,050 Hz, so the line needs half the memory.
+with nine slots: the echo paths run at 24,000 Hz, so the line needs half the memory.
 
 To verify the actual release file through the website flasher simulation:
 
 ```sh
-FROST_TEST_FIRMWARE="$FROST_WORK/gp5-release/build/GP5_Frost_line_test.bin" \
+FROST_TEST_FIRMWARE="$FROST_WORK/frost-merged-48k/GP-5_Frost_Merged_48k.bin" \
   PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -s tests -p test_web_flasher.py -v
 ```
 
@@ -299,24 +409,17 @@ the same version text. A checksum identifies bytes; it is not a signature.
 ### USB audio and BLE MIDI integration
 
 The **OpenGP5Media** source pin supplies OpenGP5 1.2.0's USB audio, resampler
-and BLE MIDI drivers. Section 3 fetches both pins and section 6 includes
-`--media-platform` in the release build. Omitting that option creates a
-diagnostic MIDI-only build; it is not a release package.
+and BLE MIDI drivers. Section 3 fetches both pins and section 6 passes
+them as `--platform` and `--media-platform`.
 
-The two processors share **one** SPI transport: 167 Frost IR/control words
-plus 64 packed stereo USB frames (231 words total). The controller runs the
-upstream USB resampler after its IR work. The DSP records after the stereo
-effects/EQ, before playback mixing and the listening master. Separate recording
-and playback staging buffers preserve the early IR exchange timing; USB
-recording gains one block (64 samples) of buffering. Bypassed IRs (including
-custom IR uploads), silent route-commit blocks and empty chains start their zero-stream exchange
-before chain processing, leaving the controller its usual processing window.
+The two processors share **one** SPI transport of 264 words per 64-sample block
+(`firmware/protocol/ir_link_wire.h`). It carries the block to the model and
+cabinet on the controller and back, and the USB audio both ways. The DSP records
+after the stereo effects/EQ, before playback mixing and the listening master.
 When a route change needs different overlay modules, the first silent commit
 block commits the route and the following silent blocks copy the modules from
 dsp-data flash, at most 2 KB each (a full 10 KB pool adds five blocks, about
 7 ms of silence), instead of one late block.
-Coefficient mirroring pauses while the receive/validation/expansion stages use
-the coefficient area as scratch, then resumes with the validated cabinet.
 Quick recall negotiates a pre-fade handshake with the DSP. The controller
 waits for two fully silent blocks before sending the full preset; commit
 and two-block warm-up run under a final stereo envelope after bypass/EQ.
@@ -324,14 +427,14 @@ Older peers retain their existing recall path. This is a transition strategy,
 not physical audio-continuity qualification.
 DSP media code
 uses the existing extended code region; firmware memory limits are unchanged.
-Both IR streams remain available. Bluetooth starts before USB attachment and
+Bluetooth starts before USB attachment and
 uses the existing MIDI handler with separate USB/BLE SysEx parser storage.
 
 Short device checks have exercised USB recording/playback with a BLE MIDI
 connection and IR processing, and received MIDI messages over BLE. USB audio/BLE
 remains experimental: long-session audio continuity and heavy-chain headroom
 are not qualified. Host tests do not measure physical real-time load. It supports BLE MIDI, not
-Bluetooth audio streaming. The release command in section 6 enables both features.
+Bluetooth audio streaming. The build in section 6 has both features.
 
 Native integration tests use `FROST_MEDIA_PLATFORM=/path/to/OpenGP5Media` in
 the environment; without the checkout those integration tests skip.
@@ -340,7 +443,7 @@ drift with modeled IO. A physical read-only status check after an authorized
 flash is:
 
 ```sh
-python tools/probe_media.py --stage "$FROST_WORK/gp5-media"
+python tools/probe_media.py --stage "$FROST_WORK/frost-merged-48k/stage"
 ```
 
 That command reports USB streaming flags, playback/recording buffer counters,
@@ -361,8 +464,8 @@ the staged command-line tool also supports:
 
 ```sh
 python -m pip install mido python-rtmidi
-python "$FROST_WORK/gp5-release/tools/gp5tool.py" flash \
-  "$FROST_WORK/gp5-release/build/GP5_Frost_line_test.bin" \
+python "$FROST_WORK/frost-merged-48k/stage/tools/gp5tool.py" flash \
+  "$FROST_WORK/frost-merged-48k/GP-5_Frost_Merged_48k.bin" \
   --sections dsp,dsp-data,app
 ```
 
@@ -399,8 +502,8 @@ It does not publish captures, compiler files or research output.
 
 Keep protocol IDs stable. Derive resource constraints from the linked build,
 then measure real input and transitions on hardware. Do not allocate memory,
-block on IO or write flash in an audio callback. The shipping capture backend is in `effects/fcm/`; native NAM research is
-not part of this product source tree.
+block on IO or write flash in an audio callback. The NAM itself runs in
+`firmware/controller/nam_audio.h`; `effects/nam/` is its block on the DSP.
 
 For release packaging, `tools/package_beta.py --help` describes local ZIP
 creation. The default branding mode expects an accepted baseline and verifies

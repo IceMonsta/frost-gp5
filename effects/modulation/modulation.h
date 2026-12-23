@@ -2,7 +2,7 @@
 #define FROST_MODULATION_H
 #include <stdint.h>
 /* Shared caller-owned kernel workspace for chorus OR flanger, not a third
- * selectable effect. Fixed 44.1 kHz; positive read distances below 1151. */
+ * selectable effect. Fixed 48 kHz; positive read distances below 1151. */
 #define FROST_MOD_SAMPLES 1152u
 #define FROST_MOD_PCM (2u*FROST_MOD_SAMPLES)
 /* Union ring: float for chorus/flanger/BBD models, 16-bit for the octave

@@ -1,10 +1,16 @@
 #ifndef FROST_DSP_COMMON_H
 #define FROST_DSP_COMMON_H
 /* Shared, allocation-free per-sample building blocks for the pedal-inspired
- * model library. Fixed 44.1 kHz. No libm calls: cheap polynomial/rational
+ * model library. Fixed 48 kHz. No libm calls: cheap polynomial/rational
  * approximations keep coefficient updates affordable inside sample loops. */
 #include <stdint.h>
-#define FROST_FS 44100.0f
+/* The sample rate and what follows from it. Constants tuned by hand are for 48 kHz. */
+#define FROST_FS 48000.0f
+#define FROST_HALF_FS 24000.0f
+#define FROST_QUARTER_FS 12000.0f
+#define FROST_KHZ 48.0f
+#define FROST_HALF_KHZ 24.0f
+#define FROST_QUARTER_KHZ 12.0f
 #define FROST_PI 3.14159265f
 static inline float frost_clampf(float x,float lo,float hi){return x<lo?lo:x>hi?hi:x;}
 /* 2^x for x in [-60,60]; relative error about 1e-4 (0.001 dB). */

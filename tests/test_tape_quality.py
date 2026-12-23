@@ -8,7 +8,7 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
 from host import build
 TAPE=42
-FS=44100
+FS=48000
 def rms(x):return math.sqrt(sum(v*v for v in x)/max(1,len(x)))
 def ms(t):return int(t*FS/1000)
 class TapeQualityTests(unittest.TestCase):

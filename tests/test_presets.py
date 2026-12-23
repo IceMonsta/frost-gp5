@@ -18,7 +18,7 @@ class PresetTests(unittest.TestCase):
         self.write_wav(self.source,[0]*6000+[10000,-10000]*1500)
         self.write_wav(self.folder/'ir.wav',[20000,1000,-200])
     def tearDown(self):self.temp.cleanup()
-    def write_wav(self,path,values,rate=44100):
+    def write_wav(self,path,values,rate=48000):
         with wave.open(str(path),'wb') as w:w.setparams((1,2,rate,0,'NONE',''));w.writeframes(struct.pack('<'+'h'*len(values),*values))
     def data(self):
         types=['gain','gain','eq','ir','delay','empty']
@@ -74,7 +74,7 @@ class PresetTests(unittest.TestCase):
         for asset in ('../ir.wav','C:/private/ir.wav','..\\ir.wav','missing.wav'):
             d=self.data();d['slots'][3]['asset']=asset
             with self.assertRaises(ValueError):validate(d,self.folder)
-        self.write_wav(self.folder/'ir.wav',[1000],48000)
+        self.write_wav(self.folder/'ir.wav',[1000],44100)
         with self.assertRaises(ValueError):validate(self.data(),self.folder)
     def test_atomic_save_failure_preserves_original_and_removes_temp(self):
         p=validate(self.data(),self.folder);save(self.path,p);before=self.path.read_bytes()

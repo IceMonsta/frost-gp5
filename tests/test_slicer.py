@@ -16,7 +16,7 @@ class SlicerTests(Probe,unittest.TestCase):
             self.assertLess(min(y[int(step*8):int(step*16)]),.001)
     def test_tempo_does_not_drift(self):
         """A quarter note at RATE 1.25 HZ (75 BPM) is 35,280 samples: the 41st pulse is on time to a sample."""
-        y=self.render([.5]*(34*FS),{PATTERN:1.,RATE:1.25,SHAPE:0.});n=35280*40
+        y=self.render([.5]*(34*FS),{PATTERN:1.,RATE:1.25,SHAPE:0.});n=38400*40
         self.assertLess(max(y[n-200:n-1]),.001);self.assertGreater(y[n+250],.45)
     def test_depth_zero_is_dry(self):
         x=sine(220,FS);self.assertEqual(self.render(x,{DEPTH:0.}),self.floats(x))

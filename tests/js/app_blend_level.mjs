@@ -64,11 +64,11 @@ const saved = [];
 globalThis.URL.createObjectURL = blob => { saved.push(blob); return 'blob:' + saved.length; };
 globalThis.URL.revokeObjectURL = () => {};
 
-const { DemoStore } = await import('../../web/demo_store.js?v=1.18.19');
+const { DemoStore } = await import('../../web/demo_store.js?v=1.19.0');
 Object.assign(DemoStore.prototype, { amps: async () => ({ models: {}, used: 0 }), irs: async () => ({}) });
-const { LiveView } = await import('../../web/live.js?v=1.18.19');
+const { LiveView } = await import('../../web/live.js?v=1.19.0');
 LiveView.prototype.poll = function () {};
-await import('../../web/app.js?v=1.18.19');
+await import('../../web/app.js?v=1.19.0');
 setTimeout(() => { console.log('WATCHDOG'); process.exit(2); }, 60000).unref();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function until(ok, what) { for (let n = 0; n < 400; n++) { if (ok()) return; await sleep(20); } throw new Error('timed out: ' + what); }
@@ -127,7 +127,7 @@ assert.equal(byId('cab-level').hidden, true);
 
 // ---------- AMP auto-level on download ----------
 const { packRecord } = await import('../../web/converter/record.js');
-const { parseFcm, FCM_TARGET_DB, fcmLoudness } = await import('../../web/level_match.js?v=1.18.19');
+const { parseFcm, FCM_TARGET_DB, fcmLoudness } = await import('../../web/level_match.js?v=1.19.0');
 const aa = Array.from({ length: 20 }, (_, i) => (i === 9 ? 1 : 0));
 const rec = packRecord('HOT AMP', { pre: [[1, 0, 0, 1, 0, 0]], mid: [[1, 0.2, 0, 1, -0.5, 0.1]], post: [[0.05, 0.05, 0, 1, -0.8, 0]], g: 3,
   A: [[0.8, 0.7], [0.9, 0.9]], K: [[2, 2], [1.5, 1.5]], ea: 0.001, ek: [0.1, 0.1], aa });

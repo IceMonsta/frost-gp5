@@ -10,13 +10,13 @@ void frost_lofi_reset(FrostLofi *s)
 {FrostDelay *r=s->ring;memset(s,0,sizeof(*s));s->ring=r;s->lfo[1]=1.0f;s->lfo[2]=1.0f;s->lfo[3]=-1.0f;s->rng=0x2545F491u;
  if(r){r->position=r->valid=0;frost_dr_reset(&r->rate);}}
 
-/* Lengths in quarter-rate samples (11,025 Hz), primes. */
-#define LF_I1 113u                 /* input diffusers: 10, 21 ms */
-#define LF_I2 229u
-#define LF_L0 1223u                /* tank lines at SIZE 100: 111, 132, 154, 175 ms */
-#define LF_L1 1451u
-#define LF_L2 1699u
-#define LF_L3 1933u
+/* Lengths in quarter-rate samples (12,000 Hz), primes. */
+#define LF_I1 127u                 /* input diffusers: 10, 21 ms */
+#define LF_I2 251u
+#define LF_L0 1327u                /* tank lines at SIZE 100: 111, 132, 154, 175 ms */
+#define LF_L1 1579u
+#define LF_L2 1847u
+#define LF_L3 2099u
 #define LF_MODX 28u                /* room for the wow and flutter beyond each line's length */
 /* One ring, one pointer (as SHIMMER): a word written at step t sits at (base-t); d steps
  * later it is read at (base+d-t). */
@@ -32,16 +32,16 @@ typedef char LfTankFits[(LB_END<=FROST_LOFI_WORDS)?1:-1];
 #define LF_CLEAR 1024u
 #define LF_CLEAR_STEP 4u           /* 32-bit words a sample: 4 x 1,024 x 2 = the ring */
 typedef char LfClearCovers[(LF_CLEAR*LF_CLEAR_STEP*2u>=FROST_LOFI_WORDS)?1:-1];
-#define LF_WOW 16.0f               /* wow excursion at WEAR 100, samples */
-#define LF_FLUT 3.0f               /* flutter excursion at WEAR 100, samples */
-typedef char LfModFits[(16u*6u/5u+3u<LF_MODX-2u)?1:-1];   /* LF_WOW x 1.2 + LF_FLUT, rounded up */
-#define LF_WOW_STEP (4.0f*0.43f/11025.0f)
-#define LF_FLUT_STEP (4.0f*4.7f/11025.0f)
-#define LF_WALK 0.0005f            /* the wow's random walk: noise low-passed at ~0.9 Hz */
+#define LF_WOW 17.4f               /* wow excursion at WEAR 100, samples */
+#define LF_FLUT 3.2653f               /* flutter excursion at WEAR 100, samples */
+typedef char LfModFits[(18u*6u/5u+4u<LF_MODX-2u)?1:-1];   /* LF_WOW x 1.2 + LF_FLUT, rounded up */
+#define LF_WOW_STEP (4.0f*0.43f/FROST_QUARTER_FS)
+#define LF_FLUT_STEP (4.0f*4.7f/FROST_QUARTER_FS)
+#define LF_WALK 0.000459384333f            /* the wow's random walk: noise low-passed at ~0.9 Hz */
 #define LF_WALKG 20.0f
 #define LF_OUTG 1.6f               /* the tail about as loud as the guitar at the default knobs */
 #define LF_HISS 0.03f              /* hiss at WEAR 100 relative to the tail's level */
-#define LF_ENV 0.01f               /* level follower, quarter rate (~18 Hz) */
+#define LF_ENV 0.00919124594f               /* level follower, quarter rate (~18 Hz) */
 #define LF_QUIET 1.0e-6f           /* under this the hiss is off (silence stays silence) */
 #define LF_DECR 0.56f              /* DECAY: 0.40 .. 0.96 */
 #define LF_HPF 70.0f               /* the loop's low cut */
@@ -69,7 +69,7 @@ typedef char LfModFits[(16u*6u/5u+3u<LF_MODX-2u)?1:-1];   /* LF_WOW x 1.2 + LF_F
 #ifndef LF_HQ_CUTS
 #define LF_HQ_CUTS LF_C3
 #endif
-#define LF_WALK16 0.0079715f       /* 1 - (1 - LF_WALK)^16: the walk's pole over 16 steps */
+#define LF_WALK16 0.00732487946f       /* 1 - (1 - LF_WALK)^16: the walk's pole over 16 steps */
 #define LF_HPOLE(a) FROST_DR_POLE(a)                  /* a full-rate pole at half rate */
 #define LF_QPOLE(a) FROST_DR_POLE(FROST_DR_POLE(a))   /* a full-rate pole at quarter rate */
 
@@ -193,7 +193,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(lofi) void frost_lofi_block(void *state,const
         }
         wet=frost_dr_out(rt.a,wet,odd);
         y[i]=xi+mix*(wet-xi);
-        /* side (STEREO only): linear interpolation to 44.1 kHz; left + right stays the mono output */
+        /* side (STEREO only): linear interpolation to 48 kHz; left + right stays the mono output */
         if(st){float v=odd?0.5f*(sp+sv):sv;sp=sv;sd[sq&(FROST_SIDE_BLOCK-1u)]=mix*v;++sq;}
     }
     if(st){frost_side_pos=sq;frost_side_used=1;}

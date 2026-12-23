@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(ROOT/'tools'),str(ROOT/'tests')]
 from host import build
-FS=44100
+FS=48000
 TIME,REGEN,FREQ,RESO,PITCH,MIX=range(6)
 N=16384
 def sine(n,f,a=.3):return [a*math.sin(2*math.pi*f*i/FS) for i in range(n)]
@@ -19,7 +19,7 @@ def params(**k):
     p=[50.0,0.0,60.0,0.0,50.0,100.0]
     for name,v in k.items():p[globals()[name.upper()]]=float(v)
     return p
-def speed(t):tk=1-t/100;return 1+20*tk**4
+def speed(t):tk=1-t/100;return min(21,max(1,.91875+18.375*tk**4))
 def level(x,f):
     """Goertzel: the amplitude of frequency f in x (Hann window)."""
     n=len(x);w=2*math.cos(2*math.pi*f/FS);a=b=0.0

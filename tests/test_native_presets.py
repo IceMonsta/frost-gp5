@@ -12,7 +12,7 @@ import frost_layout as L
 
 class Snapshot(ct.Structure):   # engine/preset.h FrostPreset
     _fields_=[('types',ct.c_uint8*L.N),('order',ct.c_uint8*L.N),('enabled',ct.c_uint8*L.N),('bypass',ct.c_uint8*L.N),
-        ('parameters',(ct.c_float*10)*L.N),('ir_taps',ct.c_uint*2),('ir_coefficients',(ct.c_float*512)*2),
+        ('parameters',(ct.c_float*10)*L.N),('ir_taps',ct.c_uint*2),('ir_coefficients',(ct.c_float*L.IR_SAMPLES)*2),
         ('pre_count',ct.c_uint),('version',ct.c_uint),('sample_rate',ct.c_uint)]
 
 class NativePresetTests(unittest.TestCase):
@@ -40,16 +40,14 @@ class NativePresetTests(unittest.TestCase):
         return list(b)
     def snapshot(self,c=0,index=0):
         self.assertEqual(self.lib.pn_capture(c,index),1);return self.lib.pn_ptr(index).contents
-    def test_target_capture_is_canonical_and_contains_independent_ir_assets(self):
-        c=self.lib;self.assertEqual(c.pn_bytes(),ct.sizeof(Snapshot));self.assertEqual(c.pn_bytes(),4116+44*L.N) # 4212 + 6 slots x 5 appended parameters x 4 bytes; 36 bytes per further slot
-        self.configure(0,[3,0,3,2]);c.fx_set(0,1,0,2.5);c.fx_enable(0,1,1)
-        for slot,coeff in ((0,[.7,.2]),(2,[1.,-.25,.125])):
-            self.assertEqual(c.fx_ir(0,slot,(ct.c_float*len(coeff))(*coeff),len(coeff)),1)
+    def test_target_capture_is_canonical_and_contains_the_ir_asset(self):
+        c=self.lib;self.assertEqual(c.pn_bytes(),ct.sizeof(Snapshot));self.assertEqual(c.pn_bytes(),20+8*L.IR_SAMPLES+44*L.N) # 4212 + 6 slots x 5 appended parameters x 4 bytes; 36 bytes per further slot
+        self.configure(0,[255,0,3,2]);c.fx_set(0,1,0,2.5);c.fx_enable(0,1,1)
+        coeff=[1.,-.25,.125];self.assertEqual(c.fx_ir(0,2,(ct.c_float*3)(*coeff),3),1)
         p=self.snapshot();self.assertEqual(p.parameters[1][0],2.5) # unsmoothed target
         self.assertEqual(c.pn_current(0,1,0),0.);self.assertEqual(p.enabled[1],1)   # GAIN current default is now 0 dB
-        self.assertEqual(list(p.ir_taps),[2,3]);self.assertAlmostEqual(p.ir_coefficients[0][0],.7,places=6)
-        self.assertEqual(p.ir_coefficients[1][1],-.25)
-        self.assertTrue(all(p.ir_coefficients[0][j]==0. for j in range(2,512)))
+        self.assertEqual(list(p.ir_taps),[3,0]);self.assertEqual(list(p.ir_coefficients[0]),coeff+[0.]*(L.IR_SAMPLES-3))
+        self.assertEqual(list(p.ir_coefficients[1]),[0.]*L.IR_SAMPLES)
         self.assertEqual((p.version,p.sample_rate,p.pre_count),(1,44100,4))
     def test_recall_commits_targets_policy_enables_only_at_silence_and_copies_input(self):
         c=self.lib;self.configure(0,[0]);c.fx_set(0,0,0,2.);c.fx_enable(0,0,1);self.process(0,[.1]*5000)
@@ -65,20 +63,19 @@ class NativePresetTests(unittest.TestCase):
         fade=self.process(0,[.1]*128);self.assertAlmostEqual(fade[-1],.1059,places=3)   # snapshot GAIN .5 is now +0.5 dB (was x0.5)
         self.assertEqual(c.fx_phase(0),0);self.assertEqual(c.pn_query(0),0)
         self.assertLess(max(abs(a-b) for a,b in zip(out,out[1:])),.002)
-    def test_two_full_ir_assets_restore_after_type_replacement_and_histories_cut(self):
-        c=self.lib;self.configure(0,[3,3]);values=[]
-        for slot in (0,1):
-            coeff=[(.5 if slot==0 else .7)]+[.0001*(-1 if (j+slot)%2 else 1) for j in range(1,512)]
-            values.append(coeff);c.fx_ir(0,slot,(ct.c_float*512)(*coeff),512);c.fx_enable(0,slot,1)
+    def test_ir_asset_restores_after_type_replacement_and_history_cut(self):
+        c=self.lib;self.assertEqual(c.fx_configure(0,self.array([3,3]),2),0)     # one cabinet in a chain
+        self.configure(0,[3]);n=L.IR_SAMPLES
+        coeff=[.5]+[.01*(-1 if j%2 else 1) for j in range(1,n)]
+        self.assertEqual(c.fx_ir(0,0,(ct.c_float*n)(*coeff),n),1);c.fx_enable(0,0,1)
         self.snapshot();self.configure(0,[0,8,5,6,7,255])
         for slot in range(5):c.fx_enable(0,slot,1)
         self.process(0,[.2]*4000)
         self.assertEqual(c.pn_request(0,0,1),15);self.process(0,[0.]*128)
-        self.assertEqual([c.fx_type(0,i) for i in range(L.N)],list(L.slots(3,3)))
-        for slot in (0,1):
-            self.assertEqual(c.fx_ir_taps(0,slot),512);self.assertEqual(c.pn_ir_nonzero_history(0,slot),0)
-            for j in (0,100,511):self.assertAlmostEqual(c.fx_ir_coefficient(0,slot,j),values[slot][j],places=6)
-        self.assertEqual(self.process(0,[0.]*2000),[0.]*2000);self.assertTrue(c.fx_ir_distinct(0,0,1))
+        self.assertEqual([c.fx_type(0,i) for i in range(L.N)],list(L.slots(3)))
+        self.assertEqual(c.fx_ir_taps(0,0),n);self.assertEqual(c.pn_ir_nonzero_history(0,0),0)
+        for j in range(n):self.assertAlmostEqual(c.fx_ir_coefficient(0,0,j),coeff[j],places=6)
+        self.assertEqual(self.process(0,[0.]*2000),[0.]*2000)
     def test_invalid_snapshots_reject_atomically_without_cache_or_revision_changes(self):
         c=self.lib;self.snapshot();base=bytes(c.pn_ptr(0).contents);c.pn_cache(0)
         mutations=[lambda p:setattr(p,'version',3),lambda p:setattr(p,'sample_rate',48000),
@@ -86,9 +83,9 @@ class NativePresetTests(unittest.TestCase):
             lambda p:p.types.__setitem__(0,99),lambda p:p.enabled.__setitem__(0,2),
             lambda p:p.bypass.__setitem__(0,2),lambda p:p.enabled.__setitem__(4,1),
             lambda p:p.parameters[0].__setitem__(0,24.1),lambda p:p.parameters[0].__setitem__(1,2.),
-            lambda p:p.parameters[0].__setitem__(0,float('nan')),lambda p:p.ir_taps.__setitem__(0,513),
+            lambda p:p.parameters[0].__setitem__(0,float('nan')),lambda p:p.ir_taps.__setitem__(0,L.IR_SAMPLES+1),
             lambda p:p.ir_coefficients[0].__setitem__(0,9.),lambda p:p.ir_coefficients[0].__setitem__(1,.1),
-            lambda p:p.ir_taps.__setitem__(1,1),lambda p:p.ir_coefficients[1].__setitem__(10,float('nan'))]
+            lambda p:p.ir_taps.__setitem__(1,1),lambda p:p.ir_coefficients[1].__setitem__(5,float('nan'))]
         for mutate in mutations:
             ct.memmove(c.pn_ptr(0),base,len(base));mutate(c.pn_ptr(0).contents)
             self.assertEqual(c.pn_request(0,0,1),13)

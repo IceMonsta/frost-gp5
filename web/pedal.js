@@ -1,6 +1,6 @@
 // Talking to a GP-5 running Frost over USB MIDI (Web MIDI in the browser), and
 // the AMP model files on its controller flash. Ports tools/gp5_proto.py framing
-// and tools/fcm_files.py (OpenGP5 0.5 file format, run A 0x13F000..0x15FFFF,
+// and tools/pedal_files.py (OpenGP5 0.5 file format, run A 0x13F000..0x15FFFF,
 // firmware id FFCM, files amp-NN holding one 400-byte record).
 // Every command here is safe to repeat; a lost reply is asked again.
 
@@ -59,7 +59,7 @@ export class MidiPedal {
   close() { this.inp.onmidimessage = null; if (this.access) this.access.onstatechange = null; this.onlost = null; }
 }
 
-// ---- files (tools/fcm_files.py Pedal) ----
+// ---- files (tools/pedal_files.py Pedal) ----
 const u32 = (b, o) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0;
 const le32 = x => [x & 255, (x >>> 8) & 255, (x >>> 16) & 255, (x >>> 24) & 255];
 export const modelName = i => { if (!(i >= 0 && i < 64)) throw new Error('MODEL must be 0..63'); return 'amp-' + String(i).padStart(2, '0'); };
@@ -84,7 +84,7 @@ export function checkRecord(r) {
   if (!modelUsable(r)) throw new Error('AMP model values are unusable (unstable filter or invalid number): convert the capture again');
 }
 
-/* The DSP's COMMIT rules (effects/fcm/fcm_transfer.c frost_fcm_model_valid),
+/* The DSP's COMMIT rules (regular Frost, effects/fcm/fcm_transfer.c frost_fcm_model_valid),
  * on float32 values as the DSP sees them: at most 4 sections per cascade,
  * every value finite, each used section's poles inside the unit circle,
  * Ap An Kp Kn >= 0, envelope rate 0..1. The converter's output always passes. */

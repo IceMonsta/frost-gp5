@@ -7,7 +7,7 @@ const catalog=JSON.parse(readFileSync(new URL('../../web/effects.json',import.me
 globalThis.fetch=async()=>({json:async()=>catalog});
 await loadCatalog();
 class Element {
-  constructor(tag){this.tag=tag;this.children=[];this.dataset={};this.listeners={};this.style={setProperty(){}};this.classList={toggle(){}};}
+  constructor(tag){this.tag=tag;this.children=[];this.dataset={};this.listeners={};this.style={setProperty(){}};this.classList={toggle(){},add(){},contains(){return false;}};}
   set textContent(v){this.text=v;this.children=[];}
   get textContent(){return this.text;}
   append(...items){this.children.push(...items);}

@@ -12,7 +12,7 @@ static float ir_norm_sqrt(float x)
     for(i=0;i<3u;++i)y=y*(1.5f-.5f*x*y*y);
     return x*y;
 }
-static float ir_record_normal_scale(uint32_t address)
+static __attribute__((unused)) float ir_record_normal_scale(uint32_t address)
 {
     static const float roots[10][2]={
         {-1.0f, -1.224646799e-16f},

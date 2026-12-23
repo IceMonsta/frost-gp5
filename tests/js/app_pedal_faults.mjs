@@ -44,7 +44,7 @@ HTMLInputElement.prototype.setCustomValidity = function () {};
 for (const k of ['sessionStorage']) globalThis[k] = globalThis.localStorage;
 
 // ---------- hook the pedal: wrap whatever app.js attaches ----------
-const { LiveView } = await import('../../web/live.js?v=1.18.19');
+const { LiveView } = await import('../../web/live.js?v=1.19.0');
 LiveView.prototype.poll = function () {};   // no timer: pollOnce() is driven by hand
 let V = null, realAsk = null, fault = null; const sent = [];
 const origAttach = LiveView.prototype.attach;
@@ -57,7 +57,7 @@ LiveView.prototype.attach = function (ask) {
   });
 };
 const raw = q => realAsk(q);
-await import('../../web/app.js?v=1.18.19');
+await import('../../web/app.js?v=1.19.0');
 setTimeout(() => { console.log('WATCHDOG', sent.length, JSON.stringify(sent.slice(-8)), byId('status').dataset.kind, byId('status-text').textContent); process.exit(2); }, 100000).unref();
 
 // ---------- helpers ----------
@@ -259,6 +259,21 @@ console.log('### 7. a restored draft brings back the cabinet and the CTL group')
   assert.equal((await raw([0x7e, 0x19, s]))[4], cab, 'the cabinet is back');
   const m = await raw([0x7e, 0x23]); assert.equal(m[3] | (m[4] << 8), mask, 'the CTL group is back');
   assert.equal(dirty(), true); assert.equal(writes(), w, 'nothing written');
+}
+console.log('### 8. the arrows stop at every slot, empty ones too, and a sound can be saved there');
+{
+  await reset();
+  const at = async () => (await raw([0x7e, 0x1c]))[3], types = async () => [...(await raw([0x7e, 0x18])).slice(3, 12)];
+  byId('preset-prev').onclick(); await settle();
+  assert.equal(await at(), 59); assert.deepEqual(await types(), Array(9).fill(255)); assert.equal(byId('preset-nav-name').textContent, 'empty');
+  byId('preset-prev').onclick(); await settle(); assert.equal(await at(), 58);
+  assert.equal(dirty(), false); assert.equal(byId('preset-next').disabled, false);
+  assert.equal(await V.live.setType(0, 1), true); V.ui.edited(); await settle();
+  assert.equal(byId('save-preset').textContent, 'Save to slot 59'); assert.equal(byId('save-preset').disabled, false);
+  assert.equal(byId('compare-saved').disabled, true, 'nothing is stored there to compare with');
+  const w = writes(); await byId('save-preset').onclick(); await settle();
+  assert.equal(writes(), w + 1); assert.equal(byId('preset-nav-name').textContent, 'PRESET 59'); assert.equal(dirty(), false);
+  byId('preset-next').onclick(); await settle(); byId('preset-next').onclick(); await settle(); assert.equal(await at(), 0, 'from 60 round to 01');
 }
 console.log('app pedal fault checks passed');
 process.exit(0);

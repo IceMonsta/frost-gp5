@@ -14,7 +14,7 @@
 typedef char frost_whammy_history_fits[(sizeof(FrostPsHistory)==sizeof(FrostModulation))?1:-1];
 #define WH_DOWN_MIN 64.0f     /* lowering: DROP's band */
 #define WH_UP_MIN 32.0f       /* raising: OCTAVE's up voice */
-#define WH_HOLD 1100u         /* no splice for 25 ms after a pick attack */
+#define WH_HOLD 1197u         /* no splice for 25 ms after a pick attack */
 #define WH_GLIDE (1.0f/(0.010f*FROST_FS))
 #define WH_XFADE 0.5f         /* semitones: dry .. shifted crossfade near the heel */
 

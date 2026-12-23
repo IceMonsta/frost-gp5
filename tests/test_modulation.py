@@ -43,21 +43,21 @@ class ModulationTests(unittest.TestCase):
         return [self.lib.mo_sample(c,w,type,v,rate,depth,value) for v in x]
     def test_zero_depth_analytic_impulse_and_signed_feedback(self):
         y=self.direct([1.]+[0.]*1200,depth=0.,value=1.)
-        self.assertEqual(y[661:663],[.5,.5]);self.assertEqual(sum(abs(v) for v in y),1.)
+        self.assertEqual([round(v,4) for v in y[669:671]],[.4,.6]);self.assertEqual(round(sum(abs(v) for v in y),5),1.)
         for feedback in (-.5,.5):
             self.lib.mo_reset(0,0);y=self.direct([1.]+[0.]*800,7,depth=0.,value=feedback)
             self.assertEqual(y[0],.5)
-            for window,expected in [((132,134),.5),((264,267),.5*feedback),((396,400),.5*feedback**2)]:
+            for window,expected in [((143,146),.5),((287,290),.5*feedback),((431,434),.5*feedback**2)]:
                 self.assertAlmostEqual(sum(y[window[0]:window[1]]),expected,places=6)
     def test_double_history_reference_through_lfo_cycles_and_ring_wraps(self):
         c=self.lib;x=[.2*math.sin(i*.031) for i in range(30000)]
         for type,rate,depth,value in ((6,3.7,.9,.4),(7,5.,1.,-.8)):
             c.mo_reset(0,0);history=[];phase=distance=0.;expected=[]
-            step=f32(f32(rate)*f32(1/44100));depth=f32(depth);value=f32(value)
+            step=f32(f32(rate)*f32(1/48000));depth=f32(depth);value=f32(value)
             for i,v in enumerate(x):
                 triangle=4*phase-1 if phase<.5 else 3-4*phase
                 lfo=(3*triangle-triangle**3)/2
-                desired=((3+2.5*depth*lfo) if type==7 else (15+10*depth*lfo))*f32(44.1)
+                desired=((3+2.5*depth*lfo) if type==7 else (13.95+10*depth*lfo))*f32(48.0)
                 distance=desired if not distance else max(distance-.5,min(distance+.5,desired))
                 d=int(distance);fraction=distance-d
                 near=history[i-d] if i>=d else 0.;far=history[i-d-1] if i>d else 0.
@@ -71,13 +71,13 @@ class ModulationTests(unittest.TestCase):
             self.assertTrue(c.mo_guard(0));self.assertEqual(c.mo_valid(0,0),1152)
     def test_comb_cancellation_and_chorus_modulation_sidebands(self):
         # Depth0 produces a fixed delay: half-period dry/wet cancellation.
-        for type,delay in ((6,.015),(7,.003)):
+        for type,delay in ((6,.01395),(7,.003)):
             self.lib.mo_reset(0,0);frequency=1/(2*delay)
-            x=[.1*math.sin(2*math.pi*frequency*i/44100) for i in range(10000)]
+            x=[.1*math.sin(2*math.pi*frequency*i/48000) for i in range(10000)]
             y=self.direct(x,type,depth=0.,value=.5 if type==6 else 0.)
             self.assertLess(max(abs(v) for v in y[3000:]),1e-4)
-        n=22050;x=[.1*math.sin(2*math.pi*1000*i/44100) for i in range(n*3)]
-        def amp(y,hz):return abs(sum(v*complex(math.cos(2*math.pi*hz*i/44100),-math.sin(2*math.pi*hz*i/44100)) for i,v in enumerate(y)))*2/len(y)
+        n=24000;x=[.1*math.sin(2*math.pi*1000*i/48000) for i in range(n*3)]
+        def amp(y,hz):return abs(sum(v*complex(math.cos(2*math.pi*hz*i/48000),-math.sin(2*math.pi*hz*i/48000)) for i,v in enumerate(y)))*2/len(y)
         self.lib.mo_reset(0,0);plain=self.direct(x,rate=2.,depth=0.,value=1.)[-n:]
         self.lib.mo_reset(0,0);mod=self.direct(x,rate=2.,depth=.1,value=1.)[-n:]
         self.assertLess(amp(plain,1002),1e-5);self.assertGreater(amp(mod,1002),.002)
@@ -175,11 +175,11 @@ class ModulationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=ROOT/'build') as folder:
             source=Path(folder)/'in.wav';out=Path(folder)/'out.wav';dry=Path(folder)/'dry.wav'
             samples=[round(math.sin(i*.13)*10000) for i in range(8000)]
-            with wave.open(str(source),'wb') as w:w.setparams((1,2,44100,0,'NONE',''));w.writeframes(struct.pack('<'+'h'*len(samples),*samples))
+            with wave.open(str(source),'wb') as w:w.setparams((1,2,48000,0,'NONE',''));w.writeframes(struct.pack('<'+'h'*len(samples),*samples))
             run(source,dry,effects=[])
             for route in (['chorus','flanger','delay','ir'],['chorus','chorus'],['flanger','flanger']):
                 run(source,out,effects=route,flanger=(2.,1.,-.8),tail_seconds=.1)
-                with wave.open(str(out),'rb') as w:self.assertEqual(w.getnframes(),12410)
+                with wave.open(str(out),'rb') as w:self.assertEqual(w.getnframes(),12800)
                 self.assertNotEqual(out.read_bytes(),dry.read_bytes())
             for kwargs in ({'effects':['chorus','flanger','chorus']},{'effects':['flanger'],'flanger':(.3,.5,-.91)},
                            {'effects':['chorus'],'chorus':(0.,.5,.3)}):

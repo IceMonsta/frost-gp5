@@ -5,7 +5,7 @@
 /* opened: a nonzero capped target was ever accepted this boot (never clears
  * before initialization). late_base: late count absorbed while never opened. */
 #define FROST_LINE_LATE_BURST 128u    /* late blocks within one window that latch (~19%: chronic overload) */
-#define FROST_LINE_LATE_WINDOW 689u    /* blocks, ~1 s at 44.1 kHz/64 */
+#define FROST_LINE_LATE_WINDOW 750u    /* blocks, ~1 s at 44.1 kHz/64 */
 /* Blocks after a route fade whose lates are absorbed (~70 ms). Route fades use
  * the per-sample chain path, which on the pedal can take ~1.8M cycles per block
  * (revision 23f: a type change left a DMA backlog whose cascade latched LATE).
@@ -13,7 +13,7 @@
  * catches up; blocks inside the fade are never shed (the fade must advance). */
 #define FROST_LINE_FADE_GRACE 48u
 /* recovering: length of the current run of consecutive late blocks (0 = on time). */
-#define FROST_LINE_RECOVERY_LIMIT 689u /* a catch-up run longer than ~1 s is chronic overload */
+#define FROST_LINE_RECOVERY_LIMIT 750u /* a catch-up run longer than ~1 s is chronic overload */
 typedef struct {uint32_t gain,flags,requested,opened,late_base,late_recent,late_window,late_tolerated,fade_grace,late_in_fades,shed_blocks,recovering,late_quiet,late_releases;} FrostLineOutput;
 static inline void frost_line_output_init(FrostLineOutput *s)
 {s->gain=s->flags=s->requested=s->opened=s->late_base=s->late_recent=s->late_window=s->late_tolerated=s->fade_grace=s->late_in_fades=s->shed_blocks=s->recovering=s->late_quiet=s->late_releases=0;}

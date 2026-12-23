@@ -7,7 +7,7 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
 from host import build
 LOFI=72;TAPE=42;RV6=19
-FS=44100
+FS=48000
 CLEAR=16*64            # the ring is cleared over the first 16 blocks (no wet meanwhile)
 def rms(x):return math.sqrt(sum(v*v for v in x)/max(1,len(x)))
 def chord(n):          # a decaying low chord, like a strum

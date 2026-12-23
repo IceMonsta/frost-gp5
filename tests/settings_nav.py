@@ -18,7 +18,7 @@ USB_REC=26
 INSTRUMENT=27
 TOP_AUDIO,TOP_DISPLAY,TOP_FOOT,TOP_TAP,TOP_SYSTEM,TOP_BACK=range(6)
 AUDIO_EQ=4
-PATH={INSTRUMENT:(TOP_AUDIO,None,7),BLUETOOTH:(TOP_SYSTEM,None,2),DIRECT_MONITOR:(TOP_AUDIO,None,5),USB_REC:(TOP_AUDIO,None,6),IN_GAIN:(TOP_AUDIO,None,0),OUT_LEVEL:(TOP_AUDIO,None,1),OUT_MODE:(TOP_AUDIO,None,2),CAB:(TOP_AUDIO,None,3),
+PATH={INSTRUMENT:(TOP_AUDIO,None,6),BLUETOOTH:(TOP_SYSTEM,None,2),DIRECT_MONITOR:(TOP_AUDIO,None,5),IN_GAIN:(TOP_AUDIO,None,0),OUT_LEVEL:(TOP_AUDIO,None,1),OUT_MODE:(TOP_AUDIO,None,2),CAB:(TOP_AUDIO,None,3),
       EQ_BASS:(TOP_AUDIO,AUDIO_EQ,0),EQ_MIDDLE:(TOP_AUDIO,AUDIO_EQ,1),EQ_TREBLE:(TOP_AUDIO,AUDIO_EQ,2),
       HOME:(TOP_DISPLAY,None,0),CHAIN:(TOP_DISPLAY,None,1),LIST:(TOP_DISPLAY,None,2),BRIGHT:(TOP_DISPLAY,None,3),
       FOOTSWITCH:(TOP_FOOT,None,0),HOLD:(TOP_FOOT,None,1),LED_ON:(TOP_FOOT,None,2),LED_OFF:(TOP_FOOT,None,3),
@@ -33,8 +33,8 @@ def go_row(c,row):
     if row==BACK:turn_to(c,TOP_BACK);return
     first,sub,pos=PATH[row];turn_to(c,first);c.ge_press()
     if sub is not None:turn_to(c,sub);c.ge_press()
-    if row in (RESET,FACTORY) and hasattr(c,"ge_bluetooth_now"):pos+=1
-    if row==INSTRUMENT and not hasattr(c,"ge_monitor_now"):pos-=2   # no DIRECT MONITORING and USB RECORDING without USB audio
+    if row==RESET and hasattr(c,"ge_bluetooth_now"):pos+=1   # with USB audio SYSTEM has BLUETOOTH and no FACTORY RESET
+    if row==INSTRUMENT and not hasattr(c,"ge_monitor_now"):pos-=1   # no DIRECT MONITORING without USB audio
     turn_to(c,pos)
     if c.ge_settings_row()!=row and row not in (CHAIN,FOOTSWITCH):turn_to(c,pos-1)   # DISPLAY without SIGNAL CHAIN, FOOTSWITCH without FOOTSW (HOME = STOMP)
     assert c.ge_settings_row()==row,(row,c.ge_settings_row())

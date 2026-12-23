@@ -26,8 +26,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(flutter) void frost_flutter_block(void *state
     FrostFlutter *s=(FrostFlutter *)state;unsigned i,wr=s->wr;
     int16_t *buf=s->buf;
     const float A=frost_clampf(p[0]*0.01f,0.0f,1.0f),B=frost_clampf(p[1]*0.01f,0.0f,1.0f),
-        A2=A*A,depth=A2*A2*90.0f,                          /* up to 2 x 90 samples */
-        freq=B*B*B*(0.02f/6.28318531f),                    /* the original's 0.02 B^3 radians, in cycles */
+        A2=A*A,depth=A2*A2*97.9591837f,                          /* up to 2 x 90 samples */
+        freq=B*B*B*(0.018375f/6.28318531f),                    /* the original's 0.02 B^3 radians, in cycles */
         wet=frost_clampf(p[2]*0.01f,0.0f,1.0f),dry=1.0f-wet;
     const unsigned bass=frost_bass_on(p[3]),c0=(unsigned)depth;const float cf=depth-(float)c0,gx=bass?frost_onepole(150.0f):0.0f;
     float ph=s->phase,nm=s->nextmax,bl=s->blp;uint32_t r=s->rng;

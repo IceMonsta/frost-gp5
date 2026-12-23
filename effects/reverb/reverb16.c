@@ -83,7 +83,7 @@ FROST_HOT FROST_LARGE_ONLY FROST_NOFMA float frost_reverb16_sample(FrostReverb16
 FROST_HOT FROST_LARGE_ONLY FROST_NOFMA static float reverb16_sample_hq(FrostReverb16 *s,float input,const float *p)
 {
     unsigned i,off[FROST_REVERB_LINES],offset=0;
-    float dry=input,a=1.0f-0.95f*p[1],fb[4],f[4],wet;
+    float dry=input,a=frost_reverb_damp(p[1]),fb[4],f[4],wet;
     /* Reset spare voicing state on first use; keep boot reset code frozen. */
     if(!s->valid[0]){for(i=0;i<6;++i)s->model.z[i]=0.0f;s->model.z[6]=-1.0f;s->model.z[11]=0.0f;s->model.z[12]=1.0f;s->model.z[13]=-1.0f;s->model.z[24]=0.0f;s->model.z[25]=0.0f;s->model.z[26]=0.0f;s->model.z[27]=0.0f;s->model.z[28]=0.0f;s->model.z[29]=0.0f;s->model.z[30]=0.0f;}
     for(i=0;i<FROST_REVERB_LINES;++i){off[i]=offset;offset+=frost_reverb_lengths[i];}
@@ -121,7 +121,7 @@ FROST_HOT FROST_LARGE_ONLY FROST_NOFMA float frost_reverb16_sample(FrostReverb16
     {float y;float pp[4]={p[0],p[1],p[2],0.0f};reverb16_block_half(s,&input,&y,1u,(const float (*)[4])pp);return y;}
 }
 #endif
-/* QUALITY STD block form (half rate, 22,050 Hz): the FDN runs in the first
+/* QUALITY STD block form (half rate, 24,000 Hz): the FDN runs in the first
  * half of each existing line partition; diffusers and send HP stay at full
  * rate. The decimated excitation feeds the network (run with dry =
  * decimated input and level 1, so wet = output - decimated input), and the
@@ -154,7 +154,7 @@ FROST_HOT FROST_LARGE_ONLY FROST_NOFMA FROST_COLD FROST_NOINLINE static void rev
         for(k=0;k<m;++k){
             float dry=xd[k],input=dry,wet,fb[4],f[4];
             float a0=1.0f-0.95f*p[pi][1];
-            float a=1.0f-(1.0f-a0)*(1.0f-a0); /* two full-rate steps per half-rate sample */
+            float a=1.0f-(1.0f-a0)*(0.13f+0.87f*(1.0f-a0)); /* pole^(2 x 44.1/48), within 0.5% */
             frost_reverb_comb_gains(&s->model.z[6],p[pi][0]);
             frost_reverb_half_gains(&s->model.z[13],p[pi][0],&s->model.z[7]);
             float snd=frost_reverb_half_coeff(180.0f);
@@ -167,7 +167,7 @@ FROST_HOT FROST_LARGE_ONLY FROST_NOFMA FROST_COLD FROST_NOINLINE static void rev
                 if(++position[ap]==length)position[ap]=0;
                 if(valid[ap]<length)++valid[ap];
                 input=o;}}
-            {float mod=frost_reverb_mod_half(&s->model.z[11])*5.0f;
+            {float mod=frost_reverb_mod_half(&s->model.z[11])*5.44f;
             for(i=0;i<FROST_REVERB_COMBS;++i){
                 unsigned length=frost_reverb_half_lengths[i];float d;
                 if(i==0)d=reverb16_read_frac(line[0],length,position[0],valid[0],(float)length-6.0f+mod);
@@ -226,7 +226,7 @@ FROST_HOT FROST_AUDIO_RAM_NOFMA FROST_COLD static void reverb16_block_hq(FrostRe
     for(i=0;i<FROST_REVERB_COMBS;++i)damped[i]=s->damped[i];
     for(k=0;k<n;++k){
         float dry=in[k],input=dry,wet,fb[4],f[4];
-        float a=1.0f-0.95f*p[k][1];
+        float a=1.0f-0.95f*p[k][1];a-=0.09f*a*(1.0f-a); /* pole^(44.1/48) */
         input=frost_reverb_send(s->model.z,input);
         frost_reverb_comb_gains(&s->model.z[6],p[k][0]);
         {const float ap_gain[2]={0.6f,-0.6f};unsigned j;

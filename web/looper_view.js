@@ -5,11 +5,11 @@
 // play the looper); holding D in Loop mode enters drum mode, where A, B and C play drums. Loops keep running in Effects
 // mode, so you can change presets and come back to overdub. Sections (A, B, C), a drum machine, track effects, WAV
 // export and a saved session complete it. The GP-5 shows the looper on its light and screen (CC 42-44 on channel 16).
-import { TRACKS, FOOT_MAP, DRUM_MAP, PIECES, DRUM_PAGES, footMapNow } from './looper_engine.js?v=1.18.19';
-import { detectPitch, noteOf } from './tuner.js?v=1.18.19';
-import { DRUM_PATTERNS } from './drum_patterns.js?v=1.18.19';
-import { tempo as globalTempo, clampTempoBpm } from './tempo.js?v=1.18.19';
-import { GP5_AUDIO, RAW_AUDIO, audioError, fillDeviceSelect, listAudioDevices, probeAudioInput } from './audio_input.js?v=1.18.19';
+import { TRACKS, FOOT_MAP, DRUM_MAP, PIECES, DRUM_PAGES, footMapNow } from './looper_engine.js?v=1.19.0';
+import { detectPitch, noteOf } from './tuner.js?v=1.19.0';
+import { DRUM_PATTERNS } from './drum_patterns.js?v=1.19.0';
+import { tempo as globalTempo, clampTempoBpm } from './tempo.js?v=1.19.0';
+import { GP5_AUDIO, RAW_AUDIO, audioError, fillDeviceSelect, listAudioDevices, probeAudioInput } from './audio_input.js?v=1.19.0';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const STATE_LABEL = { empty: 'Empty', count: 'Count-in', arm: 'Waiting for the bar', rec: 'Recording', dub: 'Overdubbing', play: 'Playing', stop: 'Stopped' };
@@ -320,7 +320,7 @@ export class LooperView {
       let ctx;
       try { ctx = new AudioContext({ latencyHint: 'interactive', sampleRate: rate, sinkId: outId || '' }); }
       catch { ctx = new AudioContext({ latencyHint: 'interactive', sampleRate: rate }); if (outId && ctx.setSinkId) await ctx.setSinkId(outId); }
-      await ctx.audioWorklet.addModule(new URL('./looper_worklet.js?v=1.18.19', import.meta.url));
+      await ctx.audioWorklet.addModule(new URL('./looper_worklet.js?v=1.19.0', import.meta.url));
       const node = new AudioWorkletNode(ctx, 'frost-looper', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit' });
       node.port.onmessage = ({ data }) => this.receive(data);
       ctx.createMediaStreamSource(this.stream).connect(node); node.connect(ctx.destination);

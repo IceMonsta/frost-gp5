@@ -68,7 +68,7 @@ top, with Firmware and About alongside it. Click the **Frost logo** to return
 to the Editor from any page. Other skins keep their own navigation layout.
 The website header uses a geometric ice-blue Frost monogram.
 NAMs & IRs combines captures and cabinets in one library; use its
-**Amp models / Cabinet IRs** switch to choose which list to manage.
+**Amp models** (or **NAM captures**) **/ Cabinet IRs** switch to choose which list to manage.
 
 The **language** menu beside the status (🌐) chooses the interface language:
 English, the default, or Brazilian Portuguese. It starts in your browser's
@@ -109,11 +109,13 @@ STANDARD uses less DSP; ENHANCED uses 2× oversampling. The selected button also
 updates when the setting changes on the pedal. This does not make the converted
 capture identical to its source NAM.
 
-<p align="center"><img src="../assets/docs/website-live-editor.webp" alt="Editor: preset arrows and 01 GLASSY CLEAN at top left, a six-effect chain followed by an Add effect card, the NAM block selected with its model selector, knobs and QUALITY buttons, and the Effects list with search and family filters on the right" width="760"><br><sub>Editor: preset selector, free chain, the selected NAM block with its controls, and the Effects list to drag from (simulated pedal, made-up names)</sub></p>
+<p align="center"><img src="../assets/docs/website-live-editor.webp" alt="Editor: preset arrows and 01 GLASSY CLEAN at top left, a six-effect chain followed by an Add effect card, the NAM block selected with its model selector and knobs, and the Effects list with search and family filters on the right" width="760"><br><sub>Editor: preset selector, free chain, the selected NAM block with its controls, and the Effects list to drag from (simulated pedal, made-up names)</sub></p>
 
 The preset selector is the main control at the top left of the Editor, above
-the signal chain. Its **◀ ▶** arrows load the previous or next
-stored preset; between them is the preset now playing. In the Frost skin,
+the signal chain. Its **◀ ▶** arrows go to the previous or next
+of the 60 slots; between them is the preset now playing. An empty slot loads as an empty
+chain: build a sound there and **Save to slot NN** keeps it. (On regular 44.1 kHz Frost
+the arrows go from one stored preset to the next.) In the Frost skin,
 the bordered **Preset** control has a chevron that turns when its list opens.
 Click its name to open
 a list of all 60 slots, including **Empty** slots, with a search box (name or
@@ -282,7 +284,11 @@ contains stored data, not unsaved live settings.
 
 ## NAMs & IRs
 
-<p align="center"><img src="../assets/docs/website-nams-irs.webp" alt="NAMs and IRs library with Amp models selected, search, Add model and Rename, Download and Remove buttons" width="760"><br><sub>Amp models: search stored names or numbers, add a file, or manage an existing model (simulated pedal, made-up names)</sub></p>
+<p align="center"><img src="../assets/docs/website-nams-irs.webp" alt="NAMs and IRs library with NAM captures selected: a box to choose or drop files, and four stored captures with Rename and Remove buttons" width="760"><br><sub>NAM captures on 48 kHz Frost: add NAM A2 files, or rename and remove stored ones (simulated pedal, made-up names)</sub></p>
+
+The first list is **NAM captures** on [48 kHz Frost](#48-khz-frost), as in the
+picture, and **Amp models** on regular Frost. The steps below describe the
+regular Frost list; Cabinet IRs works the same on both.
 
 The library starts with your stored files and a search by name or number.
 Click **Add model** or **Add cabinet** to open an import form; **Close** hides
@@ -297,7 +303,7 @@ matching library view.
 1. Choose **Amp models** or **Cabinet IRs**, then find the stored file by name
    or number.
 2. Click that row's **Rename**. The window starts with the current name.
-3. Enter a name of up to 15 characters: letters, numbers, spaces and standard
+3. Enter a name of up to 15 characters (24 for a NAM capture): letters, numbers, spaces and standard
    punctuation. A blank name cannot be saved; outside spaces are trimmed.
 4. Choose **Save** to write the name to the pedal, or **Cancel** / Esc to keep
    the old name. Enter also saves. Saving an unchanged name does not rewrite it.
@@ -306,7 +312,7 @@ The model/cabinet stays at the same number with the same audio data, so
 presets keep referencing it. Names in the Editor and library refresh after
 saving. Storage writes can briefly interrupt audio.
 
-<p align="center"><img src="../assets/docs/website-rename.webp" alt="Rename MODEL 01 dialog prefilled with CLEAN CAPTURE, with Cancel and Save buttons" width="580"><br><sub>Rename starts with the stored name; Save writes it and Cancel leaves it unchanged</sub></p>
+<p align="center"><img src="../assets/docs/website-rename.webp" alt="Rename capture 01 dialog prefilled with CLEAN CAPTURE, with Cancel and Save buttons" width="580"><br><sub>Rename starts with the stored name; Save writes it and Cancel leaves it unchanged</sub></p>
 
 ### Use an uploaded file
 
@@ -415,6 +421,46 @@ the original, longer WAV. Replacing a CAB changes every preset
 referencing it; deleting it leaves those references with built-in fallback.
 If a cabinet seems bypassed, check the block switch and the pedal's Global
 **CAB OVERRIDE** setting.
+
+### Experimental native NAM page
+
+A GP-5 with the [experimental native NAM image](Build%20Firmware.md#experimental-frost-native-nam-image)
+uses its own page, `native.html`, over USB in Chrome or Edge. The regular editor
+points there when it finds that firmware.
+
+1. Click **Connect by USB** to see the stored captures and cabinets.
+2. Choose or drop NAM A2 `.nam` files and cabinet `.wav` files. They are
+   converted in the browser. A cabinet is shortened to 10.7 ms, and the page
+   shows how much of its energy that keeps.
+3. Check the name and slot, then click **Load to pedal**. The first empty slot
+   is suggested. If you choose a slot in use, the button says **Replace slot**.
+4. Click **Use** to play a file. **Remove** asks first.
+
+There is room for 30 captures and 20 cabinets. Keep the pedal connected while a
+file loads. If loading is interrupted, the slot keeps the file it held before.
+
+### 48 kHz Frost
+
+The website serves both regular Frost (44.1 kHz, converted FCM models) and
+[48 kHz Frost](Build%20Firmware.md#6-build-frost), and recognizes which one the pedal runs.
+The model pages above are for regular Frost. With 48 kHz Frost these parts change:
+
+- The NAM block plays the capture and the IR block the cabinet. A chain takes one
+  of each, and the IR block stays right after the NAM: moved elsewhere, it goes back.
+- A NAM block has a **CAB** list and cab controls of its own only in a full preset of
+  an earlier 48 kHz build. Replace another effect with an IR block to move the cab there.
+- The DSP percent of the NAM block covers only its share of the audio processor.
+  The capture runs on the pedal's second processor, which it does not count.
+- **NAMs & IRs** shows **NAM captures** in place of the AMP models: NAM A2 `.nam` files,
+  with room for 55. **Cabinet IRs** is the same CAB 01–42 list as on regular Frost, with
+  the same files.
+- Preset files and backups include the captures and cabinets they use. A preset from
+  regular Frost opens with its NAM block off and without a capture. A
+  48 kHz preset does not open on regular Frost.
+
+Earlier 48 kHz test builds stored captures and cabs differently. The website asks you to
+update them. Captures and presets stay on the pedal. Cabs 43–62 of those builds are not
+kept: add the `.wav` files again under **Cabinet IRs**.
 
 ## Presets
 
@@ -618,7 +664,8 @@ nothing is downloaded. You can also add your own loops.
 Use this page to select a local `.bin`, review its identity/sections and
 confirm installation. A bundled Install Frost button is available only when
 that site copy includes a firmware download. The installer also accepts the
-correct official Valeton image you supply for restoring stock firmware.
+correct official Valeton image you supply for restoring stock firmware, and
+warns that Valeton's firmware erases the NAM files stored in the pedal.
 
 <p align="center"><img src="../assets/docs/website-firmware.webp" alt="Firmware page explaining that stock-firmware users can install directly without connecting the editor first" width="760"><br><sub>Install from stock firmware here; this local source copy has no bundled firmware, so it shows the file-based installation path</sub></p>
 

@@ -4,5 +4,5 @@
   "status": "implemented",
   "source": "noise_gate.c",
   "hardware_qualified": false,
-  "note": "Peak envelope, hysteresis and smoothed opening/closing; fixed 44.1 kHz."
+  "note": "Peak envelope, hysteresis and smoothed opening/closing; fixed 48 kHz."
 }

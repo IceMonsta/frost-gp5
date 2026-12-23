@@ -74,7 +74,7 @@ API unsigned upstream_calls(void){return upstream_dsp_calls;}
                 return bytes(c.be_byte(i) for i in range(n))
             # Exercise every accepted outer length, including old Frost7E05.
             # 31s: the generic controller answers the OpenGP5 0.5 file commands
-            # 7E 05/07/08 for run A only (fcm_files.h); address 0 is refused
+            # 7E 05/07/08 for run A only (flash_files.h); address 0 is refused
             # without any flash operation. 7E 06/09 and every other length
             # stay ignored; the diagnostic profile still answers none.
             refused={(5,7):b'\x7e\x05\x00',(7,6):b'\x7e\x07\x00'}

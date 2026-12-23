@@ -3,12 +3,12 @@
 /* SHIMMER: a shimmer reverb. A smooth plate whose tail climbs an octave each time it goes
  * round, so held chords bloom into a high, glassy pad (the "shimmer" of ambient guitar).
  * Frost's own code on the plate topology Jon Dattorro published ("Effect Design, Part 1",
- * JAES 1997), built to cost about 1.5 TAPEs: it rides the delay-class ring's 22,050 Hz
+ * JAES 1997), built to cost about 1.5 TAPEs: it rides the delay-class ring's 24,000 Hz
  * path (frost_dr_*, delay.h), so it takes the chain's one delay memory, and its tank runs at
- * 11,025 Hz (each pair's mean in, linear interpolation out).
- *  - Two rates: the tank runs at 11,025 Hz (each pair's mean in, linear interpolation out),
- *    the octave at 22,050 Hz so its top reaches 9 kHz instead of 4.
- *  - Input: two poles at 4 kHz at 22,050 Hz before the pair mean (no guitar treble folding
+ * 12,000 Hz (each pair's mean in, linear interpolation out).
+ *  - Two rates: the tank runs at 12,000 Hz (each pair's mean in, linear interpolation out),
+ *    the octave at 24,000 Hz so its top reaches 9 kHz instead of 4.
+ *  - Input: two poles at 4 kHz at 24,000 Hz before the pair mean (no guitar treble folding
  *    back as inharmonic ringing), then two long allpass diffusers (22, 39 ms) make the
  *    attack swell (dry only).
  *  - Tank: two cross-fed branches, each a modulated allpass, a long delay, a one-pole damping
@@ -20,9 +20,9 @@
  *    (no DC or rumble going round). Output: four late taps per channel spread over both
  *    branches (after Dattorro's, signs mixed; 25..81 % of each line, so the pad blooms rather
  *    than slaps, and the tail is denser than with two); the output comes back to
- *    22,050 Hz by linear interpolation, then two poles at 4.5 kHz hold down its images
- *    (11,025 Hz - f, inharmonic: a cymbal-like edge).
- *  - Shimmer: the tank's two branch ends, interpolated to 22,050 Hz, go into a pitch buffer
+ *    24,000 Hz by linear interpolation, then two poles at 4.5 kHz hold down its images
+ *    (12,000 Hz - f, inharmonic: a cymbal-like edge).
+ *  - Shimmer: the tank's two branch ends, interpolated to 24,000 Hz, go into a pitch buffer
  *    read back an octave up (two 186 ms grains at double speed, equal-power crossfade; each
  *    grain restarts 0..46 ms further back at random, so the two heads' overlap, a small
  *    comb, moves instead of repeating every 186 ms),

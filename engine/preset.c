@@ -44,9 +44,6 @@ static int preset_valid(const FrostChain *s,const FrostPreset *p)
         }
     }
     if(FROST_ANTDLY_REFUSES(ants))return 0;
-#ifdef FROST_CONTROLLER_DELAY
-    if(!frost_chain_audio_streams_fit(ir,delay))return 0;
-#endif
     for(;ir<FROST_PRESET_IRS;++ir){
         if(p->ir_taps[ir])return 0;
         for(j=0;j<FROST_IR_MAX;++j)if(p->ir_coefficients[ir][j]!=0.0f)return 0;

@@ -6,8 +6,8 @@
 
 #define TS_LEN FROST_DELAY_WORDS                        /* half-rate samples: one second */
 #define TS_LAG_MAX ((float)(2u*(FROST_DELAY_WORDS-8u))) /* the read head never falls further behind */
-#define TS_IN (1.0f/132.0f)                             /* HOLD on: 3 ms */
-#define TS_OUT (1.0f/220.0f)                            /* back to the live guitar: 5 ms */
+#define TS_IN (1.0f/144.0f)                             /* HOLD on: 3 ms */
+#define TS_OUT (1.0f/240.0f)                            /* back to the live guitar: 5 ms */
 
 /* Nothing is cleared: only samples recorded after the reset are ever read. */
 void frost_tapestop_reset(FrostTapeStop *s)
@@ -17,8 +17,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(tapestop) void frost_tapestop_block(void *sta
 {
     FrostTapeStop *s=(FrostTapeStop *)state;int16_t *b=s->ring->line.pcm;unsigned i;
     const unsigned hold=p[0]>=0.5f,linear=p[4]>=0.5f,instant=p[2]<39.5f;
-    const float du=1.0f/(44.1f*frost_clampf(p[1],40.0f,1200.0f)),           /* STOP */
-        ds=1.0f/(44.1f*frost_clampf(p[2],40.0f,1000.0f)),                   /* START */
+    const float du=1.0f/(FROST_KHZ*frost_clampf(p[1],40.0f,1200.0f)),           /* STOP */
+        ds=1.0f/(FROST_KHZ*frost_clampf(p[2],40.0f,1000.0f)),                   /* START */
         t=frost_clampf(p[3],0.0f,100.0f)*0.01f,dark=t*(2.0f-t);             /* TONE */
     float x1=s->x1,lag=s->lag,u=s->u,g=s->g,z=s->z;
     unsigned w=s->w,ph=s->ph,count=s->count,armed=s->armed|!hold;

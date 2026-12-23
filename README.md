@@ -32,8 +32,8 @@ in GLOBAL SETTINGS → SYSTEM → VERSION; release notes come with each release.
   order and bypass individual blocks.
 - **85 effect and amp types:** drives, distortion, dynamics, EQ, modulation,
   delay, reverb, pitch effects, acoustic simulation and eight amp-head voices.
-- **Capture models:** convert supported NAM A2 captures into Frost FCM models
-  and manage up to 64 model positions through the website.
+- **NAM captures:** play NAM A2 captures (the A2 Lite part of the file) natively,
+  with 55 positions for your captures. The firmware contains no capture: add your own.
 - **Cabinet IRs:** a built-in cabinet plus 42 custom cabinet positions.
 - **60 editable presets:** 20 factory sounds on first use and space for your
   own sounds. Existing Frost presets survive firmware updates.
@@ -46,7 +46,7 @@ in GLOBAL SETTINGS → SYSTEM → VERSION; release notes come with each release.
 - **USB MIDI:** preset recall, every effect’s parameters and switches, expression,
   tap tempo, tuner, scene masks, global bypass and incoming MIDI Clock.
   See the [MIDI guide](docs/MIDI%20Command.md) for mappings and USB host requirements.
-- **USB audio:** stereo 16-bit 44.1 kHz recording/playback and a saved Direct
+- **USB audio:** stereo 16-bit 48 kHz recording/playback and a saved Direct
   Monitoring switch. DAW/backend compatibility remains under test.
 - **Bluetooth MIDI:** receive BLE MIDI with a saved Bluetooth on/off switch.
   Phone/computer music streaming is not implemented.
@@ -54,7 +54,9 @@ in GLOBAL SETTINGS → SYSTEM → VERSION; release notes come with each release.
   **NAMs & IRs** library with import, rename and download, preset management
   and patch loading, backups and USB firmware installation.
 
-Frost plays converted capture approximations; it does **not** run native NAM.
+From 0.4.0 Frost runs at 48 kHz and plays NAM A2 Lite natively. Versions up
+to 0.3.0 run at 44.1 kHz and play converted approximations (FCM) instead; the
+website serves both.
 Heavy chains can exceed the DSP budget. Preset changes do not provide
 effect-tail spillover. Recall fades through a silent gap; changed custom IRs
 still take time to load. Storage writes can briefly interrupt audio.
@@ -63,7 +65,7 @@ but click-free switching and professional live use remain unqualified.
 
 The release firmware includes **USB audio and Bluetooth MIDI** alongside all
 effect, preset and IR changes; see the [build guide](docs/Build%20Firmware.md).
-It adds stereo 16-bit recording/playback at 44.1 kHz and BLE MIDI control.
+It adds stereo 16-bit recording/playback at 48 kHz and BLE MIDI control.
 Short device checks cover USB recording/playback and BLE MIDI reception.
 USB audio/BLE remains experimental; long-session stability and heavy-chain load
 still need qualification. Bluetooth phone-audio streaming is not implemented.

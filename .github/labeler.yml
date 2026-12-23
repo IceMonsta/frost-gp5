@@ -4,7 +4,7 @@ area:effects:
       - any-glob-to-any-file: ['effects/**', 'engine/library.h', 'engine/load_budget.h', 'engine/control_catalog.h', 'effects/catalog.json']
 area:amp:
   - changed-files:
-      - any-glob-to-any-file: ['effects/amp_heads/**', 'effects/bassamp/**', 'effects/fcm/**', 'effects/cabinet_ir/**', 'tools/fcm_*', 'tools/cab_ir.py', 'tools/convert_ir.py', 'tools/ir_normalize.py']
+      - any-glob-to-any-file: ['effects/amp_heads/**', 'effects/bassamp/**', 'effects/nam/**', 'effects/cabinet_ir/**', 'firmware/controller/nam_*', 'tools/native_nam_files.py', 'tools/cab_ir.py', 'tools/convert_ir.py', 'tools/ir_normalize.py']
 area:controller:
   - changed-files:
       - any-glob-to-any-file: ['firmware/controller/**', 'presets/**']

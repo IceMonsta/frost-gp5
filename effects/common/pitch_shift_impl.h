@@ -109,19 +109,19 @@ FROST_PS_INLINE unsigned FROST_PSF(_ps_input)(FrostPsInput *s,FrostPsHistory *h,
 {
     float v=x,a;unsigned onset=0;
     if(antialias){
-        /* Direct form II transposed, fc = 10 kHz, Q = 0.7071, fs = 44.1 kHz. */
-        const float b0=0.31261277f,b1=0.62522554f,a1=-0.03440978f,a2=0.28486087f;
+        /* Direct form II transposed, fc = 10 kHz, Q = 0.7071, fs = 48 kHz. */
+        const float b0=0.2201947f,b1=0.4403894f,a1=-0.30756636f,a2=0.18834516f;
         float y=b0*x+s->aa[0];s->aa[0]=b1*x-a1*y+s->aa[1];s->aa[1]=b0*x-a2*y;v=y;
     }
     h->pcm[h->pos]=frost_ps_q(v);
-    s->lp[0]+=0.204f*(v-s->lp[0]);s->lp[1]+=0.204f*(s->lp[0]-s->lp[1]);h->acc+=s->lp[1];
+    s->lp[0]+=0.189106385f*(v-s->lp[0]);s->lp[1]+=0.189106385f*(s->lp[0]-s->lp[1]);h->acc+=s->lp[1];
     if((h->pos&(FROST_PS_DEC-1u))==FROST_PS_DEC-1u){h->dec[h->pos/FROST_PS_DEC]=frost_ps_q(h->acc*(1.0f/(float)FROST_PS_DEC));h->acc=0.0f;}
     h->pos=(h->pos+1u)&FROST_PS_MASK;
     /* Pick attacks are broadband: track the energy above ~1.6 kHz (the input
      * minus the analysis low-pass), 2 ms against 45 ms. Sustained low notes
      * and their waveform ripple do not trigger it. */
     a=v-s->lp[1];a*=a;
-    s->fast+=0.0113f*(a-s->fast);s->slow+=0.0005f*(a-s->slow);
+    s->fast+=0.0103866605f*(a-s->fast);s->slow+=0.000459384333f*(a-s->slow);
     if(h->hold)--h->hold;
     else if(s->fast>8.0f*s->slow+2e-6f){onset=1u;h->hold=hold;}
     return onset;

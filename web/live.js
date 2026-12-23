@@ -2,17 +2,17 @@
 // 7E 20 save in slot_editor.h): the pedal's
 // editor does the work, so the pedal screen, SAVE and the DSP stay in sync.
 // effects.json is generated from the firmware catalog (tools/export_effects.py).
-import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, PANEL, isNam, namCells } from './gear.js?v=1.18.19';
-import { isColor, isPoster, paint, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, modelSvg, SCREEN, sliderXs, switchText, cabSpots, knobLabel, leverName, LEVER, LEVER_NUT, SCREEN_COLORS, hqFirst } from './color.js?v=1.18.19';
-import { keepName } from './i18n.js?v=1.18.19';
-import { loadFavorites, saveFavorites, toggleFavorite, sortFavoritesFirst } from './favorites.js?v=1.18.19';
-import { addCost, costList, costText, loadedCost, percent, refusal, roomFor, RING, tailCap } from './dsp_cost.js?v=1.18.19';
-import { chainPaths, railLevels, IN, OUT } from './chain_paths.js?v=1.18.19';
-import { TUNER_NAME, tunerArt } from './tuner_view.js?v=1.18.19';
-import { fitSwitch, oldPair, useOldPairs, wholeCatalog } from './gain_filters.js?v=1.18.19';
-import { ICONS } from './color_icons.js?v=1.18.19';
-import { tempo as globalTempo } from './tempo.js?v=1.18.19';
-import { effectInfo, infoButton, likeBlock, likeText } from './effect_info.js?v=1.18.19';
+import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, PANEL, isNam, isCabKnob, namCells } from './gear.js?v=1.19.0';
+import { isColor, isPoster, paint, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, modelSvg, SCREEN, sliderXs, switchText, cabSpots, knobLabel, leverName, LEVER, LEVER_NUT, SCREEN_COLORS, hqFirst } from './color.js?v=1.19.0';
+import { keepName } from './i18n.js?v=1.19.0';
+import { loadFavorites, saveFavorites, toggleFavorite, sortFavoritesFirst } from './favorites.js?v=1.19.0';
+import { addCost, costList, costText, loadedCost, offDspText, pairOrder, percent, refusal, roomFor, RING, tailCap } from './dsp_cost.js?v=1.19.0';
+import { chainPaths, railLevels, IN, OUT } from './chain_paths.js?v=1.19.0';
+import { TUNER_NAME, tunerArt } from './tuner_view.js?v=1.19.0';
+import { fitSwitch, oldPair, useOldPairs, wholeCatalog } from './gain_filters.js?v=1.19.0';
+import { ICONS } from './color_icons.js?v=1.19.0';
+import { tempo as globalTempo } from './tempo.js?v=1.19.0';
+import { effectInfo, useNativeInfo, infoButton, likeBlock, likeText } from './effect_info.js?v=1.19.0';
 /** "SQUASH on" (Color skins: "Squash on"; short codes such as NR or DST stay as they are). */
 const workbench = () => typeof document !== 'undefined' && document.documentElement?.dataset?.skin === 'frost';
 const stateText = (eff, on) => workbench() ? (on ? 'ON' : 'OFF') : `${eff.short.length > 3 ? niceName(eff.short) : eff.short} ${on ? 'on' : 'off'}`;
@@ -31,10 +31,28 @@ const JOIN_NAME = 'Join A+B';
 /** Words that find an effect in the effects lists: its names and family, and "join" for the RAINSEL that joins a SPLIT. */
 const findText = t => { const e = catalog.effects[t]; return `${e.name} ${e.short} ${catalog.categories[e.category]} ${likeText(t)}${t === RAINSEL ? ' join merge a+b unir' : ''}`.toLowerCase(); };
 let catalog = null;
+const read = async file => (await fetch(file, { cache: 'no-cache' })).json();
 export async function loadCatalog() {
-  if (!catalog) catalog = await (await fetch('effects.json', { cache: 'no-cache' })).json();
+  if (!catalog) { const c = await read('effects.json'); catalog ??= c; }
   return catalog;
 }
+/** The 48 kHz firmware with native NAM is connected: its own effects-48k.json is loaded (`rate` 48000). */
+export const isNative = () => catalog?.rate === 48000;
+/** Describe the effects of the connected firmware. The catalog object stays the same one, as other views hold on to it.
+ *  Returns whether it changed. */
+export async function useCatalog(native) {
+  await loadCatalog();
+  if (!!native === isNative()) return false;
+  const next = await read(native ? 'effects-48k.json' : 'effects.json');
+  wholeCatalog(catalog);
+  for (const key of Object.keys(catalog)) delete catalog[key];
+  Object.assign(catalog, next); useNativeInfo(native); return true;
+}
+const NAM = 33, IR = 3;
+/** Whether the pedal answers a cabinet for the block: the IR block, and on the 48 kHz firmware the NAM block, whose
+ *  number is 0 (none) but in a full preset of before the separate IR block. */
+export const hasCab = type => type === IR || (type === NAM && isNative());
+const two = i => String(i).padStart(2, '0');
 const i16 = (b, o) => { const v = b[o] | (b[o + 1] << 8); return v & 0x8000 ? v - 0x10000 : v; };
 
 export class LiveChain {
@@ -160,7 +178,10 @@ export class LiveChain {
     (this.cabSeen ??= {})[s]=r[4];   // the last cabinet seen per slot, kept for the unsaved-edits draft
     return {number:r[4],busy:!!r[5],error:!!r[6],exists:!!r[7],override:!!r[24],name:new TextDecoder().decode(r.slice(8,24)).replace(/\0.*$/s,'')};
   }
-  async setCab(s,cab) { if(!Number.isInteger(cab) || cab<0 || cab>63)return false;const r=await this.ask([0x7e,0x1a,s,cab]);const ok=!!(r && r[2]);if(ok)(this.cabSeen ??= {})[s]=cab;return ok; }
+  /** The IR block: 0 built in, 1.. stored cabinet. A NAM's own cab there: 0 none, 1 built in. */
+  async setCab(s,cab) { if(!Number.isInteger(cab) || cab<0 || cab>63)return false;let r=await this.ask([0x7e,0x1a,s,cab]);
+    for(let i=0;i<4 && r && !r[2];i++){await new Promise(done=>setTimeout(done,50));r=await this.ask([0x7e,0x1a,s,cab]);}   // refused while another change is still loading
+    const ok=!!(r && r[2]);if(ok)(this.cabSeen ??= {})[s]=cab;return ok; }
   async hasCabControl() { const r=await this.ask([0x7e,0x19,255]);return !!(r && r.length===3 && r[0]===0x7e && r[1]===0x19); }
 }
 
@@ -493,7 +514,9 @@ export class LiveView extends EventTarget {
     row.prepend(svg);
   }
   get attached() { return !!this.live; }
-  async attach(ask) {
+  /** native: the pedal runs the 48 kHz firmware with native NAM (store.js NATIVE_STORAGE). */
+  async attach(ask, { native = false } = {}) {
+    if (await useCatalog(native)) this.ui.effects?.();
     this.live = new LiveChain(ask); this.pending = new Map(); this.paramWork = null; this.controlDrag = null; this.misses = 0; this.vals = {}; this.clearHistory(); if (wholeCatalog(await loadCatalog())) this.ui.effects?.();
     // Loading a preset replaces the whole chain: what was edited before cannot be undone onto it.
     const load = this.live.loadPreset.bind(this.live), live = this.live;
@@ -560,6 +583,7 @@ export class LiveView extends EventTarget {
       if (this.live !== live || (this.paused && !this.owned)) return;      // paused (not by the caller) or detached mid-way: stop asking the pedal
       if (!catalog.effects[c.types[s]]) { delete this.vals[s]; continue; }
       let d = null; try { d = await live.slot(s); } catch { d = null; }
+      if (d && d.type === NAM && isNative()) try { await live.cab(s); } catch { /* the last one seen stays */ }   // faceEff
       if (d) { seen.push([s, d]); fitSwitch(catalog, d.type, d.values.length); if (useOldPairs(catalog, oldPair(d.type, d.values.length))) this.ui.effects?.(); }   // an earlier Frost: its own GAIN, HPF, LPF and BOOST
     }
     if (this.live !== live || (detect && (seq !== (this.edits || 0) || this.busy || this.pending.size || this.controlDrag || this.paused))) return;
@@ -574,11 +598,15 @@ export class LiveView extends EventTarget {
     this.syncCaps();   // an owner's QUALITY read from the pedal moves a tail delay's cap
     this.emitHistory();   // the edit tools follow the values read (All BASS / All GTR)
   }
+  /** A 48 kHz NAM that still has a cab of its own (cabSeen: the last answer). */
+  ownCab(s) { return isNative() && this.chainState?.types?.[s] === NAM && this.live?.cabSeen?.[s] > 0; }
+  /** The effect in block s as its pedal is drawn: with the cab's controls when a NAM has a cab of its own. */
+  faceEff(s) { const eff = catalog.effects[this.chainState?.types?.[s]]; return eff && this.ownCab(s) ? { ...eff, ownCab: true } : eff; }
   /** The controls laid over a pedal's art: knobs on the recessed panel (labels under them), two-way switches under it.
    *  Positions are in pedal units; css (rig.css) turns a unit into 1cqw of the block. */
   pedalKit(s, eff, values, editable) {
     if (isColor()) return this.colorKit(s, eff, values, editable);
-    const lay = pedalLayout(eff), kit = el('div', 'pedalkit'), nam = isNam(eff) && namCells(), cells = nam ? nam.knobs : knobCells(lay.knobs.length), cols = lay.knobs.length <= 3 ? lay.knobs.length : lay.knobs.length === 4 ? 2 : 3;
+    const lay = pedalLayout(eff), kit = el('div', 'pedalkit'), nam = isNam(eff) && namCells(eff), cells = nam ? nam.knobs : knobCells(lay.knobs.length), cols = lay.knobs.length <= 3 ? lay.knobs.length : lay.knobs.length === 4 ? 2 : 3;
     const place = (f, x, y, k) => { f.style.setProperty('--x', x); f.style.setProperty('--y', y); if (k) f.style.setProperty('--k', k); const inp = f.querySelector?.('input,select'), sw = f.querySelector?.('.pswitch'); if (inp) inp.disabled = !editable; if (sw) sw.disabled = !editable; kit.append(f); };
     // The cabinet: the IR (CAB) selector on top of its panel and its knobs under it, the two centred together in the panel.
     // The NAM capture: the model selector on top, GAIN / LEVEL / QUALITY in row 1, BASS / MIDDLE / TREBLE in row 2 (gear.js namCells).
@@ -587,6 +615,7 @@ export class LiveView extends EventTarget {
     lay.knobs.forEach((pi, j) => {
       const p = eff.params[pi], f = this.field(s, pi, p, values[pi] ?? p.initial, true), lab = f.querySelector?.('.knoblabel');
       if (lab) lab.textContent = p.name.replace(/\s+/g, '').slice(0, cols > 2 ? 6 : 8);
+      if (isCabKnob(eff, pi)) f.classList.add('cabknob');
       place(f, cells[j].x, cells[j].y, cells[j].k);
     });
     if (cab || nam) {   // placed by hand: place() would enable the select before the pedal has said which CAB is loaded
@@ -594,6 +623,11 @@ export class LiveView extends EventTarget {
       pick.style.setProperty('--x', PANEL.x + PANEL.w / 2); pick.style.setProperty('--y', PICK.y.toFixed(2));
       pick.style.setProperty('--pw', PANEL.w - 2 * PICK.margin); pick.style.setProperty('--ph', PICK.h);
       kit.append(pick);
+      if (nam?.cab) {
+        const own = this.cabPick(s, editable);
+        for (const [k, v] of [['--x', PANEL.x + PANEL.w / 2], ['--y', nam.cab.y], ['--pw', PANEL.w - 2 * PICK.margin], ['--ph', PICK.h]]) own.style.setProperty(k, v);
+        kit.append(own);
+      }
     }
     const xs = sliderCells(lay.sliders.length);
     lay.sliders.forEach((pi, j) => { const p = eff.params[pi]; const g = sliderGeom(), f = this.sliderField(s, pi, p, values[pi] ?? p.initial); f.style.setProperty('--sh', g.h); place(f, xs[j], g.top); });
@@ -611,6 +645,7 @@ export class LiveView extends EventTarget {
       if (lab) lab.textContent = knobLabel(p);
       if (kn) kn.innerHTML = colorKnobHtml();
       if (c.up !== undefined) f.classList.add(c.up ? 'label-up' : 'label-down');
+      if (isCabKnob(eff, pi)) f.classList.add('cabknob');
       place(f, c.x, c.y - c.k / 2, c.k);
       if (pi === lay.display && F.display) {   // the tap tempo control (delay time, modulation rate) on the pedal's display follows its knob
         const box = el('div', 'colordisplay'), inp = f.querySelector?.('input'), out = f.querySelector?.('output'), show = () => { const cap = inp && this.timeCap(s, pi, Number(inp.value)); box.innerHTML = displaySvg(cap ? cap.ms : inp?.value ?? p.initial, p); box.title = cap ? cap.why : ''; };   // a tail delay past its room: the time it plays
@@ -621,10 +656,14 @@ export class LiveView extends EventTarget {
     });
     if (lay.model && F.display) {   // the NAM capture: its model list opens from the screen at the top
       const D = F.display, box = el('div', 'colordisplay nampick'), face = el('div', 'namface'), sel = this.modelSelect(s, values[0] ?? eff.params[0].initial, false);
-      const show = () => { const i = Number(sel.value), m = this.ui.models?.() || {}; face.innerHTML = modelSvg(i, m[i]?.label || (i === 0 ? 'Built-in default' : 'Empty'), D.w, D.h); sel.title = sel.options[sel.selectedIndex]?.text || ''; };
+      const show = () => { const i = Number(sel.value), m = this.ui.models?.() || {}; face.innerHTML = modelSvg(i, m[i]?.label || (i === 0 ? (isNative() ? 'No capture' : 'Built-in default') : isNative() && this.ui.filesUnknown?.() ? 'Stored' : 'Empty'), D.w, D.h); sel.title = sel.options[sel.selectedIndex]?.text || ''; };
       sel.addEventListener('sync', show); sel.addEventListener('change', show); sel.disabled = !editable;
       box.style.left = `${D.x * u}cqw`; box.style.top = `${D.y * u}cqw`; box.style.width = `${D.w * u}cqw`; box.style.height = `${D.h * u}cqw`;
       box.append(face, sel); kit.append(box); show();
+      if (F.cab) {   // the 48 kHz firmware: the NAM block's own cab, on the second screen
+        const C = F.cab, pick = this.cabScreen(s, editable, C.w, C.h);
+        pick.style.width = `${C.w * u}cqw`; pick.style.height = `${C.h * u}cqw`; place(pick, C.x + C.w / 2, C.y);
+      }
     }
     if (lay.pick >= 0 && F.display) {   // a long list of named choices (CLEARCOAT's rooms): the list opens from the screen, like the cabinet's IR
       const pi = lay.pick, p = eff.params[pi], D = F.display, box = el('div', 'colordisplay nampick'), face = el('div', 'namface'), sel = el('select');
@@ -688,12 +727,16 @@ export class LiveView extends EventTarget {
       place(f, CK[i].x, CK[i].y, CK[i].k);
     });
     // the IR list over the screen: the screen shows the chosen IR like the NAM capture's model (number small, name big)
-    const pick = this.cabPick(s, editable), sel = pick.querySelector?.('select'), face = el('div', 'namface'), SW = spots.w - 2 * SCREEN.cab;
-    const show = () => { const t = sel?.options?.[sel.selectedIndex]?.text || '', m = /^(\d+)\s*·\s*(.*)$/.exec(t); face.innerHTML = modelSvg(m ? Number(m[1]) : 0, m ? m[2] : t.replace('…', '').trim(), SW, 9.4); };
+    place(this.cabScreen(s, editable, spots.w - 2 * SCREEN.cab, SCREEN.h), CP.x, CP.y);
+    return kit;
+  }
+  /** The cabinet list over a screen of w x h mm that shows the chosen one, like the NAM capture's model screen. */
+  cabScreen(s, editable, w, h) {
+    const pick = this.cabPick(s, editable), sel = pick.querySelector?.('select'), face = el('div', 'namface');
+    const show = () => { const t = sel?.options?.[sel.selectedIndex]?.text || '', m = /^(\d+)\s*·\s*(.*)$/.exec(t); face.innerHTML = modelSvg(m ? Number(m[1]) : t === 'No cab' ? -1 : 0, m ? m[2] : t.replace('…', '').trim(), w, h); };
     if (sel) { sel.addEventListener('change', () => setTimeout(show)); sel.addEventListener('cabfill', show); }
     pick.classList.add('facepick'); pick.prepend(face); show();
-    place(pick, CP.x, CP.y);
-    return kit;
+    return pick;
   }
   /** The NAM model selector on the capture pedal (legacy drawn-gear layout): the cabinet's screen style, on top of the panel. It is
    *  the same list as the strip's and the Color screen's (modelSelect), so queue() and the poll's 'sync' keep it equal to the pedal. */
@@ -710,15 +753,17 @@ export class LiveView extends EventTarget {
     const pick = el('div', 'field cabpick'), sel = el('select'); sel.disabled = true; sel.setAttribute('aria-label', 'Cabinet IR (CAB)');
     sel.add(new Option('CAB …', '')); pick.append(sel);
     this.cabFace ??= {};
+    const nam = this.chainState?.types?.[s] === NAM; if (nam) sel.setAttribute('aria-label', 'Cab after the NAM capture');
     this.live?.cab(s).then(cab => {
       if (sel.isConnected === false) return;   // the board was drawn again meanwhile
-      if (!cab) { sel.options[0].text = 'CAB: needs IR firmware'; sel.dispatchEvent(new Event('cabfill')); return; }
+      if (!cab) { sel.options[0].text = nam ? 'CAB: set on the pedal' : 'CAB: needs IR firmware'; sel.title = this.noCabText(); sel.dispatchEvent(new Event('cabfill')); return; }
       const fill = c => {
-        const names = this.ui.cabs?.() || {}, irSlots = this.irSlots || this.live?.irSlots || 63, keep = sel.value;
-        sel.textContent = ''; sel.add(new Option('00 · Built in', 0));
-        for (let i = 1; i <= irSlots; i++) { const n = names[i - 1]?.label || (c.number === i && c.exists ? c.name : ''); if (n || c.number === i) sel.add(new Option(`${String(i).padStart(2, '0')} · ${n || 'Empty'}`, i)); }
-        if (this.ui.addFile) sel.add(new Option('Add a cabinet…', 'add'));
-        sel.value = c.number; sel.dataset.now = c.number; sel.disabled = !editable; sel.title = `CAB ${String(c.number).padStart(2, '0')}${c.exists ? ` · ${c.name}` : ''}`;
+        const keep = sel.value;
+        sel.textContent = '';
+        for (const [i, text, own] of this.cabChoices(s, c)) if (own || i === 0 || (nam && i === 1) || c.number === i) sel.add(new Option(own || !/Empty/.test(text) ? text : `${text.slice(0, 5)}Empty`, i));
+        if (this.ui.addFile && !nam) sel.add(new Option('Add a cabinet…', 'add'));
+        if (nam) pick.parentNode?.querySelectorAll?.('.cabknob').forEach(f => { const none = c.number === 0, inp = f.querySelector?.('input'); f.classList.toggle('nocab', none); if (inp) inp.disabled = none || !editable; f.title = none ? 'Choose a cab to use this control.' : ''; });
+        sel.value = c.number; sel.dataset.now = c.number; sel.disabled = !editable; sel.title = nam ? `Cab after the capture: ${sel.options[sel.selectedIndex]?.text || ''}` : `CAB ${String(c.number).padStart(2, '0')}${c.exists ? ` · ${c.name}` : ''}`;
         if (keep !== '' && keep !== String(c.number)) sel.blur?.();
         sel.dispatchEvent(new Event('cabfill'));   // the Color cabinet's screen shows the IR picked
       };
@@ -735,8 +780,9 @@ export class LiveView extends EventTarget {
   async syncCabs(c) {
     for (const [k, fill] of Object.entries(this.cabFace || {})) {
       const s = Number(k);
-      if (c.types?.[s] !== 3 || this.busy || this.paused || this.pending.size) continue;
+      if (!hasCab(c.types?.[s]) || this.busy || this.paused || this.pending.size) continue;
       let cab = null; try { cab = await this.live?.cab(s); } catch { cab = null; }
+      if (cab && c.types[s] === NAM && !cab.number) { delete this.cabFace[s]; this.redraw(); continue; }   // its own cab is gone
       if (cab && !this.busy && !this.paused && !document.activeElement?.closest?.('.cabpick')) try { fill(cab); } catch { /* a board drawn again since */ }
     }
   }
@@ -758,7 +804,7 @@ export class LiveView extends EventTarget {
   async openMore(b, s) {
     const same = this.moreSlot === s && b.querySelector('.morepop');
     this.closeMore(); if (same) return;
-    const c = this.chainState, type = c?.types[s], eff = catalog?.effects[type]; if (!eff) return;
+    const c = this.chainState, type = c?.types[s], eff = catalog && this.faceEff(s); if (!eff) return;
     const d = this.vals?.[s] ?? await this.live.slot(s), values = d?.values || [], inStrip = s === this.stripSlot();   // no skin shows the strip now (stripOn)
     const rest = pedalLayout(eff).rest, idx = inStrip ? [] : rest;   // the strip already has every control of its block
     const pop = el('div', 'morepop'); pop.setAttribute('role', 'group'); pop.setAttribute('aria-label', `More controls: ${eff.name}`);
@@ -767,7 +813,7 @@ export class LiveView extends EventTarget {
     const body = el('fieldset', 'morebody'); body.disabled = !c.editable;
     // The NAM model selector is on the capture pedal itself (pedalKit, namPick) in every skin, so it is not repeated here.
     // legacy drawn-gear layout: the CAB selector is on the cabinet pedal itself (pedalKit), so it is not repeated here.
-    if (type === 3 && !inStrip && isColor()) { const cab = await this.live.cab(s); body.append(cab ? this.cabField(s, cab) : el('p', 'noparams', 'Cabinet selection requires the IR-control firmware update.')); }
+    if ((type === IR || this.ownCab(s)) && !inStrip && isColor()) { const cab = await this.live.cab(s); body.append(cab ? this.cabField(s, cab) : el('p', 'noparams', this.noCabText())); }
     const knobs = el('div', 'moreknobs');
     for (const i of idx) knobs.append(this.field(s, i, eff.params[i], values[i] ?? eff.params[i].initial));
     if (knobs.children.length) body.append(knobs);
@@ -833,7 +879,7 @@ export class LiveView extends EventTarget {
     if (this.ui.tuner?.shown) this.strip.append(this.ui.tuner.element());   // before the chain; not one of its blocks
     shown.forEach(s => {
       const pos = workbench() ? shown.indexOf(s) : c.order.indexOf(s);
-      const type = c.types[s], eff = catalog.effects[type], empty = !eff, on = !!c.enabled[s], kind = gearKind(type, eff), join = joinsSplit(c.types, c.order, s);
+      const type = c.types[s], eff = this.faceEff(s), empty = !eff, on = !!c.enabled[s], kind = gearKind(type, eff), join = joinsSplit(c.types, c.order, s);
       const shownName = join ? JOIN_NAME : eff ? niceName(eff.name) : '';
       // A group, not a button: it holds the switch, the model name and the knobs, which are buttons and inputs themselves.
       const b = el('div', 'block' + (empty ? ' empty' : on ? '' : ' off') + (empty && workbench() ? ' tail' : '') + (s === this.selected ? ' active' : ''));
@@ -897,7 +943,7 @@ export class LiveView extends EventTarget {
           b.style.setProperty('--pp-dot', SCREEN_COLORS[cat]);
           model.replaceChildren(el('span', 'block-dot'), el('span', 'block-fam', code));
           if (catalog.dsp) { const dsp = el('span', 'block-dsp'); dsp.append(el('span', 'block-dspn'), el('span', 'block-dspu', ' DSP')); model.append(dsp); }
-          model.title = `${join ? `${niceName(eff.name)}, joins the SPLIT's two paths` : niceName(eff.name)} (${fam.toLowerCase()})${catalog.dsp ? `, ${costText(catalog, eff)}` : ''} - change the effect (M)`; model.setAttribute('aria-label', `${eff.name}, ${fam.toLowerCase()}: choose another effect`);
+          model.title = `${join ? `${niceName(eff.name)}, joins the SPLIT's two paths` : niceName(eff.name)} (${fam.toLowerCase()})${catalog.dsp ? `, ${costText(catalog, eff)}` : ''}${eff.offDsp ? `. ${offDspText}` : ''} - change the effect (M)`; model.setAttribute('aria-label', `${eff.name}, ${fam.toLowerCase()}: choose another effect`);
           this.paintDsp(b, s);
           // what the tag has room for, the fullest first: the cost with "DSP" and CTRL on the switch, without CTRL, the bare
           // percent, that without the dot, no cost, and then the code without the dot
@@ -996,8 +1042,9 @@ export class LiveView extends EventTarget {
     if (this.busy || this.paused || this.pending.size || !this.chainState?.editable) { this.ui.refused?.('The pedal is busy; try again in a moment.'); return false; }
     const c = this.chainState, filled = this.filledOrder(c), free = c.order.filter(s => !filled.includes(s));
     if (!free.length) { this.ui.refused?.(`All ${c.order.length} blocks are in use. Drop the effect onto a block to replace it, or remove one first.`); return false; }
-    const s = free[0], was = [...c.order], to = [...filled];
+    const s = free[0], was = [...c.order]; let to = [...filled];
     to.splice(Math.max(0, Math.min(filled.length, k)), 0, s); to.push(...free.slice(1));
+    to = pairOrder(catalog, c.types.map((u, i) => (i === s ? t : u)), to);
     this.selected = s;
     let placed = true;
     const ok = await this.act(async () => {
@@ -1020,7 +1067,9 @@ export class LiveView extends EventTarget {
   }
   /** Move block `slot` one place earlier (-1) or later (+1) among the blocks shown: past the neighbouring effect, not a hidden empty block. */
   nudge(slot, dir) {
-    const c = this.chainState, list = workbench() ? this.filledOrder(c) : c.order, i = list.indexOf(slot), n = list[i + dir];
+    const c = this.chainState, list = workbench() ? this.filledOrder(c) : c.order, i = list.indexOf(slot);
+    const pair = isNative() && dir > 0 && c.types[slot] === NAM && c.types[list[i + 1]] === IR;   // the IR block goes along: past the effect after it
+    const n = list[i + (pair ? 2 : dir)];
     if (i < 0 || n == null) return;
     return this.moveTo(slot, c.order.indexOf(n));
   }
@@ -1059,7 +1108,9 @@ export class LiveView extends EventTarget {
   }
   /** Send a new block order (moving `slot`, which becomes selected) and remember it for undo. */
   sendOrder(slot, order) {
-    const was = this.chainState.order;
+    const was = this.chainState.order, asked = order.join();
+    order = pairOrder(catalog, this.chainState.types, order);
+    if (order.join() !== asked && (this.chainState.types[slot] !== NAM || order.join() === was.join())) this.ui.refused?.('The IR block stays right after the NAM, so they play in one pass.', '');
     if (order.join() === was.join()) return;
     this.selected = slot;
     const done = this.act(() => this.live.setOrder(order), 'order', true);
@@ -1261,7 +1312,7 @@ export class LiveView extends EventTarget {
       const art=el('span','fx-mini');art.setAttribute('aria-hidden','true');art.innerHTML=gearSvg(t,e,catalog.colors[e.category],true);
       const info=el('span','fx-info');info.append(el('strong','',niceName(e.name)),el('small','',catalog.categories[e.category]));
       const cost=costText(catalog,e),no=refusal(catalog,c.types,this.vals,s,t),why=no&&this.refusalText(no,t,room,s);
-      if(cost){const load=el('span','fx-load',no?.kind==='shared'||no?.kind==='tail'?`Shares with ${catalog.effects[no.with].short}`:no?.kind==='memory'?'No memory left':cost);if(no)load.classList.add('tight');info.append(load);}
+      if(cost){const load=el('span','fx-load',no?.kind==='onecab'?`One ${catalog.effects[no.with].short} block`:no?.kind==='shared'||no?.kind==='tail'?`Shares with ${catalog.effects[no.with].short}`:no?.kind==='memory'?'No memory left':cost);if(no)load.classList.add('tight');else if(e.offDsp)load.title=offDspText;info.append(load);}
       if(no)b.classList.add('wontfit');
       const star=el('button','fx-star',isFav?'★':'☆');star.type='button';star.setAttribute('aria-pressed',isFav);
       star.setAttribute('aria-label',`${isFav?'Remove':'Add'} ${niceName(e.name)} ${isFav?'from':'to'} favorites`);
@@ -1324,6 +1375,7 @@ export class LiveView extends EventTarget {
       const owner=catalog.effects[filler]?.tailDelay?types.find((u,i)=>i!==skip && catalog.effects[u]?.tailOwner):undefined;
       if(owner!==undefined)return `ANT DELAY and ${name(filler)} would both play in the free end of the delay memory beside ${name(owner)}, and it holds only one of them. Replace ${other} to use it.`;
       return `ANT DELAY uses the free end of the delay memory, and ${name(filler)} needs all of it. ANT DELAY works beside SHIMMER, FREEZE, REVERSE, LOFI, DUCKVERB or PITCHDLY. Replace ${other} to use it.`;}
+    if(no.kind==='onecab')return `This firmware plays one ${t===NAM?'NAM capture':'cabinet'} at a time, and the chain already has its ${catalog.effects[t].short} block.`;
     if(no.kind==='memory')return 'It does not fit in the effect memory beside the rest of this chain. Replace one of the larger effects first.';
     return `Probably too heavy for this chain: the pedal needs ≈${percent(catalog,addCost(t,catalog.effects[t]))}% DSP free to add it, and ≈${room.left}% is left.`;
   }
@@ -1426,19 +1478,20 @@ export class LiveView extends EventTarget {
     this.inspector.append(head, box);
     // Left: the amp's input jack, or what picks a model (NAM capture, cabinet). Middle: the knobs. Right: name, category and the switch.
     const left = el('div', 'stripleft');
+    let cabNow = null;
     if (!eff) left.append(el('span', 'typeinfo', 'Choose an effect to fill this block. A new block starts switched off.'));
     else if (kind === 'amp') { const jack = el('div', 'stripinput'); jack.innerHTML = '<svg viewBox="0 0 40 40" aria-hidden="true" focusable="false"><circle cx="20" cy="20" r="15" fill="#0c0c0e" stroke="#ffffff30" stroke-width="2"/><circle cx="20" cy="20" r="10" fill="#d9dce0"/><circle cx="20" cy="20" r="5.5" fill="#0c0c0e"/></svg>'; jack.append(el('span', 'inputlabel', 'Input')); left.append(jack); }
-    if (eff && d.type === 3) {
-      const cab = await this.live.cab(s); if (s !== this.stripSlot()) return;
-      left.appendChild(cab ? this.cabField(s, cab) : el('p', 'noparams', 'Cabinet selection requires the IR-control firmware update.'));
-    }
     if (eff && d.type === 33) left.appendChild(this.modelField(s, d.values[0] ?? eff.params[0].initial));
+    if (eff && hasCab(d.type)) {
+      const cab = cabNow = await this.live.cab(s); if (s !== this.stripSlot()) return;
+      if (d.type === IR || cab?.number) left.appendChild(cab ? this.cabField(s, cab) : el('p', 'noparams', this.noCabText()));
+    }
     box.append(left);
     if (eff) {
       if (!eff.params.length) box.appendChild(el('p', 'noparams', 'This effect has no settings.'));
       const knobs = el('div', 'knobrow'); knobs.title = 'Drag a knob up or down or scroll on it (Shift: fine), double-click for the default, or use the arrow keys.';
-      eff.params.forEach((p, i) => { if (d.type !== 33 || i !== 0) knobs.appendChild(this.field(s, i, p, d.values[i] ?? p.initial)); });
-      knobs.style.setProperty('--n', Math.max(1, knobs.children.length));
+      eff.params.forEach((p, i) => { if (d.type === 33 && i === 0) return; const f = this.field(s, i, p, d.values[i] ?? p.initial); if (isCabKnob(eff, i)) f.classList.add('cabknob'); knobs.appendChild(f); });
+      knobs.style.setProperty('--n', Math.max(1, knobs.children.length)); this.showCabKnobs(s, cabNow, knobs);
       if (eff.params.length) box.appendChild(knobs); else box.appendChild(el('span', 'knobrow'));
       const right = el('div', 'stripright'), pw = el('div', 'stripsw');
       this.switchText = el('span', 'switchcap', d.enabled ? 'ON' : 'OFF');
@@ -1484,21 +1537,23 @@ export class LiveView extends EventTarget {
     const box = el('fieldset', 'pedalface workbench-controls' + (d.enabled ? '' : ' bypassed')); box.disabled = !c.editable;
     box.setAttribute('aria-label', eff ? `${eff.name} controls` : 'Empty slot');
     if (eff) {
+      let cabNow = null;
       if (d.type === 33) box.append(this.modelField(s, d.values[0] ?? eff.params[0].initial));
-      if (d.type === 3) {
-        const cab = await this.live.cab(s);
+      if (hasCab(d.type)) {
+        const cab = cabNow = await this.live.cab(s);
         if (!workbench() || s !== this.selected) return;
-        box.append(cab ? this.cabField(s, cab) : el('p', 'noparams', 'Cabinet selection requires the IR-control firmware update.'));
+        if (d.type === IR || cab?.number) box.append(cab ? this.cabField(s, cab) : el('p', 'noparams', this.noCabText()));
       }
       const knobs = el('div', 'knobrow');
       let qualityControl = null;
       eff.params.forEach((p, i) => {
         if (d.type === 33 && i === 0) return;
         const control = this.field(s, i, p, d.values[i] ?? p.initial);
+        if (isCabKnob(eff, i)) { if (!isCabKnob(eff, i - 1)) knobs.append(el('span', 'cabbreak')); control.classList.add('cabknob'); }   // the cab's knobs on their own row, beside CAB
         if (p.name === 'QUALITY' && p.labels?.length === 2) { box.dataset.quality = 'true'; qualityControl = control; }
         else knobs.append(control);
       });
-      knobs.style.setProperty('--n', Math.max(1, knobs.children.length));
+      knobs.style.setProperty('--n', Math.max(1, knobs.children.length)); this.showCabKnobs(s, cabNow, knobs);
       box.append(knobs);
       if (qualityControl) box.append(qualityControl);
       if (!eff.params.length) box.append(el('p', 'noparams', 'This effect has no settings.'));
@@ -1560,16 +1615,17 @@ export class LiveView extends EventTarget {
     row.append(el('span','inputlabel','MODEL'),sel);
     return row;
   }
-  /** The NAM model list: "00 · Built-in default", the 63 model places and "Add a model…"; a pick is sent to the pedal. */
+  /** The NAM model list: "00 · Built-in default", the model places and "Add a model…"; a pick is sent to the pedal. */
   modelSelect(s,value,withId=true) {
     const sel=el('select');
     if(withId)sel.id=`p-${s}-0`;sel.dataset.p=0;
     sel.setAttribute('aria-label','MODEL');
-    for(let i=0;i<=63;i++)sel.add(new Option('',i));
-    if(this.ui.addFile)sel.add(new Option('Add a model…','add'));
+    const most=catalog.effects[NAM].params[0].max;   // 63 models, or the 48 kHz firmware's 55 captures
+    for(let i=0;i<=most;i++)sel.add(new Option('',i));
+    if(this.ui.addFile)sel.add(new Option(isNative()?'Add a capture…':'Add a model…','add'));
     const show=()=>{
       const models=this.ui.models?.() || {}, options=sel.options || sel.children;
-      for(let i=0;i<=63;i++){options[i].text=`${String(i).padStart(2,'0')} · ${models[i]?.label || (i===0?'Built-in default':'Empty — default fallback')}`;keepName(options[i],!!models[i]?.label);}
+      for(let i=0;i<=most;i++){options[i].text=`${two(i)} · ${models[i]?.label || (i===0?(isNative()?'No capture':'Built-in default'):isNative()?this.noName():'Empty — default fallback')}`;keepName(options[i],!!models[i]?.label);}
     };
     show();sel.value=value;
     sel.addEventListener('sync',()=>{value=Number(sel.value);show();});
@@ -1579,20 +1635,35 @@ export class LiveView extends EventTarget {
     });
     return sel;
   }
+  /** What a number without a known file says: empty, or unknown on a 48 kHz build that cannot list its files. */
+  noName() { return this.ui.filesUnknown?.() ? 'Stored capture (name not readable)' : 'Empty — no capture'; }
+  noCabText() { return isNative() ? 'Choosing the cab here needs a newer build of the 48 kHz firmware. Choose it on the pedal.' : 'Cabinet selection requires the IR-control firmware update.'; }
+  /** The cabinets block s can play, as [value, text, whether the user named it]; c = the pedal's answer (LiveChain.cab). */
+  cabChoices(s, c) {
+    if (this.chainState?.types?.[s] !== NAM) {
+      const names = this.ui.cabs?.() || {}, n = this.irSlots || this.live?.irSlots || 63;
+      return [[0, '00 · Built in', false], ...Array.from({ length: n }, (_, k) => { const name = names[k]?.label || (c.number === k + 1 && c.exists ? c.name : ''); return [k + 1, `${two(k + 1)} · ${name || 'Empty — built-in fallback'}`, !!name]; })];
+    }
+    return [[0, 'No cab', false], [1, '00 · Built-in cab', false]];
+  }
+  /** The strip's CAB VOL, LOW CUT and HIGH CUT of a NAM: only there while it has a cab of its own. */
+  showCabKnobs(s,cab,row=this.inspector?.querySelector?.('.knobrow')) {
+    if(this.chainState?.types?.[s]!==NAM || !row)return;
+    let n=0;for(const f of row.children){const gap=!!f.classList?.contains('cabbreak');f.hidden=(gap || !!f.classList?.contains('cabknob')) && !cab?.number;if(!f.hidden && !gap)n++;}
+    row.style.setProperty('--n',Math.max(1,n));
+  }
   cabField(s,cab) {
     const row=el('label','picker'), sel=el('select'), status=el('p','noparams');
     row.append(el('span','inputlabel','CAB'),sel,status);sel.dataset.cab='1';
     sel.setAttribute('aria-label','CAB');
-    sel.add(new Option('00 · Built in',0));const cabs=this.ui.cabs?.() || {};
-    const irSlots=this.irSlots || 63;
-    for(let i=1;i<=irSlots;i++)sel.add(keepName(new Option(`${String(i).padStart(2,'0')} · ${cabs[i-1]?.label || (cab.number===i && cab.exists?cab.name:'Empty — built-in fallback')}`,i),!!(cabs[i-1]?.label || (cab.number===i && cab.exists))));
-    if(this.ui.addFile)sel.add(new Option('Add a cabinet…','add'));
+    for(const [i,text,own] of this.cabChoices(s,cab))sel.add(keepName(new Option(text,i),own));
+    if(this.ui.addFile && this.chainState?.types?.[s]!==NAM)sel.add(new Option('Add a cabinet…','add'));
     const show=c=>{
-      const latest=this.ui.cabs?.() || {}, options=sel.options || sel.children;
-      for(let i=1;i<=irSlots;i++){options[i].text=`${String(i).padStart(2,'0')} · ${latest[i-1]?.label || (c.number===i && c.exists?c.name:'Empty — built-in fallback')}`;keepName(options[i],!!(latest[i-1]?.label || (c.number===i && c.exists)));}
+      const options=sel.options || sel.children;
+      for(const [i,text,own] of this.cabChoices(s,c)){options[i].text=text;keepName(options[i],own);}
       cab=c;sel.value=c.number;status.textContent=c.override?'Cabinet bypassed: CAB OVERRIDE is on in pedal settings.':c.busy?'Loading cabinet…':c.error?'Cabinet unavailable — using built in.':!c.exists?'Empty cabinet slot — using built in.':'Cabinet choice is saved with the preset.';
     };
-    show(cab);this.cabSync=show;
+    show(cab);this.cabSync=c=>{show(c);this.showCabKnobs(s,c);};
     sel.onchange=()=>{
       if(sel.value==='add'){sel.value=cab.number;this.ui.addFile('cabs',s);return;}
       return this.act(()=>this.live.setCab(s,Number(sel.value)),'cabinet',true);
@@ -1742,7 +1813,7 @@ export class LiveView extends EventTarget {
     if (!d || s !== this.stripSlot() || this.busy || this.pending.size || this.paused || this.controlDrag) return;
     if (d.type !== this.inspType) { await this.renderInspector(); return; }
     this.paintStrip(d.enabled);
-    if(d.type===3){const cab=await this.live.cab(s);if(cab && s===this.stripSlot() && !this.busy && document.activeElement!==this.inspector.querySelector('[data-cab]'))this.cabSync?.(cab);}
+    if(hasCab(d.type)){const cab=await this.live.cab(s);if(cab && s===this.stripSlot() && !this.busy && document.activeElement!==this.inspector.querySelector('[data-cab]'))this.cabSync?.(cab);}
     d.values.forEach((v, p) => {
       const inp = this.inspector.querySelector(`[data-p="${p}"]`);
       if (inp && document.activeElement !== inp) {
@@ -1789,7 +1860,7 @@ export class LiveView extends EventTarget {
     this.lastParamAt = Date.now();
     const d = this.vals?.[s];
     if (d) { const was = d.values[p]; if (record && was !== undefined && was !== v) this.record({ kind: 'param', s, p, from: was, to: v }); d.values[p] = v; }
-    if (catalog?.effects[d?.type]?.loadBy?.param === p) this.paintDsp(this.strip.querySelector?.(`[data-slot="${s}"]`), s);
+    if (catalog?.effects[d?.type]?.loadBy?.param === p || catalog?.effects[d?.type]?.flat?.some(f => f[0] === p)) this.paintDsp(this.strip.querySelector?.(`[data-slot="${s}"]`), s);
     if (catalog?.effects[d?.type]?.room === 2) this.syncCaps();   // a ring owner's QUALITY or TAPE's moves a tail delay's cap
     this.mirror(s, p, v);
     this.pending.set(`${s}:${p}`, v);

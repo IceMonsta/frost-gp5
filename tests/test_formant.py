@@ -53,7 +53,7 @@ class FormantTests(Momentary,unittest.TestCase):
         self.assertEqual(render(1.),render(0.))
     def peaks(self,vowel,shift=0.):
         """The three loudest resonances of a buzz (a 100 Hz pulse train) through one vowel held still."""
-        n=FS//2;x=[.3 if i%441==0 else 0. for i in range(n)]
+        n=FS//2;x=[.3 if i%480==0 else 0. for i in range(n)]
         y=self.held(x,{VOWEL:vowel,TARGET:vowel,RES:100.,SHIFT:shift,MODE:MORPH},())[n//4:]
         amp={f:tone(y,f) for f in range(200,4001,100)}
         tops=[f for f in amp if amp[f]>=amp.get(f-100,0) and amp[f]>=amp.get(f+100,0)]
@@ -82,7 +82,7 @@ class FormantTests(Momentary,unittest.TestCase):
         def gain(y,a):return math.sqrt(sum(v*v for v in y)/len(y))/(a/math.sqrt(2))
         self.assertNotAlmostEqual(gain(soft,.02),gain(hard,.4),places=1)
     def test_extremes_stay_finite(self):
-        x=[(.9 if (i//50)%2 else -.9) for i in range(FS)]
+        x=[(.9 if (i//54)%2 else -.9) for i in range(FS)]
         for p in ({RES:100.,SHIFT:12.,VOWEL:50.,TARGET:50.,LEVEL:100.},{RES:100.,SHIFT:-12.,VOWEL:100.,TARGET:0.,GLIDE:10.,MODE:TOUCH,LEVEL:100.}):
             y=self.held(x,p,(FS//4,FS//2))
             # A full-scale square wave at RES 100 and LEVEL 100 (twice unity) peaks near 4.5; FILTRAMP's peaks near 3.8.

@@ -1,14 +1,14 @@
 # Delay
 
-Status: **implemented experimental**, stable type ID **5**. Fixed 44.1 kHz mono, one statically admitted instance per chain. The hardware build stays synthetic-input and hard-muted.
+Status: **implemented experimental**, stable type ID **5**. Fixed 48 kHz mono, one statically admitted instance per chain. The hardware build stays synthetic-input and hard-muted.
 
 | Parameter | Range | Default | Pedal detent |
 | --- | --- | --- | --- |
-| TIME | 1–500 ms | 250 ms | 5 ms |
+| TIME | 1–459 ms | 250 ms | 5 ms |
 | FEEDBACK | 0–0.95 | 0.35 | 0.025 |
 | MIX | 0–1 | 0.3 | 0.025 |
 
-TIME's normalized read distance is `44.1 * time_ms` samples. Two neighboring taps are linearly interpolated before writing `input + feedback * echo` to the ring. Stored feedback is limited to ±16. Output is `(1-mix) * input + mix * echo`; MIX is a linear amplitude crossfade, not equal power. Loop clipping is part of the DSP contract and can distort high input/gain configurations. It does not qualify physical output levels. Parameter targets use the shared chain smoother; fractional values are retained on the wire even when TIME displays rounded integer milliseconds.
+TIME's normalized read distance is `48 * time_ms` samples. Two neighboring taps are linearly interpolated before writing `input + feedback * echo` to the ring. Stored feedback is limited to ±16. Output is `(1-mix) * input + mix * echo`; MIX is a linear amplitude crossfade, not equal power. Loop clipping is part of the DSP contract and can distort high input/gain configurations. It does not qualify physical output levels. Parameter targets use the shared chain smoother; fractional values are retained on the wire even when TIME displays rounded integer milliseconds.
 
 The read head moves by at most 0.25 sample per processed sample after its first initialized distance. Time changes produce pitch sweeps and can take about two seconds across the full range. This is not a dual-tap transition or a promise of inaudible time changes. Linear interpolation changes high-frequency response; no oversampling, analog model, ping-pong, stereo, tempo tap or freeze mode is implemented.
 

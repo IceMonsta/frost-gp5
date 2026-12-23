@@ -16,13 +16,13 @@ static FrostModulation mod[FROST_MOD_WORKSPACES];
 static FrostReverbWorkspace reverb;
 API int factory_setup(const uint8_t *record,const float *ir,unsigned taps)
 {
-    unsigned types[6],i,j;
+    unsigned types[9],i,j;
     frost_chain_init(&chain);frost_chain_bind_delay(&chain,&delay);
     frost_chain_bind_modulation(&chain,mod);frost_chain_bind_reverb(&chain,&reverb);
-    for(i=0;i<6;++i)types[i]=record[32+36*i];
-    if(!frost_chain_configure(&chain,types,6))return 0;
-    for(i=0;i<6;++i){
-        const uint8_t *p=record+32+36*i;
+    for(i=0;i<9;++i)types[i]=record[32+44*i];
+    if(!frost_chain_configure(&chain,types,9))return 0;
+    for(i=0;i<9;++i){
+        const uint8_t *p=record+32+44*i;
         if(types[i]==FROST_EMPTY)continue;
         if(types[i]==FROST_IR && !frost_chain_load_ir(&chain,i,ir,taps))return 0;
         for(j=0;j<p[3];++j){
@@ -47,8 +47,8 @@ API unsigned factory_render(const float *input,float *output,unsigned count)
 API double factory_energy(const float *x,unsigned n)
 {
     unsigned i;double lo=0,hi=0,energy=0;
-    const double a=1.0-exp(-6.283185307179586*80.0/44100.0);
-    const double b=1.0-exp(-6.283185307179586*8000.0/44100.0);
+    const double a=1.0-exp(-6.283185307179586*80.0/48000.0);
+    const double b=1.0-exp(-6.283185307179586*8000.0/48000.0);
     for(i=0;i<n;++i){lo+=a*(x[i]-lo);hi+=b*(x[i]-lo-hi);energy+=hi*hi;}
     return n?energy/n:0;
 }

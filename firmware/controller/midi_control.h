@@ -50,7 +50,7 @@ static int midi_editable(void)
 {
     return boot_load_done && editor_editable(&editor) && !editor.recover &&
         !preset_client.state && !capture_client.state && !ir_file_client.state &&
-        !ir_file_client.recover && !fcm_client.state && !global_client.state &&
+        !ir_file_client.recover && !global_client.state &&
         !(files_host_written && (uint32_t)(gp5_ms()-files_host_write_ms)<FROST_STORE_GUARD_MS);
 }
 /* MIDI addresses positions in the visible chain, not internal slot identities. */
@@ -94,17 +94,18 @@ static void midi_clock(unsigned status)
     }
     midi_clock_last=now;
 }
-static int midi_load(unsigned preset)
+/* An empty place loads as an empty chain. */
+static int midi_go(unsigned preset)
 {
-    if(preset>=FROST_PRESETS || !store_preset(preset))return 0;
+    if(preset>=FROST_PRESETS)return 0;
     midi_preset=preset;return 1; /* one bounded latest-wins recall mailbox */
 }
-/* PC 100/101 and CC 113: the previous/next stored preset, from the one already asked for if a load is pending. */
+/* A Program Change by number: an empty place is ignored. */
+static int midi_load(unsigned preset){return preset<FROST_PRESETS && store_preset(preset) && midi_go(preset);}
+/* Footswitch, PC 100/101 and CC 113: the previous/next place, from the one already asked for if a load is pending. */
 static void midi_step_preset(int direction)
 {
-    unsigned from=midi_preset<FROST_PRESETS?midi_preset:current_preset;
-    unsigned next=preset_step(from,direction);
-    if(next!=255u)(void)midi_load(next);
+    (void)midi_go(preset_beside(midi_preset<FROST_PRESETS?midi_preset:current_preset,direction));
 }
 /* CC 113 (relative preset navigation, after ShimShamSam's PR #67, which used CC 100): 1 = next, 127 = previous
  * (one detent of 7-bit two's complement); other values, a button release of 0 too, are ignored. Some encoders

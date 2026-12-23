@@ -1,6 +1,6 @@
 """Make the website pictures for docs/Website Guide.md (assets/docs/website-*.webp) from the site itself.
 
-The pedal is the controller's own code built for the PC (tools/doc_screens_host.c), filled with made-up models,
+The pedal is the controller's own code built for the PC (tools/doc_screens_host.c), filled with made-up
 cabinets and presets through the website's store code. A small local server serves web/ and answers the site's
 requests from that simulated pedal; headless Chrome (or Edge) opens the site with a stand-in Web MIDI port that sends
 them there, and tools/doc_web_screens.mjs drives each page and saves the pictures. No real pedal is used and no
@@ -25,17 +25,14 @@ import urllib.request
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / 'tools'), str(ROOT / 'tests')]
 from host import build   # noqa: E402
-import fcm_bank as B   # noqa: E402
-from test_fcm import model   # noqa: E402
 from test_ir_files import wav   # noqa: E402
 
-# made-up names only (never a real capture)
-MODELS = ['CLEAN CAPTURE', 'CRUNCH 800', 'LEAD STACK', 'BASS DI']
+# made-up names only (never a real capture): the captures hold no sound; the IR block plays the built-in cab
+CAPTURES = ['CLEAN CAPTURE', 'BRITISH CRUNCH', 'LEAD CHANNEL', 'BASS TUBE DI']
 CABINETS = ['GREENBACK 412', 'OPEN BACK 112', 'V30 212']
 PRESETS = ['GLASSY CLEAN', 'EDGE OF BREAKUP', 'CRUNCH RHYTHM', 'SOLO LEAD']
-# SQUASH COMP, GOLD HORSE, NAM, IR, TAPE ECHO, SPACE REVERB
-CHAIN = [29, 11, 33, 3, 42, 19]
-NAM_SLOT = 2
+# SQUASH COMP, GOLD HORSE, NAM (with its cab), EQ, TAPE ECHO, SPACE REVERB
+CHAIN = [29, 11, 33, 2, 42, 19]
 
 
 def browser_path(given):
@@ -84,19 +81,18 @@ class Pedal:
     def fill(self, work):
         c = self.c
         c.ge_init(); self.settle()
-        for i, name in enumerate(MODELS):
-            path = work / f'model{i}.fcm'; path.write_bytes(B.pack_record(name, model(gain=1.0 + i / 5)))
-            assert self.js(['ampPut', i + 1, str(path)]), name   # MODEL 00 is the built-in amp
         source = work / 'cabinet.wav'; source.write_bytes(wav())
         for i, name in enumerate(CABINETS):
             record = json.loads(subprocess.check_output(['node', str(ROOT / 'tests/js/ir_convert.mjs'), str(source), name], text=True))['record']
             path = work / f'cabinet{i}.fir'; path.write_bytes(bytes.fromhex(record))
             assert self.js(['irPut', i, str(path)]), name    # store IR slot i is CAB i+1 (CAB 00 is built in)
-        for s, t in enumerate(CHAIN):
+        for i, name in enumerate(CAPTURES, 1):
+            self.js(['nativePut', i, name, 4448]); c.ge_plant_native(0, i, name.encode())
+        for s, t in reversed([*enumerate(CHAIN)]):   # last first: the starting chain has an IR block, which cannot sit beside a NAM
             self.host(bytes([0x7e, 0x17, s, t])); self.settle()
         for s in range(len(CHAIN)):
             self.host(bytes([0x7e, 0x16, s, 0 if s == 1 else 1])); self.settle()   # all on but the drive
-        self.host(bytes([0x7e, 0x15, NAM_SLOT, 0, 1, 0])); self.settle()   # the NAM block plays MODEL 01
+        self.host(bytes([0x7e, 0x15, CHAIN.index(33), 0, 1, 0])); self.settle()   # MODEL 01
         for i, name in enumerate(PRESETS):
             for _ in range(50):   # a save waits while the pedal still loads a cabinet
                 if c.ge_flash_save(i):

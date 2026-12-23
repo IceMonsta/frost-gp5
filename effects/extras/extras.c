@@ -21,28 +21,28 @@ FROST_HOT FROST_NOINLINE FROST_OVL(rotary) void frost_rotary_block(void *state,c
     FrostRotary *s=(FrostRotary *)state;unsigned m,pos=s->pos;
     const unsigned bass=frost_bass_on(p[4]);
     const float fast=p[0]>0.5f?1.0f:0.0f,depth=p[1]*0.01f,bal=p[2]*0.01f,level=frost_level(p[3]),gs=bass?frost_onepole(120.0f):0.0f;
-    const float horn_to=0.8f+6.0f*fast,drum_to=0.67f+5.23f*fast,swing=5.0f*depth,horn_am=0.45f*depth,drum_am=0.30f*depth;
+    const float horn_to=0.8f+6.0f*fast,drum_to=0.67f+5.23f*fast,swing=5.44217687f*depth,horn_am=0.45f*depth,drum_am=0.30f*depth;
     float horn_rate=s->horn_rate,drum_rate=s->drum_rate,horn_phase=s->horn_phase,drum_phase=s->drum_phase,split=s->split,tone=s->tone,sub=s->sub;
     float wh=bal*2.0f,wd=(1.0f-bal)*2.0f;
     if(wh>1.0f)wh=1.0f;if(wd>1.0f)wd=1.0f;
     (void)p_start;
     for(m=0;m<n;++m){
         const float xm=x[m];float lo,hi,sh,sd,d,f,a,b;unsigned i,j,k;
-        horn_rate+=(horn_to-horn_rate)*0.0000378f;
-        drum_rate+=(drum_to-drum_rate)*0.0000091f;
+        horn_rate+=(horn_to-horn_rate)*3.472875e-05f;
+        drum_rate+=(drum_to-drum_rate)*8.360625e-06f;
         horn_phase=frost_phase_advance(horn_phase,horn_rate);
         drum_phase=frost_phase_advance(drum_phase,drum_rate);
         sh=frost_sin01_inl(horn_phase);sd=frost_sin01_inl(drum_phase);
-        lo=frost_lp(&split,xm,0.10231837f);                    /* frost_onepole(800) */
+        lo=frost_lp(&split,xm,0.0947930501f);                    /* frost_onepole(800) */
         hi=xm-lo;
         s->line[pos]=hi;
-        d=6.0f+swing*sh;                                        /* 1..11 samples (~0.25 ms swing) */
+        d=6.53061224f+swing*sh;                                        /* 1..11 samples (~0.25 ms swing) */
         i=(unsigned)d;f=d-(float)i;
         j=(pos+FROST_ROTARY_LINE-i)&(FROST_ROTARY_LINE-1u);k=(j+FROST_ROTARY_LINE-1u)&(FROST_ROTARY_LINE-1u);
         a=s->line[j];b=s->line[k];
         pos=(pos+1u)&(FROST_ROTARY_LINE-1u);
         hi=(a+f*(b-a))*(1.0f-horn_am*(0.5f+0.5f*sh));
-        hi=frost_lp(&tone,hi,0.46087434f);                     /* frost_onepole(6000): horn top roll-off */
+        hi=frost_lp(&tone,hi,0.439900846f);                     /* frost_onepole(6000): horn top roll-off */
         if(bass){float up=frost_bass_split(&sub,lo,gs);lo=sub+up*(1.0f-drum_am*(0.5f+0.5f*sd));}
         else lo*=1.0f-drum_am*(0.5f+0.5f*sd);
         out[m]=(wd*lo+wh*hi)*level;
@@ -101,9 +101,9 @@ FROST_HOT FROST_NOINLINE FROST_OVL(harmtrem) void frost_harmtrem_block(void *sta
     for(i=0;i<n;++i){
         const float xi=x[i],lfo=frost_sin01_inl(phase);float lo,hi;
         phase=frost_phase_advance(phase,rate);
-        gl+=(1.0f-dep*(0.5f+0.5f*lfo)-gl)*0.032f;
-        gh+=(1.0f-dep*(0.5f-0.5f*lfo)-gh)*0.032f;
-        lo=frost_lp(&lo2,frost_lp(&lo1,xi,0.08475976f),0.08475976f);   /* frost_onepole(650) twice */
+        gl+=(1.0f-dep*(0.5f+0.5f*lfo)-gl)*0.0294386683f;
+        gh+=(1.0f-dep*(0.5f-0.5f*lfo)-gh)*0.0294386683f;
+        lo=frost_lp(&lo2,frost_lp(&lo1,xi,0.0784130429f),0.0784130429f);   /* frost_onepole(650) twice */
         hi=xi-lo;
         out[i]=(lo*gl+hi*gh)*1.25f*level;
     }
@@ -126,13 +126,13 @@ void frost_muff_reset(FrostMuff *s){memset(s,0,sizeof(*s));}
 #define MUFF_TRIM 1.0f
 static inline __attribute__((always_inline)) float muff_step(float x,float drive,float gl,float gh,float *in_hp,float *mid,float *out_hp,float *tl,float *th,float *a0,float *a2)
 {
-    float y=frost_hp(in_hp,x,0.00566674f),lo,hi;        /* frost_onepole(40) */
+    float y=frost_hp(in_hp,x,0.00520871499f),lo,hi;        /* frost_onepole(40) */
     y=frost_soft_clip_aa(a0,drive*y);
-    y=frost_lp(mid,y,0.41601723f);                      /* frost_onepole(5000) */
+    y=frost_lp(mid,y,0.395587232f);                      /* frost_onepole(5000) */
     y=frost_soft_clip_aa(a2,6.0f*y);
-    y=frost_hp(out_hp,y,0.00847609f);                   /* frost_onepole(60) */
-    lo=frost_lp(tl,y,0.06025118f);                      /* frost_onepole(450) */
-    hi=frost_hp(th,y,0.14600791f);                      /* frost_onepole(1200) */
+    y=frost_hp(out_hp,y,0.0077927773f);                   /* frost_onepole(60) */
+    lo=frost_lp(tl,y,0.0556280969f);                      /* frost_onepole(450) */
+    hi=frost_hp(th,y,0.135755248f);                      /* frost_onepole(1200) */
     return gl*lo+gh*hi;
 }
 FROST_HOT FROST_NOINLINE FROST_OVL(muff) void frost_muff_block(void *state,const float *x,float *out,unsigned n,const float *p,const float *p_start)
@@ -167,7 +167,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(swell) void frost_swell_block(void *state,con
     (void)p_start;
     for(i=0;i<n;++i){
         const float xi=x[i],a=frost_absf(xi);
-        env+=(a-env)*(a>env?0.0222f:0.00038f);               /* ~1 ms attack, ~60 ms release */
+        env+=(a-env)*(a>env?0.0204147938f:0.00034913039f);               /* ~1 ms attack, ~60 ms release */
         if(env<half)gain=0.0f;
         else if(gain<1.0f){gain+=step;if(gain>1.0f)gain=1.0f;}
         out[i]=xi*gain*gain*level;

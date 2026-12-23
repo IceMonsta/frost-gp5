@@ -1,9 +1,7 @@
-"""9-slot storage (docs/Build%20Firmware.md): the real controller and DSP code built for
-six slots and for nine. Presets saved by the six-slot firmware are carried, flash image and
-all, into the nine-slot build, which upgrades the storage once at boot: IR groups past 42
-(ir-14..ir-20) are erased, the 60 presets move from pst-0..pst-3 (264-byte records) to
-psn-0..psn-5 (364-byte records) with slots 7..9 EMPTY, and the old files are erased. Names,
-chains, settings and CTL survive; new nine-slot saves persist."""
+"""Preset storage across chain lengths (docs/Build%20Firmware.md): the real controller and DSP code built
+for six slots and for nine. The nine-slot build leaves presets of an older storage alone and refuses to save
+until regular Frost has converted them. A record of the six-slot firmware converts to today's record alike in
+the firmware, tools/frost_store.py and web/store.js, with slots 7..9 EMPTY."""
 import ctypes as ct,json,os,shutil,struct,subprocess,sys,unittest
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
@@ -44,49 +42,32 @@ class NineSlotStorageTests(unittest.TestCase):
         for g in (0,13,14,20):self.assertEqual(c.ge_make_ir_group(g),1)
         for g in range(4):self.assertEqual(c.ge_file_exists(0,g),g==0 or g==3,g)   # pst-0 (0, 14) and pst-3 (59)
         size=c.ge_files_size();image=(ct.c_uint8*size)();c.ge_files_get(image);return image,self.chain(c,6)
-    def test_six_slot_presets_and_ir_groups_upgrade_once(self):
-        image,(types6,order6)=self.six_slot_flash()
+    def test_older_storage_is_left_alone_and_saving_refused(self):
+        image,chain6=self.six_slot_flash()
         c=self.nine;c.ge_init();c.ge_files_set(image);c.ge_reboot();self.pump(c,2000);self.settle(c)
         self.assertEqual((c.ge_slot_count(),c.ge_ir_slots()),(9,42))
-        self.assertEqual([c.ge_file_exists(0,g) for g in range(4)],[0,0,0,0])            # old preset files gone
-        self.assertTrue(all(c.ge_file_exists(0,200+g) for g in range(7)))                 # psn-0..psn-5
-        self.assertEqual([c.ge_file_exists(1,g) for g in (0,13,14,20)],[1,1,0,0])         # IRs 1..42 kept, 43..63 erased
-        for i,name in ((0,b'FIRST'),(14,b'LAST OF FILE 0'),(59,b'NUMBER 60')):
-            self.assertEqual(c.ge_store_name(i),name)
-            rec=(ct.c_uint8*512)();self.assertEqual(c.ge_preset_record(i,rec),436)
-            self.assertEqual((rec[0],rec[1],rec[2],rec[3]),(0x46,0x50,3,9))
-            self.assertEqual(rec[30]|rec[31]<<8,0b100010)                                 # CTL carried
-        for i in (1,13,15,58):self.assertEqual(c.ge_store_preset(i),0)                   # empty stays empty
-        self.assertEqual(c.ge_flash_load(14),1);self.pump(c,600);self.settle(c)
-        types,order=self.chain(c,9)
-        self.assertEqual(types,types6+[EMPTY]*3);self.assertEqual(order,order6+[6,7,8])
-        # a nine-slot save in a new slot survives a restart; nothing migrates twice
-        self.assertEqual(c.ge_type_change(8,HLPF),1);self.settle(c)   # one delay workspace: a second DIGI is refused
-        self.assertEqual(self.host(c,[0x7e,0x20,30,*b'NINE'])[2],1);self.settle(c);self.pump(c,50)
-        ops=c.ge_flash_ops();c.ge_reboot();self.pump(c,600);self.settle(c)
-        self.assertEqual(c.ge_store_name(30),b'NINE');self.assertEqual(c.ge_store_name(0),b'FIRST')
-        self.assertEqual(c.ge_flash_load(30),1);self.pump(c,600);self.settle(c)
-        self.assertEqual(c.ge_actual_type(8),HLPF)
-        self.assertLessEqual(c.ge_flash_ops()-ops,2)                                       # no second migration
-        # a six-slot tool writes an old pst file later: the nine-slot presets are kept, the stray file removed
-        size=c.ge_files_size();image=(ct.c_uint8*size)();c.ge_files_get(image)
-        six=self.six;six.ge_init();six.ge_files_set(image);six.ge_reboot();self.settle(six)
-        self.assertEqual(self.host(six,[0x7e,0x20,2,*b'STRAY'])[2],1);self.settle(six);self.pump(six,50)
-        self.assertTrue(six.ge_file_exists(0,0));six.ge_files_get(image)
-        c.ge_init();c.ge_files_set(image);c.ge_reboot();self.pump(c,2000);self.settle(c)
-        self.assertEqual([c.ge_file_exists(0,g) for g in range(4)],[0,0,0,0])
-        self.assertEqual((c.ge_store_name(30),c.ge_store_name(0),c.ge_store_preset(2)),(b'NINE',b'FIRST',0))
+        self.host(c,[0x7e,0x20,30,*b'NINE']);self.settle(c);self.pump(c,200)
+        self.assertEqual((c.ge_store_name(30),c.ge_store_preset(30)),(b'',0))              # refused
+        self.assertEqual([c.ge_file_exists(0,g) for g in range(4)],[1,0,0,1])
+        self.assertFalse(any(c.ge_file_exists(0,200+g) for g in range(7)))
+        self.assertEqual([c.ge_file_exists(1,g) for g in (0,13,14,20)],[1,1,1,1])
+        c.ge_files_get(image);six=self.six;six.ge_init();six.ge_files_set(image);six.ge_reboot();self.settle(six)
+        for i,name in ((0,b'FIRST'),(14,b'LAST OF FILE 0'),(59,b'NUMBER 60')):self.assertEqual(six.ge_store_name(i),name)
+        self.assertEqual(six.ge_flash_load(14),1);self.pump(six,600);self.settle(six)
+        self.assertEqual(self.chain(six,6),chain6)
     def test_firmware_python_and_website_convert_presets_alike(self):
-        """The nine-slot firmware's upgrade, tools/frost_store.py and web/store.js turn the same
+        """The firmware's own conversion, tools/frost_store.py and web/store.js turn the same
         six-slot record into the same nine-slot record, and back again."""
         image,_=self.six_slot_flash();six=self.six;old=[]
         for i in (0,14,59):b=(ct.c_uint8*512)();n=six.ge_preset_record(i,b);old.append(bytes(b[:n]))
-        c=self.nine;c.ge_init();c.ge_files_set(image);c.ge_reboot();self.pump(c,2000);self.settle(c)
-        new=[]
-        for i in (0,14,59):b=(ct.c_uint8*512)();n=c.ge_preset_record(i,b);new.append(bytes(b[:n]))
+        c=self.nine;new=[]
+        for a in old:b=(ct.c_uint8*512)();self.assertEqual(c.ge_convert_record((ct.c_uint8*len(a))(*a),b),1);new.append(bytes(b[:436]))
         for a,b in zip(old,new):
             self.assertEqual((len(a),len(b)),(264,436))
-            self.assertEqual(S.convert_preset(a,9,10),b);self.assertEqual(S.convert_preset(b,6),a)
+            v3=S.convert_preset(a,9,10);self.assertEqual(S.convert_preset(v3,6),a)          # the tools write version 3
+            v4=bytearray(v3);v4[2]=4;self.assertEqual(S._seal(v4),b)                       # the pedal saves the same as version 4
+            r=(ct.c_uint8*512)();self.assertEqual(c.ge_convert_record((ct.c_uint8*436)(*v3),r),1);self.assertEqual(bytes(r[:436]),b)
+        new=[S.convert_preset(a,9,10) for a in old]
         busy=bytearray(new[0]);busy[32+44*7]=GATE;busy=S._seal(busy)                   # block 8 in use
         with self.assertRaises(ValueError):S.convert_preset(busy,6)
         node=shutil.which('node')
@@ -119,4 +100,11 @@ class NineSlotStorageTests(unittest.TestCase):
         self.assertEqual([c.ge_file_exists(0,g) for g in range(4)],[0,0,0,0])
         self.assertEqual(self.host(c,[0x7e,0x20,5,*b'FIVE'])[2],1);self.settle(c);self.pump(c,50)
         self.assertEqual(c.ge_store_name(5),b'FIVE');self.assertTrue(c.ge_file_exists(0,200))
+        # a save that uses a slot past six survives a restart
+        self.assertEqual(c.ge_type_change(8,HLPF),1);self.settle(c)
+        self.assertEqual(self.host(c,[0x7e,0x20,30,*b'NINE'])[2],1);self.settle(c);self.pump(c,50)
+        c.ge_reboot();self.pump(c,600);self.settle(c)
+        self.assertEqual((c.ge_store_name(30),c.ge_store_name(5)),(b'NINE',b'FIVE'))
+        self.assertEqual(c.ge_flash_load(5),1);self.pump(c,600);self.settle(c);self.assertNotEqual(c.ge_actual_type(8),HLPF)
+        self.assertEqual(c.ge_flash_load(30),1);self.pump(c,600);self.settle(c);self.assertEqual(c.ge_actual_type(8),HLPF)
 if __name__=='__main__':unittest.main()

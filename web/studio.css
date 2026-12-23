@@ -185,6 +185,8 @@
 :root[data-skin="frost"] .rig .inspector fieldset[data-quality="true"]:has(> .picker) { grid-template-columns: clamp(200px, 17vw, 260px) minmax(0, 1fr) minmax(240px, 26%); }
 :root[data-skin="frost"] .workbench-controls > .picker { grid-column: 1; grid-row: 1; display: grid; grid-template-rows: 18px 68px auto; align-content: start; align-items: center; justify-items: center; gap: 6px; width: 100%; max-width: 100%; margin: 0; }
 :root[data-skin="frost"] .workbench-controls > .picker > .inputlabel { grid-row: 1; margin: 0; text-align: center; }
+:root[data-skin="frost"] .workbench-controls > .picker + .picker { grid-row: 2; }
+:root[data-skin="frost"] .rig .workbench-controls:has(> .picker + .picker) > .knobrow { grid-row: 1 / span 2; }
 :root[data-skin="frost"] .workbench-controls .picker select { grid-row: 2; width: 100%; max-width: 300px; min-width: 0; height: 42px; }
 :root[data-skin="frost"] .workbench-controls .picker .noparams { grid-row: 3; margin: 6px 0 0; text-align: center; font-size: 11px; }
 :root[data-skin="frost"] .rig .workbench-controls:has(> .picker) > .knobrow { grid-column: 2; grid-row: 1; }
@@ -351,8 +353,8 @@
   :root[data-skin="frost"] .rig .headbtns .btn { min-height: 44px; }
   :root[data-skin="frost"] .rig .inspector fieldset.pedalface { padding: 18px 12px; margin-inline: 12px; width: calc(100% - 24px); }
   :root[data-skin="frost"] .rig .inspector fieldset.pedalface:has(> .picker) { grid-template-columns: minmax(0, 1fr); }
-  :root[data-skin="frost"] .workbench-controls > .picker { grid-row: auto; }
-  :root[data-skin="frost"] .rig .workbench-controls:has(> .picker) > .knobrow { grid-column: 1; grid-row: auto; }
+  :root[data-skin="frost"] .workbench-controls > .picker, :root[data-skin="frost"] .workbench-controls > .picker + .picker { grid-row: auto; }
+  :root[data-skin="frost"] .rig .workbench-controls:has(> .picker) > .knobrow, :root[data-skin="frost"] .rig .workbench-controls:has(> .picker + .picker) > .knobrow { grid-column: 1; grid-row: auto; }
   :root[data-skin="frost"] .workbench-controls:has(> .picker) > .quality-field { grid-column: 1; grid-row: auto; }
   :root[data-skin="frost"] .rig .workbench-controls .knobrow { gap: 22px 10px; }
   :root[data-skin="frost"] .rig .workbench-controls .knobrow > .field { --knob: 80px; width: 86px; }

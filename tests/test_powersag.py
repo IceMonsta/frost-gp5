@@ -11,7 +11,7 @@ RANGE,SAG,LEVEL=range(3)
 def params(range_=30,sag=100,level=50):return [float(range_),float(sag),float(level)]
 def reference(x,p):
     A=max(0,min(1,p[0]/100));wet=max(-1,min(1,p[1]/100));lev=(p[2]*.02)**2
-    win=int(A**4*16383)+1;coef=2/(win+1);fl=1/math.sqrt(win);avg=0.0;out=[]
+    win=int(A**4*16383)+1;coef=2/(1.08843537*win+1);fl=1/math.sqrt(win);avg=0.0;out=[]
     for v in x:
         avg=min(1.0,avg+coef*(abs(v)-avg));g=min(1.0,fl/avg) if avg>fl else 1.0
         dry=v*(1+wet) if wet<0 else v

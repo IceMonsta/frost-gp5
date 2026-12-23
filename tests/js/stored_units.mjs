@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import { storedToHuman, storedValuesToHuman, STORED_TABLE, GATE_KNOB } from '../../web/stored_units.js?v=1.18.19';
-import { buildPresetRecord, readPresetRecord } from '../../web/demo_store.js?v=1.18.19';
+import { storedToHuman, storedValuesToHuman, STORED_TABLE, GATE_KNOB } from '../../web/stored_units.js?v=1.19.0';
+import { buildPresetRecord, readPresetRecord } from '../../web/demo_store.js?v=1.19.0';
 const cat = JSON.parse(await fs.readFile(new URL('../../web/effects.json', import.meta.url), 'utf8'));
 const f = Math.fround;
 

@@ -1,6 +1,6 @@
 # Flanger
 
-Status: **implemented experimental**, stable type ID **7**, mono 44.1 kHz. The target build remains synthetic-input and hard-muted.
+Status: **implemented experimental**, stable type ID **7**, mono 48 kHz. The target build remains synthetic-input and hard-muted.
 
 | Parameter | Range | Default | Pedal detent |
 | --- | --- | --- | --- |

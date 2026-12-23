@@ -1,7 +1,7 @@
 // AudioWorklet of the website's looper: runs LoopEngine and the footswitch map on the audio clock, so a press acts on the
 // exact block it arrives in. The page sends commands and presses; this posts the state about 20 times a second, and
 // answers export, save and restore with the data.
-import { LoopEngine, LoopController } from './looper_engine.js?v=1.18.19';
+import { LoopEngine, LoopController } from './looper_engine.js?v=1.19.0';
 
 class LooperProcessor extends AudioWorkletProcessor {
   constructor() {

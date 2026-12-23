@@ -37,7 +37,8 @@ ROUTE_PAD = ROUTE_SLOT_BYTES - 2 * N
 # preset words (preset_wire.h)
 PW_TYPES, PW_ORDER, PW_ENABLED, PW_BYPASS = 3, 3 + N, 3 + 2 * N, 3 + 3 * N
 PW_PARAMS, PW_TAPS, PW_IR = 3 + 4 * N, 3 + 7 * N, 5 + 7 * N
-PRESET_WORDS = PW_IR + 2 * 512
+IR_SAMPLES = 8                  # per cabinet on the DSP; the controller plays the whole of it (effects/cabinet_ir/ir.h)
+PRESET_WORDS = PW_IR + 2 * IR_SAMPLES
 PARAMETERS = 10
 EXTENSION_WORDS = (PARAMETERS - 3) * N
 PRESET_MAX_WORDS = PRESET_WORDS + EXTENSION_WORDS
@@ -76,7 +77,7 @@ RECORD_REFS = 248 if N == 6 else 32 + 44 * N
 RECORDS_PER_FILE = 15 if N == 6 else 4032 // RECORD_BYTES
 PRESET_PREFIX = 'pst-' if N == 6 else 'psx-'
 IR_SLOTS = 63 if N == 6 else 42
-STORAGE = 2 if N == 6 else 4
+STORAGE = 2 if N == 6 else 6
 
 
 def ctl_of(rec):
@@ -85,13 +86,15 @@ def ctl_of(rec):
 
 def from_six(w):
     """A six-slot preset word list (1071 or 1101 words) in this slot count's layout: slots 7..N
-    EMPTY and in place, their words zero (what the firmware does to a six-slot preset)."""
+    EMPTY and in place, their words zero (what the firmware does to a six-slot preset). Of the two
+    512-tap cabinets the DSP keeps the first IR_SAMPLES taps."""
     w = list(w)
     if N == 6:
         return w
     extra = N - 6
     out = w[:3] + w[3:9] + [EMPTY] * extra + w[9:15] + list(range(6, N)) + w[15:21] + [0] * extra
-    out += w[21:27] + [0] * extra + w[27:45] + [0] * (3 * extra) + w[45:1071]
+    out += w[21:27] + [0] * extra + w[27:45] + [0] * (3 * extra)
+    out += [min(taps, IR_SAMPLES) for taps in w[45:47]] + w[47:47+IR_SAMPLES] + w[559:559+IR_SAMPLES]
     if len(w) > 1071:
         out[0] = 6
         for slot in range(6):
@@ -109,7 +112,7 @@ def at(i):
     """The word index in this layout of six-slot preset word index i (3..8 types, 9..14 order,
     15..20 enabled, 21..26 bypass, 27..44 parameters, 45..46 taps, 47..1070 IR, 1071.. extension)."""
     for start, end, base in ((3, 9, PW_TYPES), (9, 15, PW_ORDER), (15, 21, PW_ENABLED), (21, 27, PW_BYPASS),
-                             (27, 45, PW_PARAMS), (45, 47, PW_TAPS), (47, 1071, PW_IR), (1071, 1101, PRESET_WORDS)):
+                             (27, 45, PW_PARAMS), (45, 47, PW_TAPS), (47, 559, PW_IR), (559, 1071, PW_IR + IR_SAMPLES), (1071, 1101, PRESET_WORDS)):
         if start <= i < end:
             return base + ((i-start)//5)*7 + (i-start)%5 if start == 1071 else base + i - start
     return i

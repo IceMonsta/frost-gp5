@@ -14,7 +14,7 @@ enum { FROST_GAIN, FROST_GATE, FROST_EQ, FROST_IR, FROST_OVERDRIVE, FROST_DELAY,
        FROST_RV6, FROST_SPRING,
        FROST_PHASE90, FROST_CE2, FROST_MISTRESS, FROST_M117, FROST_UNIVIBE, FROST_VB2, FROST_TR2, FROST_POG,
        FROST_DYNACOMP, FROST_COMPPLUS, FROST_GE9, FROST_NS2,
-       FROST_FCM,   /* EXPERIMENTAL AMP: Frost Capture Model (converted NAM) */
+       FROST_NAM,   /* native NAM (effects/nam); regular Frost: the converted capture block */
        FROST_DROP,  /* stage 5: drop tune (effects/drop_tune) */
        FROST_NS1X,FROST_MULTIBAND,FROST_HLPF,FROST_LOWPASS,FROST_AUTOWAH,FROST_TREBLE_BOOST,FROST_FOXX,FROST_TAPE,FROST_VINTAGE_FUZZ,FROST_ACOUSTIC,
        FROST_DELUXE,FROST_TWIN,FROST_AC30,FROST_JC120,FROST_JCM800,FROST_RECTIFIER,FROST_5150,
@@ -99,7 +99,7 @@ typedef char FrostEffectCapacity[(FROST_EFFECTS<=FROST_EFFECT_CAPACITY && FROST_
 #ifndef FROST_MOD_WORKSPACES
 #ifdef FROST_IR_LINK
 /* Stage 5 (31y16): the DSP RAM freed by moving the IR to the controller holds
- * a third modulation workspace, so AMP + CE-2 + DROP (or POG) fit together. */
+ * a third modulation workspace, so NAM + CE-2 + DROP (or POG) fit together. */
 #define FROST_MOD_WORKSPACES 3u
 #else
 #define FROST_MOD_WORKSPACES 2u
@@ -122,7 +122,7 @@ FROST_META_INLINE unsigned frost_type_workspace(unsigned type)
     switch(type){
     case FROST_IR:return FROST_WORKSPACE_IR;
     case FROST_DELAY:case FROST_DD3:case FROST_DM2:case FROST_TAPE:case FROST_PINGPONG:case FROST_SHIMMER:case FROST_FREEZE:case FROST_REVERSE:case FROST_LOFI:case FROST_VERBITY2:case FROST_DUCKVERB:case FROST_CLEARCOAT:case FROST_DUALECHO:case FROST_TAPESTOP:case FROST_PITCHDLY:case FROST_HAVOC:case FROST_GRAIN:case FROST_PAD:return FROST_WORKSPACE_DELAY;
-    case FROST_CHORUS:case FROST_FLANGER:case FROST_CE2:case FROST_MISTRESS:case FROST_M117:case FROST_VB2:case FROST_POG:case FROST_FCM:case FROST_DROP:case FROST_DOUBLER:case FROST_GLITCH:case FROST_RICOCHET:
+    case FROST_CHORUS:case FROST_FLANGER:case FROST_CE2:case FROST_MISTRESS:case FROST_M117:case FROST_VB2:case FROST_POG:case FROST_DROP:case FROST_DOUBLER:case FROST_GLITCH:case FROST_RICOCHET:
     case FROST_NASTY:case FROST_ENSEMBLE:case FROST_FLUTTER:case FROST_WHAMMY:case FROST_HARMNY:
         return FROST_WORKSPACE_MODULATION;
     case FROST_REVERB:case FROST_RV6:case FROST_SPRING:return FROST_WORKSPACE_REVERB;
@@ -150,7 +150,8 @@ FROST_META_INLINE unsigned frost_antdly_partner_ok(unsigned type)
  * less in QUALITY STD. */
 #define FROST_RING_WORDS 22088u   /* FROST_DELAY_WORDS (effects/delay/delay.h checks it) */
 #define FROST_RING_VB_STD 8736u   /* VERBITY2 STD window (effects/verbity2) */
-#define FROST_RING_CC_STD 9728u   /* CLEARCOAT STD window (effects/clearcoat) */
+#define FROST_RING_CC_STD 10586u
+#define FROST_RING_CC_HQ 21142u   /* 21,141 words, and starts are even */
 #define FROST_RING_RV_STD 8192u   /* REVERSE STD window (effects/reverse; 2026-12-20, option 1) */
 #define FROST_RING_SH_STD 15360u  /* SHIMMER STD words beside a tail delay (effects/shimmer; 2026-12-20, option 1) */
 FROST_META_INLINE unsigned frost_ring_tail_ok(unsigned type)
@@ -163,6 +164,7 @@ FROST_META_INLINE unsigned frost_ring_owner_parts(unsigned type){return type==FR
 /* Each owner's room in one word (one small switch in every tail delay's module): bits 0..13, the first ring word the
  * tail delay may use, halved, with the owner's QUALITY at 0; bits 14..27, the same at 1; bits 28..30, that QUALITY
  * parameter (7: none). Every start is even. */
+typedef char FrostRingStartsEven[(FROST_RING_CC_STD%2u==0u && FROST_RING_CC_HQ%2u==0u)?1:-1];
 #define FROST_RING_ROOM(q0,q1,k) ((unsigned)(q0)/2u|(unsigned)(q1)/2u<<14|(unsigned)(k)<<28)
 FROST_META_INLINE unsigned frost_ring_room(unsigned owner)
 {
@@ -174,9 +176,22 @@ FROST_META_INLINE unsigned frost_ring_room(unsigned owner)
     case FROST_LOFI:return FROST_RING_ROOM(8192u,8192u,7u);
     case FROST_DUCKVERB:return FROST_RING_ROOM(4096u,4096u,7u);
     case FROST_VERBITY2:return FROST_RING_ROOM(20520u,FROST_RING_VB_STD,5u);   /* QUALITY 0 HQ, 1 STD */
-    case FROST_CLEARCOAT:return FROST_RING_ROOM(FROST_RING_CC_STD,19424u,3u);  /* QUALITY 0 STD, 1 HQ */
+    case FROST_CLEARCOAT:return FROST_RING_ROOM(FROST_RING_CC_STD,FROST_RING_CC_HQ,3u);  /* QUALITY 0 STD, 1 HQ */
     default:return FROST_RING_ROOM(FROST_RING_WORDS,FROST_RING_WORDS,7u);
     }
+}
+/* The controller plays the NAM and the cabinet in one go, so an IR block stands right after the NAM (EMPTY blocks between
+ * them aside): any other order puts it there. order[position] = slot. */
+static inline void frost_pair_order(const uint8_t *types,uint8_t *order,unsigned n)
+{
+    unsigned i,nam=n,ir=n;uint8_t slot;
+    for(i=0;i<n;++i){if(types[order[i]]==FROST_NAM && nam==n)nam=i;if(types[order[i]]==FROST_IR && ir==n)ir=i;}
+    if(nam==n || ir==n)return;
+    if(ir>nam){for(i=nam+1u;i<ir && types[order[i]]==FROST_EMPTY;++i){}if(i==ir)return;}
+    slot=order[ir];
+    if(ir>nam)for(i=ir;i>nam+1u;--i)order[i]=order[i-1u];
+    else{for(i=ir;i<nam;++i)order[i]=order[i+1u];--nam;}
+    order[nam+1u]=slot;
 }
 /* The owner's QUALITY parameter that changes the words it uses, or FROST_PARAMETERS (none). */
 FROST_META_INLINE unsigned frost_ring_owner_q(unsigned owner)
@@ -188,11 +203,12 @@ FROST_META_INLINE unsigned frost_ring_tail_start(unsigned owner,float q)
 /* Ring words the tail delay works in from start: BBD's ring is masked (a power of two, at most its 8,192). */
 FROST_META_INLINE unsigned frost_ring_tail_len(unsigned tail,unsigned start)
 {unsigned room=start<FROST_RING_WORDS?FROST_RING_WORDS-start:0u,m=8192u;if(tail!=FROST_DM2)return room;while(m>room)m>>=1;return m;}
-/* The longest delay a tail delay reaches in its ring, in its core samples (DIGI, TAPE HQ, BBD, PING: 22,050 Hz; TAPE
- * STD: 11,025 Hz; PING: one hop, the ring holds two). Each kernel clamps TIME to it. */
+/* The longest delay a tail delay reaches in its ring, in its core samples (DIGI, TAPE HQ, BBD, PING: 24,000 Hz; TAPE
+ * STD: 12,000 Hz; PING: one hop, the ring holds two). Each kernel clamps TIME to it. */
+#define FROST_RING_TAIL_FULL(tail) (tail==FROST_PINGPONG?9600u:tail==FROST_DM2?7200u:19200u)
 FROST_META_INLINE unsigned frost_ring_tail_most(unsigned tail,unsigned len)
 {
-    unsigned most=len>3u?len-3u:0u,full=tail==FROST_PINGPONG?8820u:tail==FROST_DM2?6615u:17640u;   /* PING 400, BBD 300, else 800 ms */
+    unsigned most=len>3u?len-3u:0u,full=FROST_RING_TAIL_FULL(tail);   /* PING 400, BBD 300, else 800 ms */
     if(tail==FROST_PINGPONG)most>>=1;
     if(tail==FROST_DM2)most=most-most/512u;   /* the clock wobble reads up to 0.15 % further */
     return most<full?most:full;
@@ -292,7 +308,7 @@ typedef struct {
 #define FROST_PARAM_OD_DRIVE(X) X("DRIVE","DRIVE","X",1000,20000,250,4000,1000,1.0f,20.0f,4.0f)
 #define FROST_PARAM_OD_TONE(X) X("TONE","TONE","",0,1000,25,500,1000,0.0f,1.0f,0.5f)
 #define FROST_PARAM_OD_LEVEL(X) X("LEVEL","LEVEL","X",0,2000,25,500,1000,0.0f,2.0f,0.5f)
-#define FROST_PARAM_DELAY_TIME(X) X("TIME","TIME","MS",1,500,5,250,1,1.0f,500.0f,250.0f)
+#define FROST_PARAM_DELAY_TIME(X) X("TIME","TIME","MS",1,459,5,250,1,1.0f,459.0f,250.0f)
 #define FROST_PARAM_DELAY_FEEDBACK(X) X("FEEDBACK","FEEDBACK","",0,950,25,350,1000,0.0f,0.95f,0.35f)
 #define FROST_PARAM_DELAY_MIX(X) X("MIX","MIX","",0,1000,25,300,1000,0.0f,1.0f,0.3f)
 #define FROST_PARAM_CHORUS_RATE(X) X("RATE","RATE","HZ",50,5000,50,800,1000,0.05f,5.0f,0.8f)

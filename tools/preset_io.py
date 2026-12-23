@@ -154,11 +154,11 @@ def render(preset_path,source,destination,ceiling_dbfs=None):
     if destination.resolve() in protected:raise ValueError('render must not overwrite input/preset/assets')
     temporary=None;frames=clips=0;peak=0.;source_frames=0
     with wave.open(str(source),'rb') as wav:
-        if (wav.getnchannels(),wav.getsampwidth(),wav.getframerate(),wav.getcomptype())!=(1,2,44100,'NONE'):raise ValueError('input requires mono PCM16/44100 Hz')
+        if (wav.getnchannels(),wav.getsampwidth(),wav.getframerate(),wav.getcomptype())!=(1,2,48000,'NONE'):raise ValueError('input requires mono PCM16/48000 Hz')
         c=Chain();ordered=[p.data['slots'][i] for i in p.data['order']]
         # No amp backend: flatten stable slot order for this cold offline route.
         # Preserve pre_count in the file; no device/live/persistence claim.
-        c.configure([TYPES[s['type']] for s in ordered]);tail=round(p.data['tail_seconds']*44100)
+        c.configure([TYPES[s['type']] for s in ordered]);tail=round(p.data['tail_seconds']*48000)
         for position,s in enumerate(ordered):
             c.bypass_policy(position,int(s['bypass']=='cut'))
             if s['type']=='empty':continue
@@ -171,7 +171,7 @@ def render(preset_path,source,destination,ceiling_dbfs=None):
         try:
             with tempfile.NamedTemporaryFile(dir=destination.parent,delete=False) as f:temporary=Path(f.name)
             with wave.open(str(temporary),'wb') as out:
-                out.setparams((1,2,44100,0,'NONE','not compressed'))
+                out.setparams((1,2,48000,0,'NONE','not compressed'))
                 def emit(x):
                     nonlocal frames,clips,peak
                     result=c.process(x)

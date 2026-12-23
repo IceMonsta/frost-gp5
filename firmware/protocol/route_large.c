@@ -28,7 +28,7 @@ FROST_DSP_RAM int frost_chain_request_route_large(FrostChain *s,const unsigned *
     if(s->transition || !types || !order || pre_count>FROST_SLOTS)return 0;
     for(i=0;i<FROST_SLOTS;++i){
         if(types[i]!=FROST_EMPTY && !frost_effect_find(types[i]))return 0;
-        if(types[i]==FROST_IR && ++irs>FROST_IR_WORKSPACES)return 0;
+        {unsigned one=types[i]==FROST_IR?1u:types[i]==FROST_NAM?2u:0u;if(irs&one)return 0;irs|=one;}   /* the controller runs one NAM and one cab */
         if(frost_type_is_delay(types[i]) && (!frost_chain_delay_available(s,types[i]) || ++delays>FROST_DELAY_WORKSPACES))return 0;
         if(frost_type_is_modulation(types[i]) && (!s->modulation_pool || ++mods>FROST_MOD_WORKSPACES))return 0;
         if(frost_type_is_reverb(types[i]) && (!s->reverb_workspace || ++reverbs>FROST_REVERB_WORKSPACES))return 0;
@@ -42,9 +42,6 @@ FROST_DSP_RAM int frost_chain_request_route_large(FrostChain *s,const unsigned *
     }
 #ifndef FROST_ANTDLY_IN_ADMISSION
     if(FROST_ANTDLY_REFUSES(ants))return 0;
-#endif
-#ifdef FROST_CONTROLLER_DELAY
-    if(!frost_chain_audio_streams_fit(irs,delays))return 0;
 #endif
     if(!changed)return 1;
     for(i=0;i<FROST_SLOTS;++i){s->pending_types[i]=next_types[i];s->pending_order[i]=next_order[i];}
@@ -65,17 +62,10 @@ FROST_DSP_RAM unsigned frost_slots_request_route_large(FrostSlotProtocol *s,Fros
     if(!FROST_ROUTE_LARGE_ADMIT(types))return FROST_SLOT_CHAIN_FULL;
 #endif
 #ifdef FROST_LOAD_ADMIT
-    unsigned lite=0;
-    {unsigned i,modes[FROST_SLOTS];frost_slots_modes(chain,types,modes);
-     if(!frost_load_fits_modes(types,modes)){
-         for(i=0;i<FROST_SLOTS;++i)if(types[i]==FROST_FCM && chain->slots[i].type!=FROST_FCM){modes[i]=1u;lite|=1u<<i;}
-         if(!lite || !frost_load_fits_modes(types,modes))return FROST_SLOT_DSP_LIMIT;
-     }}
+    {unsigned modes[FROST_SLOTS];frost_slots_modes(chain,types,modes);
+     if(!frost_load_fits_modes(types,modes))return FROST_SLOT_DSP_LIMIT;}
 #endif
     if(!frost_chain_request_route_large(chain,types,order,pre_count))return FROST_SLOT_BAD_ROUTE;
-#ifdef FROST_LOAD_ADMIT
-    chain->pending_policy_value=lite;
-#endif
     if(s->revision!=UINT32_MAX)++s->revision;   /* frost_slots_legacy_changed */
     s->cached=0;return FROST_SLOT_APPLIED;
 }

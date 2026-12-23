@@ -69,7 +69,7 @@ float frost_rv6_sample_reference(FrostReverbModel *s,float x,const float *p)
     if(mode!=m->mode){model_clear(m);m->mode=mode;m->z[8]=-1.0f;}
     c=&rv6_modes[mode];
     if(p[2]!=m->z[8]){float rt=c->rt_min*frost_exp2(c->rt_log2*p[2]*0.01f);m->z[8]=p[2];
-        for(i=0;i<4;++i)m->z[4+i]=frost_exp2(-9.9657843f*(float)c->fdn[i]/(44100.0f*rt));}
+        for(i=0;i<4;++i)m->z[4+i]=frost_exp2(-9.9657843f*(float)c->fdn[i]/(FROST_FS*rt));}
     tone=p[1]*0.01f;a=frost_onepole(frost_clampf(1500.0f*frost_exp2(3.0f*tone)*c->tone,500.0f,15000.0f));
     in=0.35f*x;
     if(FROST_REVERB_VOICING)in=frost_reverb_send(&m->z[16],in);
@@ -191,7 +191,7 @@ FROST_HOT FROST_CORE FROST_NOINLINE FROST_COLD void frost_rv6_block(FrostReverbM
     if(mode!=m->mode){model_clear(m);m->mode=mode;m->z[8]=-1.0f;fresh=1;}
     c=&rv6_modes[mode];
     if(p[2]!=m->z[8]){float rt=c->rt_min*frost_exp2(c->rt_log2*p[2]*0.01f);m->z[8]=p[2];
-        for(i=0;i<4;++i)m->z[4+i]=frost_exp2(-9.9657843f*(float)c->fdn[i]/(44100.0f*rt));}
+        for(i=0;i<4;++i)m->z[4+i]=frost_exp2(-9.9657843f*(float)c->fdn[i]/(FROST_FS*rt));}
     tone=p[1]*0.01f;a=frost_onepole(frost_clampf(1500.0f*frost_exp2(3.0f*tone)*c->tone,500.0f,15000.0f));
     for(i=0;i<4;++i){offs[i]=off;len[i]=c->fdn[i];off+=c->fdn[i];}
     for(nap=0;nap<4 && c->ap[nap];++nap){offs[4+nap]=off;len[4+nap]=c->ap[nap];off+=c->ap[nap];}
@@ -244,8 +244,8 @@ FROST_HOT FROST_CORE float frost_rv6_sample(FrostReverbModel *s,float x,const fl
  * 100 Hz high-pass and a fixed ~1.8 s nominal tank decay (legacy boot copy: ~2.7 s). Recovery: 150 Hz HP; TONE
  * is the passive high cut after recovery (2..10 kHz, higher = brighter); MIX
  * (the 6G15 MIXER) adds the wet spring to the unity dry signal. */
-#define SPRING_A 1543u
-#define SPRING_B 1811u
+#define SPRING_A 1680u
+#define SPRING_B 1972u
 #define SPRING_AP_BASE (SPRING_A+SPRING_B)
 #define SPRING_AP_SAMPLES (2u*FROST_SPRING_STAGES*FROST_SPRING_STRETCH)
 unsigned frost_spring_samples(void){return SPRING_AP_BASE+SPRING_AP_SAMPLES;}

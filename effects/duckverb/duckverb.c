@@ -17,13 +17,13 @@ void frost_duckverb_reset(FrostDuckverb *s)
 {FrostDelay *r=s->ring;memset(s,0,sizeof(*s));s->ring=r;s->dir=1.0f;
  if(r){r->position=r->valid=0;frost_dr_reset(&r->rate);}}
 
-/* Lengths in half-rate samples (22,050 Hz), primes. */
+/* Lengths in half-rate samples (24,000 Hz), primes. */
 #define DV_A1 113u                 /* input allpasses: 5.1, 7.6 ms */
-#define DV_A2 167u
-#define DV_L0 683u                 /* tank lines: 31, 37, 42, 48 ms */
-#define DV_L1 811u
-#define DV_L2 937u
-#define DV_L3 1061u
+#define DV_A2 181u
+#define DV_L0 743u                 /* tank lines: 31, 37, 42, 48 ms */
+#define DV_L1 881u
+#define DV_L2 1013u
+#define DV_L3 1151u
 /* One ring, one pointer (as LOFI): a word written at step t sits at (base-t); d steps later it
  * is read at (base+d-t). Each line reserves its longest read plus two words. */
 #define DB_A1 0u
@@ -40,13 +40,13 @@ typedef char DvTankFits[(DB_END<=FROST_DUCKVERB_WORDS)?1:-1];
 typedef char DvClearCovers[(DV_CLEAR*DV_CLEAR_STEP*2u>=FROST_DUCKVERB_WORDS)?1:-1];
 #define DV_MODC 6.0f               /* modulated taps read at length - 6 +/- 5 (as REVERB STD) */
 #define DV_MOD 5.0f
-#define DV_LFO (4.0f*0.6f/22050.0f)   /* triangle step: 0.6 Hz */
-#define DV_ATT 0.00903f            /* follower attack: 5 ms at 22,050 Hz */
-#define DV_REL0 (1.0f/1323.0f)     /* follower release at RELEASE 0: 60 ms (1 / (tau fs), tau fs >= 1,323) */
+#define DV_LFO (4.0f*0.6f/FROST_HALF_FS)   /* triangle step: 0.6 Hz */
+#define DV_ATT 0.0082993659f            /* follower attack: 5 ms at 24,000 Hz */
+#define DV_REL0 (1.0f/1440.0f)     /* follower release at RELEASE 0: 60 ms (1 / (tau fs), tau fs >= 1,323) */
 #define DV_RELX 0.04643856f        /* log2(25) / 100: RELEASE 100 = 25 x 60 ms = 1.5 s */
 #define DV_SENS 20.0f              /* full ducking from a dry peak of 0.05 (-26 dBFS) */
 #define DV_DEPTH 0.0092f           /* DUCK 100: depth 0.92 (the wet never goes under 0.08) */
-#define DV_RT 0.0011299f           /* 3 log2(10) / (22,050 x 0.4 s): RT60 0.4 s at DECAY 0 */
+#define DV_RT 0.00103810253f           /* 3 log2(10) / (24,000 x 0.4 s): RT60 0.4 s at DECAY 0 */
 #define DV_RTX 0.05f               /* RT60 x 2^(5 DECAY/100): 12.8 s at 100 */
 #define DV_TONE0 1200.0f           /* TONE: damping 1.2 .. 11.8 kHz */
 #define DV_TONEX 0.033f

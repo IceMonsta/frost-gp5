@@ -68,11 +68,11 @@ def validate_words(words):
     try:check_capacity(types)
     except ValueError:raise ValueError('capture exceeds static workspace capacity') from None
     for bank in range(2):
-        taps=words[L.PW_TAPS+bank];coeffs=words[L.PW_IR+512*bank:L.PW_IR+512+512*bank]
+        taps=words[L.PW_TAPS+bank];coeffs=words[L.PW_IR+L.IR_SAMPLES*bank:L.PW_IR+L.IR_SAMPLES*(bank+1)]
         if bank>=counts.get(3,0):
             if taps or any(coeffs):raise ValueError('unused IR bank must be zero')
             continue
-        if not 1<=taps<=512:raise ValueError('invalid capture IR length')
+        if not 1<=taps<=L.IR_SAMPLES:raise ValueError('invalid capture IR length')
         total=0.
         for i,word in enumerate(coeffs):
             if i>=taps:

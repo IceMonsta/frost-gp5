@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 const catalog = JSON.parse(readFileSync(new URL('../../web/effects.json', import.meta.url)));
 globalThis.fetch = async () => ({ json: async () => catalog });
 globalThis.document = { documentElement: { dataset: { skin: 'frost' } }, addEventListener() {}, getElementById: () => null };
-const { LiveView, loadCatalog } = await import('../../web/live.js?v=1.18.19');
+const { LiveView, loadCatalog } = await import('../../web/live.js?v=1.19.0');
 await loadCatalog();
 const ids = Object.keys(catalog.effects).map(Number).filter(t => t !== 255 && catalog.effects[t].params);
 const [A, B, C, X] = ids, E = 255;

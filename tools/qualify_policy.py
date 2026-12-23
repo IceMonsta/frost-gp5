@@ -38,8 +38,8 @@ class Qualification:
         c=self.lib;c.protocol_init();self.token=2000
         for p in recall_packets(Capture('Six existing FX live policy',self.body()),1,1,1000):self.send(p)
         self.audio([0.]*256);output=bytearray()
-        events=[(0,22050,None),(22050,33075,('enable',0)),(33075,44100,('policy',1)),
-            (44100,66150,('enable',1)),(66150,176400,('policy',0))]
+        events=[(0,24000,None),(24000,36000,('enable',0)),(36000,48000,('policy',1)),
+            (48000,72000,('enable',1)),(72000,192000,('policy',0))]
         for start,end,action in events:
             if action:
                 self.token+=1;revision=c.protocol_revision();value=action[1]
@@ -49,8 +49,8 @@ class Qualification:
             for begin in range(start,end,chunk):
                 values=[]
                 for i in range(begin,min(begin+chunk,end)):
-                    if i>=88200:values.append(0.);continue
-                    t=i/44100;env=min(1.,(i%11025)/440.)*math.exp(-3*(t%.25))
+                    if i>=96000:values.append(0.);continue
+                    t=i/48000;env=min(1.,(i%12000)/440.)*math.exp(-3*(t%.25))
                     values.append(.12*env*(math.sin(2*math.pi*110*t)+.3*math.sin(2*math.pi*330*t)))
                 output.extend(self.audio(values))
         if c.policy_faults():raise RuntimeError('DSP numeric containment fault')
@@ -72,7 +72,7 @@ def run(folder):
         policy_changes_reset_all_histories=True,flashed=False,physical_measurement=False)
     folder.mkdir(parents=True)
     path=folder/'live-policy.wav'
-    with wave.open(str(path),'wb') as w:w.setparams((1,2,44100,0,'NONE',''));w.writeframes(struct.pack('<'+'h'*len(pcm),*pcm))
+    with wave.open(str(path),'wb') as w:w.setparams((1,2,48000,0,'NONE',''));w.writeframes(struct.pack('<'+'h'*len(pcm),*pcm))
     report['wav_sha256']=hashlib.sha256(path.read_bytes()).hexdigest()
     (folder/'report.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
     return report

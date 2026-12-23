@@ -14,9 +14,9 @@
 typedef char frost_harmny_history_fits[(sizeof(FrostPsHistory)==sizeof(FrostModulation))?1:-1];
 #define HA_DOWN_MIN 64.0f     /* lowering: DROP's band */
 #define HA_UP_MIN 32.0f       /* raising: OCTAVE's up voice */
-#define HA_HOLD 1100u         /* no splice for 25 ms after a pick attack */
-#define HA_FADE 882u          /* samples: dry .. harmony after the first note (20 ms) */
-#define HA_LOG2_FS_440 6.64745f   /* log2(44100 / 440) */
+#define HA_HOLD 1197u         /* no splice for 25 ms after a pick attack */
+#define HA_FADE 960u          /* samples: dry .. harmony after the first note (20 ms) */
+#define HA_LOG2_FS_440 6.76938707f   /* log2(48000 / 440) */
 
 static inline __attribute__((always_inline)) float ha_exp2(float x)   /* 2^x, x in [-20, 20], inline (as WHAMMY) */
 {
@@ -38,7 +38,7 @@ static inline __attribute__((always_inline)) void ha_step(FrostHarmnyTrack *t,fl
 {
     float hy;unsigned n=t->count;
     d=frost_nt_lp(t->z,d,b0,a1,a2);d=frost_nt_lp(t->z+2,d,c0,c1,c2);
-    t->fe+=(1.0f/(0.01f*44100.0f))*((d<0.0f?-d:d)-t->fe);
+    t->fe+=(1.0f/(0.01f*FROST_FS))*((d<0.0f?-d:d)-t->fe);
     ++n;hy=FROST_NT_HYST*t->fe+FROST_NT_FLOOR;
     if(t->sq<0){
         if(d>hy){
@@ -105,9 +105,9 @@ FROST_HOT FROST_NOINLINE FROST_COLD FROST_OVL(harmny) void frost_harmny_block(vo
         const float in=x[i];float v=0.0f,d,wet;
         const unsigned was=ratio>1.0f;
         /* tracking */
-        hp+=0.003549f*(in-hp);d=in-hp;
-        ha_step(&s->lo,d,0.000160610896f,-1.95307263f,0.953715069f,0.00016281818f,-1.97991381f,0.980565085f);   /* 180 Hz */
-        ha_step(&s->hi,d,0.00227531094f,-1.82242066f,0.831521903f,0.00239341856f,-1.91701949f,0.926593168f);    /* 700 Hz */
+        hp+=0.00326181807f*(in-hp);d=in-hp;
+        ha_step(&s->lo,d,0.000135828398f,-1.95685128f,0.957394597f,0.000137544797f,-1.98157908f,0.982129258f);   /* 180 Hz */
+        ha_step(&s->hi,d,0.00193403935f,-1.83636964f,0.8441058f,0.00202657341f,-1.9242307f,0.932336991f);    /* 700 Hz */
         if(!(++tick&63u)){   /* the note, every 64 samples */
             const uint16_t ml=ha_median(s->lo.per[0],s->lo.per[1],s->lo.per[2]),mh=ha_median(s->hi.per[0],s->hi.per[1],s->hi.per[2]);
             const unsigned high=mh && s->lo.fe<FROST_NT_WEAK*s->hi.fe && (float)mh<16.0f/FROST_NT_SPLIT;

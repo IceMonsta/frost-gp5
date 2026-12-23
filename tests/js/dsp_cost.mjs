@@ -2,7 +2,7 @@
 // and the room left follows the pedal's own admission rules (firmware/protocol/slots.c).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { addCost, chainCost, costList, costText, loadedCost, percent, refusal, ringAdmits, ringRule, roomFor, RING, tailCap } from '../../web/dsp_cost.js';
+import { addCost, chainCost, costList, costText, loadedCost, percent, refusal, ringAdmits, ringRule, roomFor, CLEARCOAT_48K, RING, tailCap } from '../../web/dsp_cost.js';
 const cat = JSON.parse(readFileSync(new URL('../../web/effects.json', import.meta.url)));
 const { block, base, limit } = cat.dsp, E = 255;
 assert.ok(base > 0 && base < limit && limit < block);
@@ -150,7 +150,7 @@ console.log(`${Object.keys(cat.effects).length} effects carry a DSP cost; limit 
   let seen = 0;
   for (const m of body.matchAll(/case (FROST_\w+):return FROST_RING_ROOM\((\w+),(\w+),(\d)u\)/g)) {
     const t = id(word[m[1]]), q0 = words(m[2]), q1 = words(m[3]), k = Number(m[4]); seen++;
-    if (k === 7) { assert.equal(q0, q1); assert.equal(RING.start[t], q0, m[1]); } else assert.deepEqual(RING.byQuality[t], [k, q0, q1], m[1]);
+    if (k === 7) { assert.equal(q0, q1); assert.equal(RING.start[t], q0, m[1]); } else assert.deepEqual(t === 75 ? CLEARCOAT_48K : RING.byQuality[t], [k, q0, q1], m[1]);   // regular Frost's CLEARCOAT keeps its own words
   }
   assert.equal(seen, 8); assert.equal(seen, Object.keys(RING.start).length + Object.keys(RING.byQuality).length);
   assert.match(h, /frost_ring_tail_time_p\(unsigned tail\)\{return tail==FROST_DD3\?2u:0u;\}/);

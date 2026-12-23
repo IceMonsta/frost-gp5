@@ -14,11 +14,11 @@
 #define FZ_G 0.65f                      /* allpass coefficient */
 #define FZ_FB 0.40f                     /* the cloud: TONE's output back into the first allpass */
 #define FZ_SWING 10.0f                  /* the second allpass's delay swings +/- this many samples */
-#define FZ_LFO (0.45f/44100.0f)         /* at 0.45 Hz */
+#define FZ_LFO (0.45f/FROST_FS)         /* at 0.45 Hz */
 #define FZ_NORM 0.70710678f             /* four grains whose squared windows add up to 2 */
 #define FZ_WIDTH 0.6f                   /* STEREO: side level */
 #define FZ_STACK 0.8f                   /* STACK: how much of the sounding pad goes into the next one */
-#define FZ_MS (1.0f/4410.0f)            /* mean-square followers, 100 ms */
+#define FZ_MS (1.0f/4800.0f)            /* mean-square followers, 100 ms */
 #define FZ_QUIET 1.0e-5f                /* an envelope under this is silent (-100 dB) */
 #define FZ_TAIL 32768u                  /* samples the cloud rings on after the grains stop */
 #define FZ_CLEAR 1024u                  /* samples to clear the workspace in after a reset */
@@ -140,7 +140,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(freeze) void frost_freeze_block(void *state,c
              * towards the level of what was captured (at most 6 dB either way) */
             power+=FZ_MS*(raw*raw-power);
             if(!(gph&63u))aim=frost_clampf(__builtin_sqrtf(want/(power+1.0e-9f)),0.5f,2.0f);
-            gain+=0.001f*(aim-gain);
+            gain+=0.000918787338f*(aim-gain);
             mid=env*gain*raw+oenv*old;
             if(st)wide=(FZ_NORM/8192.0f)*(env*gain*(g[0]-g[1])+oenv*(o[0]-o[1]));
             if(oenv>0.0f){oenv-=ostep;if(oenv<FZ_QUIET)oenv=0.0f;}

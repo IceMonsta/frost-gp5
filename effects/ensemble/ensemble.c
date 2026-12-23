@@ -40,9 +40,9 @@ FROST_HOT FROST_NOINLINE FROST_OVL(ensemble) void frost_ensemble_block(void *sta
     int16_t *buf=s->buf;
     const float A=frost_clampf(p[0]*0.01f,0.0f,1.0f),B=frost_clampf(p[1]*0.01f,0.0f,1.0f),
         wet=frost_clampf(p[2]*0.01f,0.0f,1.0f),
-        w=A*A*A*0.001f,w2=w*w,                       /* the original's speed, radians per sample */
+        w=A*A*A*0.00091875f,w2=w*w,                       /* the original's speed, radians per sample */
         rc=1.0f-w2*(0.5f-w2*(1.0f/24.0f)),rs=w*(1.0f-w2*(1.0f/6.0f)),
-        range=B*B*B*400.0f,mod=range*wet,
+        range=frost_clampf(B*B*B*435.37415f,0.0f,408.0f),mod=range*wet,
         r1=range,r2=2.0f*range,r3=3.0f*range,r4=4.0f*range,
         dry=1.0f-wet,gw=wet*0.125f;
     const unsigned bass=frost_bass_on(p[3]);const float gx=bass?frost_onepole(150.0f):0.0f;
@@ -55,8 +55,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(ensemble) void frost_ensemble_block(void *sta
         /* air: the highs the interpolated reads lose, added back before the ring */
         af=ap-xi;
         if(!(cnt&1u)){ae+=af;ao-=af;af=ae;}else{ao+=af;ae-=af;af=ao;}
-        ao=(ao-(ao-ae)*0.00390625f)*0.99990001f;
-        ae=(ae-(ae-ao)*0.00390625f)*0.99990001f;
+        ao=(ao-(ao-ae)*0.00358943751f)*0.999908134f;
+        ae=(ae-(ae-ao)*0.00358943751f)*0.999908134f;
         ap=xi;
         buf[wr]=frost_pcm16(in+af*wet);
         /* sin(sweep + k) = sin cos k + cos sin k */

@@ -3,10 +3,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 const web = new URL('../../web/', import.meta.url);
-const { isGraphicEq } = await import('../../web/gear.js?v=1.18.19');
+const { isGraphicEq } = await import('../../web/gear.js?v=1.19.0');
 const { effects, colors } = JSON.parse(readFileSync(new URL('effects.json', web), 'utf8'));
 const pictures = new Set();
-const C = await import('../../web/color.js?v=1.18.19'), { ICONS } = await import('../../web/color_icons.js?v=1.18.19');
+const C = await import('../../web/color.js?v=1.19.0'), { ICONS } = await import('../../web/color_icons.js?v=1.19.0');
 for (const [t, eff] of Object.entries(effects)) {
   const lay = C.colorLayout(eff, isGraphicEq(eff)), F = C.colorFace(lay), name = `color ${t} ${eff.short} (${lay.size})`;
   assert.ok(ICONS[eff.short], `${name}: no pictogram`);

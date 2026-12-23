@@ -10,7 +10,7 @@ import unittest
 import test_ir_fft as base
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
-from host import build
+from host import FULL_IR,build
 F=ct.c_float
 
 class IRFFT512Tests(base.IRFFTTests):
@@ -56,7 +56,7 @@ class IRFFT512Tests(base.IRFFTTests):
         err=math.sqrt(sum((a-b)**2 for a,b in zip(y,exact))/len(x));rms=math.sqrt(sum(v*v for v in exact)/len(x))
         self.assertLess(20*math.log10(err/rms),-125)
     def test_same_256_ir_is_bit_identical_to_four_partition_layout(self):
-        ref=ct.CDLL(str(build(ROOT/('build/ir_fft512_reference'+('.dll' if os.name=='nt' else '.so')),ROOT/'tests/ir_fft_host.c',includes=[ROOT/'tests/stubs'])))
+        ref=ct.CDLL(str(build(ROOT/('build/ir_fft512_reference'+('.dll' if os.name=='nt' else '.so')),ROOT/'tests/ir_fft_host.c',includes=[ROOT/'tests/stubs'],flags=FULL_IR)))
         ref.k_load.argtypes=[ct.POINTER(F),ct.c_uint];ref.k_process.argtypes=[ct.POINTER(F),ct.POINTER(F),ct.POINTER(F),ct.c_uint,ct.c_uint,ct.c_uint]
         r=random.Random(512256);h=(F*256)(*[r.uniform(-1,1)/256 for _ in range(256)])
         ref.k_init(1);self.c.k_init(1);self.assertEqual(ref.k_load(h,256),1);self.assertEqual(self.c.k_load(h,256),1)

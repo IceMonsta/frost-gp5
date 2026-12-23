@@ -7,6 +7,9 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 INCLUDE_ROOT = ROOT
+# On the pedal the controller plays the cabinet and the DSP keeps 8 samples of it. The offline renderer
+# (tests/chain_host.c) and the tests of the DSP's own cabinet kernels use the whole 512.
+FULL_IR = ('-DFROST_IR_MAX=512', '-DFROST_IR_LOCAL_TAPS=128')
 
 def compiler():
     candidate = os.environ.get('CC') or shutil.which('clang') or shutil.which('gcc')
@@ -22,6 +25,7 @@ def build(output=None, source=None, includes=(), flags=()):
     cmd = [compiler(), '-std=c99', '-O2', '-ffp-contract=off', '-Wall', '-Wextra', '-Werror', '-shared']
     if os.name != 'nt': cmd += ['-fPIC']
     cmd += ['-I'+str(p) for p in [*includes, INCLUDE_ROOT]]
+    if source is None or Path(source).name == 'chain_host.c': flags = (*FULL_IR, *flags)
     cmd += list(flags)+[str(source or ROOT/'tests/chain_host.c'), '-o', str(output)]
     subprocess.run(cmd, check=True, capture_output=True, text=True)
     return output

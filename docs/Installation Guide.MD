@@ -23,9 +23,12 @@ See [Build Firmware](Build%20Firmware.md) for source builds.
 ## 2. Back up your sounds
 
 1. For stock Valeton firmware, use Valeton's editor to back up stock presets.
+   Frost leaves them in the pedal but cannot show or play them.
 2. For an existing Frost installation, connect in Frost Studio, open
    **Presets → Back up everything**, and keep the `.frostbackup` file.
 3. Keep stock and Frost backups separately; they are different formats.
+   From Frost 0.1 or 0.2, install 0.3.0 and let it start once before installing
+   0.4.0 or later: only 0.3.0 converts those presets.
 
 Firmware updates preserve existing Frost storage. Backups do not include
 unsaved live edits, so save those to a preset first.
@@ -89,7 +92,8 @@ immediately repeating a completed flash.
 6. Change Chain → Preset and Preset → Chain.
    Confirm audio resumes after saving the home-screen setting.
 
-First use with empty Frost storage supplies 20 editable factory presets.
+First use with empty Frost storage supplies 20 editable factory presets. They
+use Frost's own amp heads, so they play before you load a NAM capture.
 An existing Frost bank is retained. A firmware update does not need a factory
 reset; that reset erases user data.
 
@@ -105,6 +109,10 @@ reset; that reset erases user data.
 
 To return to stock, obtain the correct official GP-5 image from Valeton and
 choose it in the same installer. Stock firmware is not distributed here.
+**Valeton's firmware erases all NAM files stored in the pedal**, because it is larger
+than Frost and needs that space. Your Frost presets, IRs and settings stay and are
+there again when you reinstall Frost. Open **Presets → Back up everything** first and
+restore that file afterwards to get the NAM files back.
 Use your stock backup with the stock editor; a Frost backup is not converted
 into Valeton presets by changing firmware.
 

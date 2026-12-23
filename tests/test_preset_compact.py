@@ -32,7 +32,7 @@ class CompactPresetTests(unittest.TestCase):
     def setUp(self):self.lib.protocol_init()
     def body_b(self):
         w=self.body();w[L.at(27)]=bits(0.5)                                      # slot 0 parameter 0
-        for i in range(L.PW_IR,L.PW_IR+512):w[i]=bits(((i*13)%71-35)/90001.)          # a different first IR
+        for i in range(L.PW_IR,L.PW_IR+L.IR_SAMPLES):w[i]=bits(((i*13)%71-35)/90001.)          # a different first IR
         return w
     def read_reply(self,p):
         r=self.exchange(p);cmd,n,version,token,status,revision,index,count,*data=struct.unpack('<HH11I',r)

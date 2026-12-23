@@ -6,7 +6,7 @@ globalThis.location = { origin: 'http://localhost:8095', hash: '#about' };
 globalThis.document = { documentElement: { lang: 'pt-BR', dataset: { skin: 'frost' } } };
 Object.defineProperty(globalThis, 'navigator', { value: { userAgent: 'test', requestMIDIAccess: () => {} }, configurable: true });
 globalThis.addEventListener = () => {};
-const { collect, midiText, bluetoothPart } = await import('../../web/diagnostic.js?v=1.18.19');
+const { collect, midiText, bluetoothPart } = await import('../../web/diagnostic.js?v=1.19.0');
 
 assert.equal(midiText([0x0c, 0xc0, 0, 0]), 'PC 0 ch1 (preset 01)');
 assert.equal(midiText([0x0b, 0xbf, 28, 1]), 'CC 28 = 1 ch16');
@@ -44,7 +44,7 @@ const b = rep.pedal.midiBeforeSite;
 assert.equal(b.entries.length, 12); assert.equal(b.entries[3].text, 'PC 0 ch1 (preset 01)'); assert.equal(b.entries[5].self, true);
 assert.deepEqual(pedal.asked.filter(q => q[1] === 0x22).map(q => `${q[2]}/${q[3]}`), ['0/0', '8/0', '16/0', '0/1', '8/1'], 'live, then the copy, 8 at a time');
 assert.deepEqual(pedal.asked.find(q => q[1] === 0x21), [0x7e, 0x21], 'media status: only the 2-byte read');
-assert.equal(rep.site.version, '1.18.19'); assert.deepEqual(rep.controller, { found: true });
+assert.equal(rep.site.version, '1.19.0'); assert.deepEqual(rep.controller, { found: true });
 
 // A firmware without the log at all: said so, the rest still comes.
 const none = { async ask(q) { return q[1] === 0x22 ? new Uint8Array([0x7e, 0x22, 0]) : null; } };

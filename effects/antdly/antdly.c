@@ -21,16 +21,16 @@ typedef char AdAfterPitchdly[(FROST_PITCHDLY_WORDS<=FROST_ANTDLY_OFF)?1:-1];
 /* 2026-12-20: the tail delays' room (engine/metadata.h frost_ring_tail_start) starts where each owner's words end. */
 typedef char RtShimmer[(FROST_SHIMMER_WORDS+2048u==18432u && FROST_FREEZE_WORDS==17634u && FROST_REVERSE_WORDS==16384u &&
                         FROST_PITCHDLY_WORDS==16384u && FROST_LOFI_WORDS==8192u && FROST_DUCKVERB_WORDS==4096u &&
-                        FROST_VERBITY2_WORDS==20520u && FROST_CLEARCOAT_WORDS==19424u)?1:-1];
+                        FROST_VERBITY2_WORDS==20520u && FROST_CLEARCOAT_WORDS+1u==FROST_RING_CC_HQ)?1:-1];
 void frost_antdly_reset(FrostAntDelay *s)
 {s->distance=0.0f;s->lp[0]=s->lp[1]=0.0f;s->pos=s->valid=0;frost_dr_reset(&s->rate);}
-/* TIME in half-rate samples, clamped to the ring (40..165 ms). */
+/* TIME in half-rate samples, clamped to the ring (40..150 ms). */
 static inline __attribute__((always_inline)) float ad_desired(const float *p)
-{float d=p[0]*22.05f;if(d<882.0f)d=882.0f;if(d>FROST_ANTDLY_MAX_MS*22.05f)d=FROST_ANTDLY_MAX_MS*22.05f;return d;}
+{float d=p[0]*FROST_HALF_KHZ;if(d<960.0f)d=960.0f;if(d>FROST_ANTDLY_MAX_MS*FROST_HALF_KHZ)d=FROST_ANTDLY_MAX_MS*FROST_HALF_KHZ;return d;}
 /* DD-3's glide (~0.2 s, at least 0.25 sample per step); the first call snaps. */
 static inline __attribute__((always_inline)) float ad_glide(float distance,float desired)
 {
-    float d=desired-distance,step=d*(1.0f/512.0f);
+    float d=desired-distance,step=d*0.00179457607f;
     if(distance==0.0f)return desired;
     if(step<0.25f && step>-0.25f)step=d>0.25f?0.25f:d< -0.25f?-0.25f:d;
     return distance+step;

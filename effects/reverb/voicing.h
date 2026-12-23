@@ -36,6 +36,10 @@ FROST_VOICE_INLINE float frost_reverb_bass(float *z,float x,float amount)
 {return x-amount*frost_lp(z,x,frost_onepole(300.0f));}
 FROST_VOICE_INLINE float frost_reverb_bass_a(float *z,float x,float amount,float a)
 {return x-amount*frost_lp(z,x,a);}
+/* DAMP coefficient per sample: the pole was tuned at 44.1 kHz, so this is pole^(44.1/48). The unused float
+ * kernels of the compact target keep the plain value (see above). */
+FROST_VOICE_INLINE float frost_reverb_damp(float damp)
+{float a=1.0f-0.95f*damp;if(FROST_REVERB_VOICING)a-=0.09f*a*(1.0f-a);return a;}
 /* Jot/Moorer: a comb length L_i with feedback g decays 20*log10(g)/L_i dB/sample,
  * so equal gains make short combs die first and the longest ring alone (metallic).
  * g_i=decay^(L_i/Lmean) (Lmean=1218.5) gives all combs the same decay rate. */
@@ -45,10 +49,10 @@ if(step<=0.001f)return; /* settled, or still gliding within one step: keep the l
 z[0]=decay;
 if(decay<=0.0f){z[1]=z[2]=z[3]=z[4]=0.0f;return;}
 float lg=frost_log2(decay);
-z[1]=frost_exp2(lg*0.8280673f);if(z[1]>0.999f)z[1]=0.999f;
-z[2]=frost_exp2(lg*0.9462454f);if(z[2]>0.999f)z[2]=0.999f;
-z[3]=frost_exp2(lg*1.057858f);if(z[3]>0.999f)z[3]=0.999f;
-z[4]=frost_exp2(lg*1.167829f);if(z[4]>0.999f)z[4]=0.999f;}
+z[1]=frost_exp2(lg*0.7607868f);if(z[1]>0.999f)z[1]=0.999f;
+z[2]=frost_exp2(lg*0.869363f);if(z[2]>0.999f)z[2]=0.999f;
+z[3]=frost_exp2(lg*0.971907f);if(z[3]>0.999f)z[3]=0.999f;
+z[4]=frost_exp2(lg*1.072943f);if(z[4]>0.999f)z[4]=0.999f;}
 /* 4x4 Walsh/Hadamard feedback matrix (0.5 scale: strictly orthogonal, so the
  * mix preserves the feedback energy the per-line gains then decay). f holds
  * the scaled feedbacks g_i*fb_i on entry and the line inputs on exit, with
@@ -56,14 +60,14 @@ z[4]=frost_exp2(lg*1.167829f);if(z[4]>0.999f)z[4]=0.999f;}
 FROST_VOICE_INLINE void frost_reverb_hadamard(float *f,float s_in)
 {float a=f[0]+f[1],b=f[0]-f[1],c=f[2]+f[3],d=f[2]-f[3];
 f[0]=s_in+0.5f*(a+c);f[1]=s_in+0.5f*(b+d);f[2]=s_in+0.5f*(a-c);f[3]=s_in+0.5f*(b-d);}
-/* QUALITY STD (half-rate FDN, 22,050 Hz): primes near length/2, same delay
+/* QUALITY STD (half-rate FDN, 24,000 Hz): primes near length/2, same delay
  * in seconds. The segment starts at the full partition start, so no state
  * or memory change is needed; the mapping mirrors rv6's r16_rv6_half. */
-static const unsigned frost_reverb_half_lengths[FROST_REVERB_COMBS]={503u,577u,647u,683u};
+static const unsigned frost_reverb_half_lengths[FROST_REVERB_COMBS]={547u,631u,701u,743u};
 /* Input-diffuser lengths at half rate (primes near 149/2, 211/2, as in
  * rv6's half modes): the diffusers must keep their delay in seconds, or
  * their recirculating tail lasts twice as long in STD. */
-static const unsigned frost_reverb_half_ap_lengths[2]={73u,107u};
+static const unsigned frost_reverb_half_ap_lengths[2]={79u,113u};
 FROST_VOICE_INLINE float frost_reverb_half_gain(float g,unsigned length,unsigned half_length)
 {return frost_exp2(frost_log2(g)*(2.0f*(float)half_length/(float)length));}
 /* Cached half-rate gains gh_i = g_i^(Lh_i/L_i), same anchored 0.001 step as
@@ -80,7 +84,7 @@ for(i=0;i<FROST_REVERB_COMBS;++i){
     z[1u+i]=v>0.999f?0.999f:v;}}
 /* Slow triangle LFO for the FDN modulated taps: z[0] phase in [-1,1], z[1] dir.
  * Returns the parabolic shaping l*(1.5-0.5*l*l) (smooth at the turnarounds,
- * no sin()) and advances one sample at 4*0.6/44100 per step (~0.6 Hz full
+ * no sin()) and advances one sample at 4*0.6/48000 per step (~0.6 Hz full
  * cycle). State is sanitized on entry so a stale or poisoned slot can never
  * push a read tap out of its line. */
 FROST_VOICE_INLINE float frost_reverb_mod(float *z)
@@ -88,7 +92,7 @@ FROST_VOICE_INLINE float frost_reverb_mod(float *z)
 if(!(dir==1.0f||dir==-1.0f))dir=1.0f;
 if(l>1.0f)l=1.0f;else if(l<-1.0f)l=-1.0f;
 {float shaped=l*(1.5f-0.5f*l*l);
-l+=dir*5.4421769e-05f;
+l+=dir*5.0e-05f;
 if(l>1.0f){l=2.0f-l;dir=-1.0f;}else if(l<-1.0f){l=-2.0f-l;dir=1.0f;}
 z[0]=l;z[1]=dir;return shaped;}}
 /* Half-rate variant: one full cycle every other half-rate sample, so the
@@ -98,7 +102,7 @@ FROST_VOICE_INLINE float frost_reverb_mod_half(float *z)
 if(!(dir==1.0f||dir==-1.0f))dir=1.0f;
 if(l>1.0f)l=1.0f;else if(l<-1.0f)l=-1.0f;
 {float shaped=l*(1.5f-0.5f*l*l);
-l+=dir*0.0001088035f;
+l+=dir*0.0001f;
 if(l>1.0f){l=2.0f-l;dir=-1.0f;}else if(l<-1.0f){l=-2.0f-l;dir=1.0f;}
 z[0]=l;z[1]=dir;return shaped;}}
 #endif

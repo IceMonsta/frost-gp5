@@ -5,8 +5,8 @@
 
 static inline __attribute__((always_inline)) float rc_flush(float v){return (v<1e-20f && v>-1e-20f)?0.0f:v;}
 #define RC_MASK 2047u
-#define RC_XF_LEN 176u
-#define RC_XF_INV 0.0056818182f
+#define RC_XF_LEN 192u
+#define RC_XF_INV 0.00520833333f
 
 static inline __attribute__((always_inline)) float rc_read(const int16_t *buf, unsigned wr, float delay)
 {
@@ -38,7 +38,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(ricochet) void frost_ricochet_block(void *sta
     int hold, idx;
     float mix=frost_clampf(p[3],0.0f,100.0f)*0.01f, semi, target_lr;
     float rise_ms=frost_clampf(p[1],20.0f,1500.0f), fall_ms=frost_clampf(p[2],20.0f,1500.0f);
-    unsigned rise_len=(unsigned)(rise_ms*44.1f+0.5f), fall_len=(unsigned)(fall_ms*44.1f+0.5f);
+    unsigned rise_len=(unsigned)(rise_ms*FROST_KHZ+0.5f), fall_len=(unsigned)(fall_ms*FROST_KHZ+0.5f);
     int16_t *buf=s->buf;
     unsigned wr=s->wr, g_pos=s->glide_pos, g_len=s->glide_len, xf_pos=s->xf_pos;
     float delay=s->delay, lr=s->lr, ratio=s->ratio;

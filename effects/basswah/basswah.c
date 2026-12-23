@@ -4,7 +4,7 @@
 #include "../../engine/overlay_far_on.h"
 
 static inline __attribute__((always_inline)) float bw_flush(float v){return (v<1e-20f && v>-1e-20f)?0.0f:v;}
-#define BW_FMAX 0.45f     /* frequency coefficient ceiling (about 3.2 kHz at 44.1 kHz) */
+#define BW_FMAX 0.4134375f     /* frequency coefficient ceiling (about 3.2 kHz at 48 kHz) */
 
 void frost_basswah_reset(FrostBassWah *s){s->env=s->lp=s->bp=0.0f;}
 /* One block: the knob-derived values are computed once. The per-sample entry
@@ -13,7 +13,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(basswah) void frost_basswah_block(void *state
 {
     FrostBassWah *s=(FrostBassWah *)state;unsigned i;
     const float sens=p[0]*0.01f,
-        kenv=4.0f*sens*sens,                                   /* envelope to coefficient */
+        kenv=3.675f*sens*sens,                                   /* envelope to coefficient */
         f0=2.0f*FROST_PI*frost_clampf(p[1],80.0f,600.0f)*(1.0f/FROST_FS),
         q=1.0f/(0.7f*frost_exp2(frost_clampf(p[2],0.0f,100.0f)*0.03f)),   /* damping 1/Q: Q 0.7 .. 5.6 */
         gin=0.6f+0.4f*q,                                       /* less input as Q rises */

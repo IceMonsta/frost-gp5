@@ -605,6 +605,7 @@ export default {
     'Your presets section is not overwritten.': 'A parte dos seus presets não é sobrescrita.',
     'Restore stock firmware': 'Restaurar o firmware original',
     'This file is neither Frost nor Valeton\'s firmware. Only install it if you trust where it came from.': 'Este arquivo não é nem o Frost nem o firmware da Valeton. Só instale se confiar na origem dele.',
+    'Valeton\'s firmware erases all NAM files stored in the pedal. Your Frost presets, IRs and settings stay. To keep the NAM files, cancel and use Presets → Back up everything first.': 'O firmware da Valeton apaga todos os arquivos NAM guardados no pedal. Seus presets do Frost, seus IRs e os ajustes ficam. Para não perder os arquivos NAM, cancele e use antes Presets → Fazer backup de tudo.',
     'This replaces the pedal\'s firmware and takes about 90 seconds. Keep the pedal connected and powered until it restarts.': 'Isto substitui o firmware do pedal e leva uns 90 segundos. Mantenha o pedal conectado e ligado até ele reiniciar.',
     'Install stopped.': 'Instalação interrompida.',
     'Putting the pedal into update mode…': 'Colocando o pedal no modo de atualização…',
@@ -1626,6 +1627,7 @@ export default {
   },
 
   patterns: {
+    '{text} This replaces the pedal\'s firmware and takes about 90 seconds. Keep the pedal connected and powered until it restarts.': '{0} Isto substitui o firmware do pedal e leva uns 90 segundos. Mantenha o pedal conectado e ligado até ele reiniciar.',
     "About {}: what it does and similar pedals": "Sobre {0}: o que faz e pedais parecidos",
     "Group {}": "Grupo {0}",
     "Footswitch {} in group {} did not match after writing. Choose Write to controller to retry.": "A configuração do botão {0} do grupo {1} ficou diferente após a gravação. Escolha Gravar no controlador para tentar novamente.",
@@ -1736,6 +1738,7 @@ export default {
     // presets
     'Load preset {}?': 'Carregar o preset {0}?',
     'Preset {} loaded.': 'Preset {0} carregado.',
+    'Slot {} is empty: build a sound here and save it.': 'O slot {0} está vazio: crie um som aqui e salve.',
     '{} of {} slots · select to load or save': '{0} de {1} slots · selecione para carregar ou salvar',
     '{} of {} slots match · select to load or save': '{0} de {1} slots encontrados · selecione para carregar ou salvar',
     '{} of {} presets{} · click to load': '{0} de {1} presets{2} · clique para carregar',

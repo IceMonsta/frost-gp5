@@ -1,14 +1,14 @@
 """Host checks for the browser/Node FCM converter (web/converter, EXPERIMENTAL).
 Converted models are approximations of NAM; these check the pipeline's parts:
-record bytes identical to tools/fcm_bank.py, biquad fit, hand-written gradients
+record bytes identical to tests/amp_records.py, biquad fit, hand-written gradients
 against finite differences, resampler, NAM block render, a short smoke run.
 Skips when Node.js is not installed."""
 import json,math,shutil,subprocess,sys,unittest
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(ROOT/'tools'),str(ROOT/'tests')]
-import fcm_bank as B
-from test_fcm import model
+import amp_records as B
+from amp_records import model
 NAM=ROOT.parent/'upstream/NeuralAmpModelerCore/example_models/A2.nam'
 @unittest.skipUnless(shutil.which('node'),'Node.js not installed')
 class ConverterTests(unittest.TestCase):

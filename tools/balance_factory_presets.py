@@ -18,7 +18,7 @@ import struct
 import wave
 from cab_ir import convert,q15
 from factory_presets import build_bank
-from host import build,ROOT
+from host import FULL_IR,build,ROOT
 from library_render import phrase
 
 def main():
@@ -32,13 +32,13 @@ def main():
     records=[(out/'before'/('%02d.fpst'%i)).read_bytes() for i in range(1,21)]
     h,info=convert(args.cab.read_bytes(),args.cab.name,512);q,scale=q15(h)
     ir=(ct.c_float*512)(*[v*scale for v in q])
-    dll=build(out/('render.dll' if os.name=='nt' else 'render.so'),ROOT/'tests/factory_level_host.c')
+    dll=build(out/('render.dll' if os.name=='nt' else 'render.so'),ROOT/'tests/factory_level_host.c',flags=FULL_IR)
     c=ct.CDLL(str(dll.resolve()));ptr=ct.POINTER(ct.c_float)
     c.factory_setup.argtypes=[ct.POINTER(ct.c_uint8),ptr,ct.c_uint]
     c.factory_render.argtypes=[ptr,ptr,ct.c_uint]
     c.factory_energy.argtypes=[ptr,ct.c_uint];c.factory_energy.restype=ct.c_double
     x=phrase();peak=max(map(abs,x));active=len(x)
-    signals=[(level,(ct.c_float*(active+44100))(*[v*level/peak for v in x])) for level in (.08,.20,.40)]
+    signals=[(level,(ct.c_float*(active+48000))(*[v*level/peak for v in x])) for level in (.08,.20,.40)]
     n=len(signals[0][1]);dst=(ct.c_float*n)()
     def measure(record,save=None):
         energies=[];peaks=[]
@@ -49,7 +49,7 @@ def main():
             energies.append(c.factory_energy(dst,active));peaks.append(max(map(abs,dst)))
             if save and level==.20:
                 with wave.open(str(out/(save+'.wav')),'wb') as w:
-                    w.setparams((1,2,44100,0,'NONE','not compressed'))
+                    w.setparams((1,2,48000,0,'NONE','not compressed'))
                     w.writeframes(struct.pack('<'+'h'*n,*[max(-32768,min(32767,round(v*32767))) for v in dst]))
         return dict(energy=energies[1],energies=energies,peaks=peaks)
     before=[measure(record) for record in records]
@@ -70,7 +70,7 @@ def main():
     for row,result,record in zip(source['presets'],rows,records):
         level=max(1,min(100,round(result['required_level']*limiting)))
         row['chain'][result['slot']]['params']['LEVEL']=level
-        data=bytearray(record);slot=result['slot'];offset=32+36*slot
+        data=bytearray(record);slot=result['slot'];offset=32+44*slot
         param=4 if data[offset]==44 else 6
         struct.pack_into('<f',data,offset+4+4*param,float(level))
         measured=measure(data,save='%02d-%s'%(result['number'],row['name'].replace(' ','-')))

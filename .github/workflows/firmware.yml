@@ -29,7 +29,7 @@ jobs:
           python tools/build.py release --work "$RUNNER_TEMP/frost-work" 2>&1 | tee "$RUNNER_TEMP/build.log"
       - name: Flash and RAM report
         run: python tools/flash_report.py "$RUNNER_TEMP/build.log" --min-free 256
-      # The website admits chains with the overlay sizes in web/effects.json (from tools/overlay_bytes.json): both
+      # The website admits chains with the overlay sizes in web/effects-48k.json (from tools/overlay_bytes_48k.json): both
       # must come from an image of this tree. Regenerate them from the image just built and fail if they differ.
       - name: Overlay sizes and website catalog match the image
         shell: bash
@@ -38,7 +38,7 @@ jobs:
           test -n "$image"
           python tools/overlay_bytes.py "$image"
           python tools/export_effects.py
-          git diff --exit-code -- tools/overlay_bytes.json web/effects.json
+          git diff --exit-code -- tools/overlay_bytes_48k.json web/effects-48k.json
       - uses: actions/upload-artifact@v4
         with:
           name: frost-image

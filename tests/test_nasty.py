@@ -16,7 +16,7 @@ def reference(x,p):
     note=int(round(max(-12,min(12,p[0]))));bend=max(-100,min(100,p[1]))*.12
     speed=2**((note+bend)/12);g=max(0,min(1,p[2]/100));fbk=max(0,min(1,p[3]/100))*.98
     wet=max(0,min(1,p[4]/100));lev=(p[5]*.02)**2
-    w=int(168.577982*2**(-(int(g*72)-36)/12))
+    w=int(183.486239*2**(-(int(g*72)-36)/12))
     d=[0.0]*2048;i=1;o=1.0;sw=0.0;fb=0.0;tr=False;out=[]
     for xi in x:
         v=xi+fb*fbk
@@ -57,7 +57,7 @@ class NastyTests(unittest.TestCase):
             self.assertTrue(lo<f<hi,(iv,f))
     def test_unison_is_one_loop_late(self):
         x=sine(6000,330,.4);y=self.k.run(x,params(0,grind=25,mix=100))
-        w=475   # loop of 476: the slot at the write head was written 475 samples ago
+        w=int(183.486239*2**(18/12))-1   # the slot at the write head was written a loop less one sample ago
         self.assertLess(max(abs(y[n]-x[n-w]) for n in range(w,len(x))),2/8192)
     def test_mix_zero_is_dry_at_level(self):
         x=sine(4000,110,.6)

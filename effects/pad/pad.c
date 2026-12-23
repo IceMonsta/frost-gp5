@@ -16,18 +16,18 @@
 #define SPD_G 0.65f                       /* allpass coefficient */
 #define SPD_FB 0.40f                      /* the cloud: TONE's output back into the first allpass */
 #define SPD_SWING 5.0f                    /* the second allpass swings +/- this many core samples */
-#define SPD_LFO (0.45f/22050.0f)          /* at 0.45 Hz */
+#define SPD_LFO (0.45f/FROST_HALF_FS)          /* at 0.45 Hz */
 #define SPD_NORM 0.70710678f              /* four grains whose squared windows add up to 2 */
 #define SPD_WIDTH 0.6f                    /* STEREO: side level */
 #define SPD_STACK 0.8f                    /* STACK: how much of the sounding pad goes into the next one */
-#define SPD_MS (1.0f/2205.0f)             /* mean-square followers, 100 ms */
+#define SPD_MS (1.0f/2400.0f)             /* mean-square followers, 100 ms */
 #define SPD_QUIET 1.0e-5f                 /* an envelope under this is silent (-100 dB) */
 #define SPD_TAIL 16384u                   /* core samples the cloud rings on after the grains stop */
-#define SPD_ATT (1.0f/(1.0f+0.001f*22050.0f))   /* AUTO: fast follower, 1 ms up */
-#define SPD_REL (1.0f/(1.0f+0.020f*22050.0f))   /* 20 ms down */
-#define SPD_SLOW (1.0f/(1.0f+0.200f*22050.0f))  /* slow follower, 200 ms */
+#define SPD_ATT (1.0f/(1.0f+0.001f*FROST_HALF_FS))   /* AUTO: fast follower, 1 ms up */
+#define SPD_REL (1.0f/(1.0f+0.020f*FROST_HALF_FS))   /* 20 ms down */
+#define SPD_SLOW (1.0f/(1.0f+0.200f*FROST_HALF_FS))  /* slow follower, 200 ms */
 #define SPD_GATE 0.01f                    /* an attack must also beat this (-40 dB) */
-#define SPD_SW_TOP 0.85487f               /* SWEEP: 2 pi 3 kHz / 22,050, the top of the sweep */
+#define SPD_SW_TOP 0.785398163f               /* SWEEP: 2 pi 3 kHz / 24,000, the top of the sweep */
 #define SPD_CLEAR 1024u                   /* output samples to clear the workspace in after a reset */
 #define SPD_CLEAR_STEP 9u                 /* 32-bit words a sample: 9 x 1,024 covers FROST_PAD_WORDS / 2 */
 typedef char SpdClearCovers[(SPD_CLEAR*SPD_CLEAR_STEP*2u>=FROST_PAD_WORDS)?1:-1];
@@ -75,7 +75,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(pad) void frost_pad_block(void *state,const f
          * exponential over five octaves); damping 1.3 .. 0.4 */
         sweep=frost_clampf(p[8]*0.01f,0.0f,1.0f),
         sw_lo=SPD_SW_TOP*frost_exp2(-5.0f*sweep),sw_span=SPD_SW_TOP-sw_lo,sw_q=1.3f-0.9f*sweep,
-        sw_inc=sweep>0.0f?(0.05f/22050.0f)*frost_exp2(frost_clampf(p[9],0.0f,100.0f)*0.0664386f):0.0f;   /* 0.05 .. 5 Hz */
+        sw_inc=sweep>0.0f?(0.05f/FROST_HALF_FS)*frost_exp2(frost_clampf(p[9],0.0f,100.0f)*0.0664386f):0.0f;   /* 0.05 .. 5 Hz */
     unsigned rec=s->rec,play=s->play,seam=s->seam,oseam=s->oseam,gph=s->gph,a1=s->a1,a2=s->a2,
         last=s->hold,pend=s->pend,fill=s->fill,tail=s->tail,rng=s->rng,armed=s->armed;
     float env=s->env,oenv=s->oenv,ostep=s->ostep,tone=s->tone,hp=s->hp,side=s->side,lfo=s->lfo,
@@ -147,7 +147,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(pad) void frost_pad_block(void *state,const f
                 gph=(gph+1u)&SPD_GM;
                 power+=SPD_MS*(raw*raw-power);
                 if(!(gph&63u))aim=frost_clampf(__builtin_sqrtf(want/(power+1.0e-9f)),0.5f,2.0f);
-                gain+=0.002f*(aim-gain);
+                gain+=0.0018376494f*(aim-gain);
                 mid=env*gain*raw+oenv*old;
                 if(st)cw=(SPD_NORM/8192.0f)*(env*gain*(g[0]-g[1])+oenv*(o[0]-o[1]));
                 if(oenv>0.0f){oenv-=ostep;if(oenv<SPD_QUIET)oenv=0.0f;}

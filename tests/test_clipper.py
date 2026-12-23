@@ -7,7 +7,7 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
 from host import build
 CLIPPER=76;DS1=15
-FS=44100
+FS=48000
 DRIVE,TONE,LEVEL,TYPE=range(4)
 def rms(x):return math.sqrt(sum(v*v for v in x)/max(1,len(x)))
 def tone(y,f):
@@ -33,7 +33,7 @@ class ClipperTests(unittest.TestCase):
         self.assertEqual(c.lib_category(CLIPPER),c.lib_category(DS1))    # DISTORTION
         self.assertEqual(c.lib_workspace(CLIPPER),0)                      # no ring
     def test_catalog(self):
-        e=json.loads((ROOT/'web/effects.json').read_text())['effects'][str(CLIPPER)]
+        e=json.loads((ROOT/'web/effects-48k.json').read_text())['effects'][str(CLIPPER)]
         self.assertEqual(e['short'],'CLIPPER');self.assertEqual(e['params'][3]['labels'],['TANH','CLIP','HEAVY'])
     def test_clean_at_drive_zero(self):
         """DRIVE 0, TONE 100, LEVEL 50: a quiet note comes out at about its own level."""
@@ -49,10 +49,10 @@ class ClipperTests(unittest.TestCase):
             self.assertLess(max(abs(v) for v in y),3.0,t)                  # +12 dB LEVEL on a clipped (~0.5-0.7) signal
     def test_harmonics_by_type(self):
         """TANH has even harmonics (its offset), CLIP is symmetric (odd only), HEAVY is the most compressed."""
-        n=8820;x=[.3*math.sin(2*math.pi*200*i/FS) for i in range(n+4410)]
+        n=9600;x=[.3*math.sin(2*math.pi*200*i/FS) for i in range(n+4800)]
         h={}
         for t in (0.,1.,2.):
-            y=self.render(x,{DRIVE:70.,TONE:100.,TYPE:t})[4410:]
+            y=self.render(x,{DRIVE:70.,TONE:100.,TYPE:t})[4800:]
             h[t]=(tone(y,200),tone(y,400),tone(y,600),rms(y)/max(abs(v) for v in y))
         self.assertGreater(h[0][1],.05*h[0][0])          # TANH: a clear 2nd harmonic
         self.assertLess(h[1][1],.01*h[1][0])             # CLIP: no 2nd harmonic

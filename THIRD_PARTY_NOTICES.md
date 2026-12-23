@@ -4,6 +4,8 @@ Frost's hardware adapter follows [OpenGP5](https://github.com/OpenGP5/OpenGP5) i
 
 Native NAM research kernels, archived separately from the product source, were locally implemented during research using NAM-to-Zoom and NeuralAmpModelerCore as references. Official NAM Core/Eigen/AudioDSPTools are not linked or vendored into this standalone host/embedded build. The broader research workspace retains its source pins and independent reference tests.
 
+The optional 48 kHz native profile builds the MIT-licensed [OpenGP5 NAM-Loader](https://github.com/OpenGP5/NAM-Loader) A2-Lite kernel, block packing and cabinet convolver from the revision pinned in `tools/build_native_nam_baseline.py`. The source and its license are staged outside Frost. The firmware builder retains the NAM-Loader notice beside the resulting image. The website's `web/native/nam.js` is OpenGP5's browser converter for the same capture format, and `web/native/cab.js` follows NAM-Loader's `tools/make_cab.py`. Both are MIT licensed.
+
 Integer arithmetic in the separately archived native quantized research derives from the Thomas Hammer MIT nam-core 0.15.6 reference inspected during research, with locally authored M4 kernels, delay retiming and rate conversion. It is not the original Zoom kernel. The original JavaScript bundle, converters/calibration and private generated capture banks are not distributed in this snapshot. The MIT notices below apply to those adaptations.
 
 The default hardware diagnostic uses a locally generated synthetic FIR, not a cabinet capture. No trained NAM weights, stock firmware or user IR assets are bundled. Historical migration records are retained outside the product source tree.
@@ -23,11 +25,13 @@ MIT notice below applies. No vendor radio library or stock firmware is linked.
 
 ## Built-in cabinet impulse response
 
-Release firmware images embed one cabinet impulse response as the built-in cabinet (CAB 00): **"Cookie Monster"** (`01-cookie-monster.wav`) from the **Jesters Brutal Pack 1.0** by Jesters, released under **CC0 1.0** (public domain dedication). Frost obtained it from OrbitCab by Darwin's Cat (`github.com/darwinscat/orbitcab`, `resources/ir/`), whose asset ledger (`docs/ASSET-LICENSES.md`) recorded the pack's CC0 grant; that repository is no longer online. The same WAV is attached to the [v0.1.1 release](https://github.com/freelender/frost-gp5/releases/tag/v0.1.1) for source builds (SHA-256 `48b4e8dc8bde8595f8b8153128e99debd981c30b2b7a427e8bf8f3db0a84f49f`). For the firmware it is trimmed to 512 taps and stored as 16-bit coefficients. CC0 requires no attribution; this credit is given with thanks. The WAV itself is not part of this source tree.
+Release firmware images embed one cabinet impulse response as the built-in cabinet (CAB 00): **"Cookie Monster"** (`01-cookie-monster.wav`) from the **Jesters Brutal Pack 1.0** by Jesters, released under **CC0 1.0** (public domain dedication). Frost obtained it from OrbitCab by Darwin's Cat (`github.com/darwinscat/orbitcab`, `resources/ir/`), whose asset ledger (`docs/ASSET-LICENSES.md`) recorded the pack's CC0 grant; that repository is no longer online. The original WAV is attached to the [v0.1.1 release](https://github.com/freelender/frost-gp5/releases/tag/v0.1.1) (SHA-256 `48b4e8dc8bde8595f8b8153128e99debd981c30b2b7a427e8bf8f3db0a84f49f`). For the firmware it is resampled to 48 kHz and trimmed to 512 taps: `assets/cabinet/cookie-monster-512-48k.cab` in this source tree. CC0 requires no attribution; this credit is given with thanks. The WAV itself is not part of this source tree.
 
 MIT License
 
 Copyright (c) 2026 the OpenGP5 contributors
+
+Copyright (c) 2026 the NAM Loader contributors
 
 Copyright (c) 2026 Aleksandar Vukasinovic
 

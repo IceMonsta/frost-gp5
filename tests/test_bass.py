@@ -8,7 +8,7 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
 from host import build
 BASS,POG,DROP=66,28,34
-FS=44100
+FS=48000
 def rms(x):return math.sqrt(sum(v*v for v in x)/len(x))
 def tone(x,f):
     s=sum(v*cmath.exp(-2j*math.pi*f*i/FS) for i,v in enumerate(x));return 2*abs(s)/len(x)
@@ -34,7 +34,7 @@ class BassTests(unittest.TestCase):
         self.assertEqual(c.lib_workspace(BASS),0);self.assertEqual(c.lib_parameter_count(BASS),4)
         self.assertEqual(c.lib_state_bytes(),160)              # SHIMMER sets the size (denser tail, 2026-12-12); nothing else grew
         self.assertEqual([c.lib_bound(BASS,p,2) for p in range(4)],[100.,0.,50.,50.])   # SUB 100, DRY 0: bass only
-        d=json.loads((ROOT/'web/effects.json').read_text())
+        d=json.loads((ROOT/'web/effects-48k.json').read_text())
         self.assertEqual([p['name'] for p in d['effects'][str(BASS)]['params']],['SUB','DRY','TONE','LEVEL'])
         self.assertEqual(d['effects'][str(BASS)]['category'],8)
         self.assertEqual(d['picker'][8],[DROP,POG,BASS,86,101,105,111,112,115])   # SUBOCT, FREQOUT (101), NASTY (105), SYNTH (111), WHAMMY (112)

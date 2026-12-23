@@ -5,13 +5,13 @@ import sys
 import unittest
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
-from host import build
+from host import FULL_IR,build
 
 class ConnectedTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.lib=ct.CDLL(str(build(ROOT/('build/chain_connected.dll' if os.name=='nt' else 'build/chain_connected.so'),
-            ROOT/'tests/chain_connected_host.c',includes=[ROOT,ROOT/'tests/stubs'])))
+            ROOT/'tests/chain_connected_host.c',includes=[ROOT,ROOT/'tests/stubs'],flags=FULL_IR)))
         cls.lib.connected_set.argtypes=[ct.c_uint32,ct.c_uint32]
     def setUp(self):self.lib.connected_init()
     def test_startup_resync_and_readback(self):

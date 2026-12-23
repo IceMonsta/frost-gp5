@@ -7,7 +7,7 @@
 // them up: no affiliation, and Frost's models are its own DSP (see NOTE). When unsure, an effect has none.
 // tests/js/effect_info.mjs checks that every effect in effects.json has an entry.
 
-import { controlNotes, tipFor } from './effect_controls.js?v=1.18.19';
+import { controlNotes, tipFor } from './effect_controls.js?v=1.19.0';
 
 export const NOTE = 'References are for comparison only. Product and company names are trademarks of their owners; Frost is not affiliated with or endorsed by them, and its models are its own DSP, not exact copies.';
 export const LIKE = 'Similar to / inspired by';
@@ -142,9 +142,14 @@ export const INFO = {
   105: ['A gritty pitch shifter that sounds like an old sampler, -12 to +12 semitones; BEND on an expression pedal works like a whammy.', ['Airwindows PitchNasty', 'DigiTech Whammy']],
 };
 
+// The 48 kHz firmware's NAM block runs the capture itself.
+const NATIVE = { 33: ['Runs a NAM A2 Lite capture on the pedal\'s second processor; the DSP percent counts only its link and tone controls. Add an IR block for the cabinet: it stays right after the NAM. Load captures under NAMs & IRs; without one the guitar passes through unchanged.', ['Neural Amp Modeler (NAM)']] };
+let native = false;
+/** Describe the effects of the 48 kHz firmware, or of the regular one (live.js useCatalog). */
+export const useNativeInfo = on => { native = !!on; };
 /** { about, like[] } for an effect type, or null when there is none. */
 export function effectInfo(type) {
-  const e = INFO[type];
+  const e = (native && NATIVE[type]) || INFO[type];
   return e ? { about: e[0], like: e[1] } : null;
 }
 

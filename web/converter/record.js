@@ -1,4 +1,4 @@
-// FCM record (400 bytes) exactly as tools/fcm_bank.py pack_record writes it:
+// FCM record (400 bytes) as regular Frost stores it (tests/amp_records.py pack_record):
 // name[16] | n_pre n_mid n_post (u32) | pre/mid/post 4 x [b0 b1 b2 a1 a2] (f32) |
 // gain Ap0 Ap1 An0 An1 Kp0 Kp1 Kn0 Kn1 | env_a env_k0 env_k1 | aa[20] | crc32(zlib) of the first 396 bytes.
 export const RECORD_BYTES = 400, SOS = 4, AA_TAPS = 20;

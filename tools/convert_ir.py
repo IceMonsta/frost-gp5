@@ -1,4 +1,4 @@
-"""Convert a mono PCM16/44.1 kHz cabinet IR WAV to exact float32 C constants.
+"""Convert a mono PCM16/48.0 kHz cabinet IR WAV to exact float32 C constants.
 
 No automatic resampling, truncation, normalization or invented cabinet capture.
 --diagnostic emits a labeled synthetic FIR solely for timing/reference tests.
@@ -11,8 +11,8 @@ import wave
 
 def coefficients(path):
     with wave.open(path if hasattr(path,'read') else str(path),'rb') as w:
-        if (w.getnchannels(),w.getsampwidth(),w.getframerate(),w.getcomptype())!=(1,2,44100,'NONE'):
-            raise ValueError('IR requires mono PCM16 at 44100 Hz')
+        if (w.getnchannels(),w.getsampwidth(),w.getframerate(),w.getcomptype())!=(1,2,48000,'NONE'):
+            raise ValueError('IR requires mono PCM16 at 48000 Hz')
         n=w.getnframes()
         if not 1<=n<=512:raise ValueError('IR must have 1..512 samples; no implicit truncation')
         raw=w.readframes(n)

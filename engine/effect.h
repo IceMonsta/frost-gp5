@@ -13,7 +13,7 @@
 #include "../effects/drop_tune/drop_tune.h"
 #include "../effects/delays/delays.h"
 #include "../effects/reverbs/reverbs.h"
-#include "../effects/fcm/fcm_effect.h"
+#include "../effects/nam/nam.h"
 #include "../effects/reverb/storage.h"
 #include "../effects/ns1x/ns1x.h"
 #include "../effects/multiband/multiband.h"
@@ -117,7 +117,7 @@ typedef union {
     FrostDD3 dd3;
     FrostDM2 dm2;
     FrostReverbActiveModel reverb_model;
-    FrostFcm fcm;
+    FrostNam nam;
     FrostNS1X ns1x;
     FrostMultiband multiband;
     FrostHlpf hlpf;              /* merged HPF+LPF (type 37) */

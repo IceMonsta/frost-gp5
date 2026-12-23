@@ -6,9 +6,9 @@ import { readFileSync } from 'node:fs';
 const catalog = JSON.parse(readFileSync(new URL('../../web/effects.json', import.meta.url)));
 globalThis.fetch = async () => ({ json: async () => catalog });
 globalThis.document = { documentElement: { dataset: { skin: 'frost' } }, addEventListener() {}, getElementById: () => null };
-const { LiveView, loadCatalog } = await import('../../web/live.js?v=1.18.19');
-const { refusal } = await import('../../web/dsp_cost.js?v=1.18.19');
-const { makeTranslator } = await import('../../web/i18n.js?v=1.18.19');
+const { LiveView, loadCatalog } = await import('../../web/live.js?v=1.19.0');
+const { refusal } = await import('../../web/dsp_cost.js?v=1.19.0');
+const { makeTranslator } = await import('../../web/i18n.js?v=1.19.0');
 await loadCatalog();
 const E = 255, id = s => Number(Object.entries(catalog.effects).find(([, e]) => e.short === s)[0]);
 const view = (names, vals = {}) => { const v = Object.create(LiveView.prototype), types = [...names.map(id), ...Array(9 - names.length).fill(E)];
@@ -31,7 +31,7 @@ const v = view(['SHIMMER', 'DIGI'], { 0: { type: id('SHIMMER'), values: [] }, 1:
 const cap = v.timeCap(1, 2, 320);
 sentences.push(cap.why);
 for (const lang of ['es', 'pt-BR']) {
-  const t = makeTranslator((await import(`../../web/lang/${lang}.js?v=1.18.19`)).default);
+  const t = makeTranslator((await import(`../../web/lang/${lang}.js?v=1.19.0`)).default);
   for (const s of sentences) { const out = t(s); assert.notEqual(out, s, `${lang}: ${s}`); assert.doesNotMatch(out, /Replace|beside|plays at most/, `${lang}: ${out}`); }
 }
 
@@ -47,8 +47,8 @@ vb.vals[0].values[5] = 0; vb.vals[1].values[7] = 0;
 assert.equal(vb.timeCap(1, 0, 800).short, '70MAX', 'VERBITY2 HQ keeps most of the ring');
 // The demo pedal refuses what the delay memory cannot hold, as the pedal does (7E 17 answers 0, the refusal counter moves,
 // no DSP LIMIT / CHAIN TOO BIG code), and the page says MEMORY IN USE.
-{ const { simulatedPedal } = await import('../../web/sim.js?v=1.18.19');
-  const { LiveChain } = await import('../../web/live.js?v=1.18.19');
+{ const { simulatedPedal } = await import('../../web/sim.js?v=1.19.0');
+  const { LiveChain } = await import('../../web/live.js?v=1.19.0');
   const sim = simulatedPedal(catalog), chain = new LiveChain(q => sim.ask(q)), fast = { delay: () => new Promise(r => setTimeout(r, 1)) };
   assert.equal(await chain.setType(6, id('SHIMMER'), fast), true);
   assert.equal(await chain.setType(7, id('DIGI'), fast), true, 'a tail delay beside SHIMMER');

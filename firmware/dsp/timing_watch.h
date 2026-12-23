@@ -115,7 +115,7 @@ static inline void frost_service_take(FrostServiceWatch *w){w->slot_epoch=w->epo
 #ifndef FROST_SERVICE_RESERVE
 #define FROST_SERVICE_RESERVE 12000u
 #endif
-#define FROST_SERVICE_PERIOD 278494u      /* 64 samples at 44.1 kHz, DWT cycles (dsp_usage_wire.h) */
+#define FROST_SERVICE_PERIOD 255808u      /* 64 samples at 48 kHz, DWT cycles (dsp_usage_wire.h) */
 #define FROST_SERVICE_PATIENCE 24u        /* blocks, ~35 ms */
 static uint32_t frost_service_wait_epoch,frost_service_waits,frost_service_deferred,frost_service_forced;
 static inline unsigned frost_service_room(uint32_t last_end,uint32_t last_total,uint32_t now)

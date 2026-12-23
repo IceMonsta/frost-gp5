@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(Frost VERSION 0.3.0 LANGUAGES C)
+project(Frost VERSION 0.4.0 LANGUAGES C)
 add_library(frost_dsp STATIC
   engine/chain.c
   engine/preset.c
@@ -87,8 +87,7 @@ add_library(frost_dsp STATIC
   effects/vintage_fuzz/vintage_fuzz.c
   effects/acoustic/acoustic.c
   effects/amp_heads/amp_heads.c
-  effects/fcm/fcm_effect.c
-  effects/fcm/fcm_transfer.c
+  effects/nam/nam.c
 )
 target_compile_features(frost_dsp PUBLIC c_std_99)
 target_include_directories(frost_dsp PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")

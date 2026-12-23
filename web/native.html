@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Frost native NAM · Captures and cabinets</title>
+<meta name="theme-color" content="#080d16">
+<link rel="icon" href="frost_mark.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="style.css?v=1.19.0">
+<link rel="stylesheet" href="native/page.css?v=1.19.0">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="nativebar">
+  <a class="brand" href="./" aria-label="Frost Studio: open the regular editor"><img src="frost_mark.svg" alt="" width="40" height="40"><span><span class="brandname">FROST</span><span class="brandsub">NAM A2 LITE</span></span></a>
+  <span class="status" id="status" data-kind="off" role="status"><span class="dot" aria-hidden="true"></span><span id="status-text">Not connected</span></span>
+  <button class="btn primary" id="connect" type="button">Connect by USB</button>
+</header>
+
+<main class="nativemain" id="content">
+  <h1>Your captures and cabinets</h1>
+  <p class="hint">For a GP-5 that runs the experimental native NAM firmware. Files are converted in this browser and are not uploaded to a server.</p>
+  <p class="banner bad" id="problem" role="alert" hidden></p>
+
+  <section class="panel pad" aria-labelledby="add-title">
+    <h2 class="paneltitle" id="add-title">Add files</h2>
+    <label class="drop small" id="drop"><input type="file" id="pick" accept=".nam,.wav" multiple>
+      <b>Choose files or drop them here</b><small>NAM A2 captures (.nam) and cabinet IRs (.wav)</small></label>
+    <ul class="queue" id="queue" aria-label="Files to load"></ul>
+  </section>
+
+  <div class="nativelists">
+    <section class="panel pad" aria-labelledby="nam-title">
+      <div class="panelhead flat"><h2 class="paneltitle" id="nam-title">Captures</h2><span class="hint" id="nam-used"></span></div>
+      <ul class="slots" id="nam-list" tabindex="-1" aria-labelledby="nam-title"></ul>
+    </section>
+    <section class="panel pad" aria-labelledby="cab-title">
+      <div class="panelhead flat"><h2 class="paneltitle" id="cab-title">Cabinets</h2><span class="hint" id="cab-used"></span></div>
+      <ul class="slots" id="cab-list" tabindex="-1" aria-labelledby="cab-title"></ul>
+    </section>
+  </div>
+</main>
+
+<dialog id="confirm" aria-labelledby="confirm-title">
+  <h2 id="confirm-title"></h2><p id="confirm-text"></p>
+  <form method="dialog" class="confirmrow"><button class="btn ghost" value="">Cancel</button><button class="btn danger" value="ok">Remove</button></form>
+</dialog>
+<script type="module" src="native/page.js?v=1.19.0"></script>
+</body>
+</html>

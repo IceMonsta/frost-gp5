@@ -11,6 +11,7 @@ from preset_wire import WORDS,MAX_WORDS,checksum
 
 STATUS,INFO,READ_WORDS,READ_NAME=range(4)
 UNUSED=0xffffffff
+MAX_REQUESTS=2+16*(5+(WORDS+4)//5)   # STATUS twice, and 16 entries: INFO, up to 4 NAME chunks and the words
 
 def request(token,op,epoch=0,entry=UNUSED,index=0):
     return struct.pack('<HH7I',0x7f46,32,1,token,op,epoch,entry,index,0)
@@ -43,8 +44,7 @@ def download_bank(exchange,first_token=1):
     partial state; identical individual reads may be retried. No implicit save.
     Epoch is boot-local; discard on reconnect, CRC is not authentication.
     """
-    # STATUS twice +16*(INFO +up to4 NAME chunks +215 WORD chunks).
-    if type(first_token) is not int or not 1<=first_token<=UNUSED-3521:raise ValueError('invalid/exhausted bank token range')
+    if type(first_token) is not int or not 1<=first_token<=UNUSED-MAX_REQUESTS+1:raise ValueError('invalid/exhausted bank token range')
     token=first_token;identity=None
     def send(op,epoch=0,entry=UNUSED,index=0):
         nonlocal token

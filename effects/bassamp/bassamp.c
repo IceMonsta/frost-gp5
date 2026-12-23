@@ -63,7 +63,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(bassamp) void frost_bassamp_block(void *state
         if(u<0.0f)u*=0.6f;
         v=frost_soft_clip_aa(&aa,u)-c0;
         v=k_post*(v+k_prev*post);post+=a_pre*(v-post);             /* the lows back: y = v + 0.7 LP(y) */
-        w=v-dcx+0.999f*dcy;dcx=v;dcy=w;
+        w=v-dcx+0.999081213f*dcy;dcx=v;dcy=w;
         lp1+=a_lp*(w-lp1);lp2+=a_lp*(lp1-lp2);
         w=d+blend*(makeup*lp2-d);
         if(on0)w=frost_biquad(s->z,w,s->c);

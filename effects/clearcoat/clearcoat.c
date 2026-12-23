@@ -1,12 +1,13 @@
 /* CLEARCOAT: port of Airwindows ClearCoat (Chris Johnson) to the GP-5.
  * Original code: Copyright (c) 2011 Airwindows, MIT license (see clearcoat.h
  * and THIRD_PARTY_NOTICES.md). Adapted to float32, one mono network at
- * 44,100 Hz on the shared int16 delay ring, orthogonal (normalized)
+ * 48,000 Hz on the shared int16 delay ring, orthogonal (normalized)
  * Householder mixes, and Frost's parameter/TAIL/stereo plumbing. The fpd
  * denormal noise and 32-bit dither are dropped. No sine, no divide in the
  * core loop, no out-of-line calls per sample. */
 #include "clearcoat.h"
 #include <string.h>
+#include "../common/frost_dsp.h"
 #include "../../engine/hot_code.h"
 #include "../../engine/stereo.h"
 #include "../../engine/overlay_far_on.h"
@@ -19,45 +20,46 @@
 #endif
 
 /* The original's room tables (ClearCoatProc.cpp, shortA..shortP per SELECT):
- * each line's delay in samples at 44,100 Hz. Lines A..D are the first group,
+ * each line's delay in samples at 48,000 Hz. Lines A..D are the first group,
  * E..H the second, I..L the third, M..P the last (the left channel's roles). */
 static const unsigned short cc_len[FROST_CLEARCOAT_SELECTS][FROST_CLEARCOAT_LINES] FROST_XDATA={
-    {  65, 124,  83, 180, 200, 291, 108, 189,  73, 410, 479, 310,  11, 928,  23, 654},  /*  0: 5 to 51 ms, 96 seat room */
-    { 114, 205, 498, 195, 205, 318, 143, 254,  64, 721, 512, 324,  11, 782,  26, 394},  /*  1: 7 to 52 ms, 107 seat club */
-    { 118, 272, 292, 145, 200, 241, 204, 504,  50, 678, 424, 412,  11,1124,  47, 766},  /*  2: 8 to 58 ms, 135 seat club */
-    {  19, 474, 301, 275, 260, 321, 371, 571,  50, 410, 697, 414,  11, 986,  47, 522},  /*  3: 7 to 61 ms, 143 seat club */
-    { 112, 387, 452, 289, 173, 476, 321, 593,  73, 343, 829,  91,  11,1055,  43, 862},  /*  4: 8 to 66 ms, 166 seat club */
-    {  60, 368, 295, 272, 210, 284, 326, 830, 125, 236, 737, 486,  11,1178,  75, 902},  /*  5: 9 to 70 ms, 189 seat club */
-    {  73, 311, 472, 251, 134, 509, 393, 591, 124,1070, 340, 525,  11,1367,  75, 816},  /*  6: 7 to 79 ms, 225 seat club */
-    { 159, 518, 514, 165, 275, 494, 296, 667,  75,1101, 116, 414,  11,1261,  79, 998},  /*  7: 11 to 80 ms, 252 seat club */
-    {  41, 741, 274,  59, 306, 332, 291, 767,  42, 881, 959, 422,  11,1237,  45, 958},  /*  8: 8 to 83 ms, 255 seat club */
-    { 251, 437, 783, 189, 130, 272, 244, 761, 128,1190, 320, 491,  11,1409,  58, 455},  /*  9: 10 to 93 ms, 323 seat club */
-    { 316, 510,1087, 349, 359,  74,  79,1269,  34, 693, 749, 511,  11,1751,  93, 403},  /* 10: 9 to 110 ms, 427 seat theater */
-    { 254, 651, 845, 316, 373, 267, 182, 857, 215,1535,1127, 315,  11,1649,  97, 829},  /* 11: 15 to 110 ms, 470 seat theater */
-    { 113, 101, 673, 357, 340, 229, 278,1008, 265,1890, 155, 267,  11,2233, 116, 600},  /* 12: 11 to 131 ms, 606 seat theater */
-    { 218,1058, 862, 505, 297, 580, 532,1387, 120, 576,1409, 473,  11,1991,  76, 685},  /* 13: 14 to 132 ms, 643 seat theater */
-    {  78, 760, 982, 528, 445,1128, 130, 708,  22,2144, 354,1169,  11,2782,  58,1515},  /* 14: 5 to 159 ms, 809 seat hall */
-    { 330, 107,1110, 371, 620, 143,1014,1763, 184,2068,1406, 595,  11,2639,  33,1594},  /* 15: 10 to 171 ms, 984 seat hall */
-    { 336,1660, 386, 623, 693,1079, 891,1574,  24,2641,1239, 775,  11,3104,  55,2366}}; /* 16: 24 to 203 ms, 1541 seat hall */
+    {  71, 135,  90, 196, 218, 317, 118, 206,  79, 446, 521, 337,  12,1010,  25, 712},
+    { 124, 223, 542, 212, 223, 346, 156, 276,  70, 785, 557, 353,  12, 851,  28, 429},
+    { 128, 296, 318, 158, 218, 262, 222, 549,  54, 738, 461, 448,  12,1223,  51, 834},
+    {  21, 516, 328, 299, 283, 349, 404, 621,  54, 446, 759, 451,  12,1073,  51, 568},
+    { 122, 421, 492, 315, 188, 518, 349, 645,  79, 373, 902,  99,  12,1148,  47, 938},
+    {  65, 401, 321, 296, 229, 309, 355, 903, 136, 257, 802, 529,  12,1282,  82, 982},
+    {  79, 339, 514, 273, 146, 554, 428, 643, 135,1165, 370, 571,  12,1488,  82, 888},
+    { 173, 564, 559, 180, 299, 538, 322, 726,  82,1198, 126, 451,  12,1373,  86,1086},
+    {  45, 807, 298,  64, 333, 361, 317, 835,  46, 959,1044, 459,  12,1346,  49,1043},
+    { 273, 476, 852, 206, 141, 296, 266, 828, 139,1295, 348, 534,  12,1534,  63, 495},
+    { 344, 555,1183, 380, 391,  81,  86,1381,  37, 754, 815, 556,  12,1906, 101, 439},
+    { 276, 709, 920, 344, 406, 291, 198, 933, 234,1671,1227, 343,  12,1795, 106, 902},
+    { 123, 110, 733, 389, 370, 249, 303,1097, 288,2057, 169, 291,  12,2430, 126, 653},
+    { 237,1152, 938, 550, 323, 631, 579,1510, 131, 627,1534, 515,  12,2167,  83, 746},
+    {  85, 827,1069, 575, 484,1228, 141, 771,  24,2334, 385,1272,  12,3028,  63,1649},
+    { 359, 116,1208, 404, 675, 156,1104,1919, 200,2251,1530, 648,  12,2872,  36,1735},
+    { 366,1807, 420, 678, 754,1174, 970,1713,  26,2875,1349, 844,  12,3379,  60,2575}};
 /* Partition: line j owns ring offsets base[j] .. base[j] + its largest delay over
  * all SELECTs (336,1660,1110,623,693,1128,1014,1763,265,2641,1409,1169,11,3104,116,2366);
  * base[16] is the ring size. tests/test_clearcoat.py checks base[j] + len < base[j+1]
  * for every SELECT. */
 static const unsigned short cc_base[FROST_CLEARCOAT_LINES+1u] FROST_XDATA={
-    0,337,1998,3109,3733,4427,5556,6571,8335,8601,11243,12653,13823,13835,16940,17057,19424};
-typedef char CcPartFits[(19424u==FROST_CLEARCOAT_WORDS)?1:-1];
+    0,367,2175,3384,4063,4818,6047,7152,9072,9361,12237,13772,15045,15058,18438,18565,21141};
+typedef char CcPartFits[(21141u==FROST_CLEARCOAT_WORDS)?1:-1];
 #define CC_N FROST_CLEARCOAT_WORDS
 
 #define CC_CLEAR 1024u
-#define CC_CLEAR_STEP 10u   /* 32-bit words a sample: 10 x 1,024 covers 19,424 / 2 */
-typedef char CcClearCovers[(CC_CLEAR*CC_CLEAR_STEP*2u>=FROST_CLEARCOAT_WORDS)?1:-1];
+#define CC_CLEAR_STEP 11u   /* 32-bit words a sample: 11 x 1,024 covers 21,142 / 2 */
+typedef char CcClearCovers[(CC_CLEAR*CC_CLEAR_STEP*2u>=FROST_CLEARCOAT_WORDS && CC_N<FROST_DELAY_WORDS)?1:-1];   /* CC_N is odd: the last word clears one more */
 #define CC_FADE 64u         /* SELECT change: wet fade-out (samples) before the clear */
 #define CC_SCALE 8192.0f    /* int16 at +/- 4.0 full scale: the tank runs in these units (+/- 8192 = +/- 1.0) */
 #define CC_UNSCALE (1.0f/8192.0f)
 #define CC_FB (2.0f/3.0f)   /* original 1/24 feedback x 16 (four unnormalized mixes, gain 2 each) */
-#define CC_SUB 0.001f       /* SubTight input (original subRate at 44.1 kHz; its 0.0625 x 16 fold to 1) */
+#define CC_SUB 0.000745005088f       /* SubTight input (original subRate at 44.1 kHz; its 0.0625 x 16 fold to 1) */
+#define CC_SUBP 0.767737114f
 #define CC_QUIET 1.0e-20f
-/* QUALITY STD: the same network at 22,050 Hz (frost_dr_in / frost_dr_out, as REVERB STD): every delay
+/* QUALITY STD: the same network at 24,000 Hz (frost_dr_in / frost_dr_out, as REVERB STD): every delay
  * halves, D = (delay + 1) >> 1 with a minimum of 2 core steps, and one pointer t over a 16,384-word window
  * (as VERBITY2 STD): written at (base - t), read D steps later at (base + D - t). Bases are cumulative
  * (largest D over all SELECTs + 1): 168,830,555,312,347,564,507,882,133,1321,705,585,6,1552,58,1183. */
@@ -65,8 +67,8 @@ typedef char CcClearCovers[(CC_CLEAR*CC_CLEAR_STEP*2u>=FROST_CLEARCOAT_WORDS)?1:
  * (engine/metadata.h FROST_RING_CC_STD). The pointer wraps by compare instead of a mask; the audio is the same. */
 #define CC_W FROST_RING_CC_STD
 static const unsigned short cc_bstd[FROST_CLEARCOAT_LINES+1u] FROST_XDATA={
-    0,169,1000,1556,1869,2217,2782,3290,4173,4307,5629,6335,6921,6928,8481,8540,9724};
-typedef char CcStdFits[(9724u<=CC_W && CC_W%2u==0u && CC_W<=FROST_CLEARCOAT_WORDS)?1:-1];   /* cc_bstd[16]: every D + 1 inside the window and the ring */
+    0,184,1089,1694,2034,2412,3027,3580,4541,4686,6125,6893,7530,7537,9228,9292,10581};
+typedef char CcStdFits[(10581u<=CC_W && CC_W%2u==0u && CC_W<=FROST_CLEARCOAT_WORDS)?1:-1];   /* cc_bstd[16]: every D + 1 inside the window and the ring */
 /* Ring index base - t (base < CC_W, t < CC_W) on the wrapping window. */
 static inline __attribute__((always_inline)) unsigned cc_at(unsigned base,unsigned t){unsigned k=base+CC_W-t;return k>=CC_W?k-CC_W:k;}
 
@@ -109,7 +111,7 @@ FROST_HOT FROST_NOINLINE CLEARCOAT_OVL void frost_clearcoat_block(void *state,co
     FrostClearcoat *s=(FrostClearcoat *)state;FrostDelay *m=s->ring;int16_t *b=m->line.pcm;unsigned i=0;
     const unsigned st=frost_side_on();   /* stereo output: also write the side (engine/stereo.h) */
     const float mix=p[1]*0.01f;
-    const unsigned hq=p[3]>0.5f;         /* QUALITY: 0 STD (22,050 Hz core), 1 HQ (44,100 Hz) */
+    const unsigned hq=p[3]>0.5f;         /* QUALITY: 0 STD (24,000 Hz core), 1 HQ (48,000 Hz) */
     unsigned want=(unsigned)(p[0]+0.5f);
     (void)p_start;
     if(want>FROST_CLEARCOAT_SELECTS-1u)want=FROST_CLEARCOAT_SELECTS-1u;
@@ -122,7 +124,7 @@ FROST_HOT FROST_NOINLINE CLEARCOAT_OVL void frost_clearcoat_block(void *state,co
             s->sel=(unsigned char)want;s->hq=(unsigned char)hq;
             if(k>CC_CLEAR-s->clear)k=CC_CLEAR-s->clear;
             from=s->clear*CC_CLEAR_STEP;to=(s->clear+k)*CC_CLEAR_STEP;
-            {const unsigned most=(s->hq?CC_N:CC_W)/2u;if(to>most)to=most;}   /* STD: its window only (a tail delay may follow) */
+            {const unsigned most=(s->hq?CC_N+1u:CC_W)/2u;if(to>most)to=most;}   /* STD: its window only (a tail delay may follow) */
             for(j=from;j<to;++j)w[j]=0u;
             s->clear+=k;
             for(j=0;j<k;++j,++i){y[i]=x[i]-mix*x[i];if(st)frost_side_write(0.0f);}
@@ -150,7 +152,7 @@ FROST_HOT FROST_NOINLINE CLEARCOAT_OVL void frost_clearcoat_block(void *state,co
             wet*=CC_UNSCALE;
             if(wet>1.0f)wet=1.0f;if(wet< -1.0f)wet=-1.0f;
             /* SubTight: subtract the wet low-passed by four one-poles at 0.75 (0.256 at DC) */
-            s0=0.75f*s0+CC_SUB*wet;s1=0.75f*s1+s0;s2=0.75f*s2+s1;s3=0.75f*s3+s2;
+            s0=CC_SUBP*s0+CC_SUB*wet;s1=CC_SUBP*s1+s0;s2=CC_SUBP*s2+s1;s3=CC_SUBP*s3+s2;
             wet-=s3;
             if(fade){g=(float)fade*(1.0f/(float)CC_FADE);--fade;}
             y[i]=xi+mix*(g*wet-xi);
@@ -186,7 +188,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(clearcoat) void frost_clearcoat_block(void *s
     FrostClearcoat *s=(FrostClearcoat *)state;FrostDelay *m=s->ring;int16_t *b=m->line.pcm;unsigned i=0;
     const unsigned st=frost_side_on();   /* stereo output: also write the side (engine/stereo.h) */
     const float mix=p[1]*0.01f;
-    const unsigned hq=p[3]>0.5f;         /* QUALITY: 0 STD (22,050 Hz core), 1 HQ (44,100 Hz) */
+    const unsigned hq=p[3]>0.5f;         /* QUALITY: 0 STD (24,000 Hz core), 1 HQ (48,000 Hz) */
     unsigned want=(unsigned)(p[0]+0.5f);
     (void)p_start;
     if(want>FROST_CLEARCOAT_SELECTS-1u)want=FROST_CLEARCOAT_SELECTS-1u;
@@ -198,7 +200,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(clearcoat) void frost_clearcoat_block(void *s
                 for(j=0;j<4u;++j){s->fb[j]=0.0f;s->st[j]=0.0f;}for(j=0;j<16u;++j)s->pos[j]=0;}
             s->sel=(unsigned char)want;s->hq=(unsigned char)hq;
             if(k>CC_CLEAR-s->clear)k=CC_CLEAR-s->clear;
-            from=s->clear*CC_CLEAR_STEP;to=(s->clear+k)*CC_CLEAR_STEP;if(to>CC_N/2u)to=CC_N/2u;
+            from=s->clear*CC_CLEAR_STEP;to=(s->clear+k)*CC_CLEAR_STEP;if(to>(CC_N+1u)/2u)to=(CC_N+1u)/2u;
             for(j=from;j<to;++j)w[j]=0u;
             s->clear+=k;
             for(j=0;j<k;++j,++i){y[i]=x[i]-mix*x[i];if(st)frost_side_write(0.0f);}
@@ -226,7 +228,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(clearcoat) void frost_clearcoat_block(void *s
             wet*=CC_UNSCALE;
             if(wet>1.0f)wet=1.0f;if(wet< -1.0f)wet=-1.0f;
             /* SubTight: subtract the wet low-passed by four one-poles at 0.75 (0.256 at DC) */
-            s0=0.75f*s0+CC_SUB*wet;s1=0.75f*s1+s0;s2=0.75f*s2+s1;s3=0.75f*s3+s2;
+            s0=CC_SUBP*s0+CC_SUB*wet;s1=CC_SUBP*s1+s0;s2=CC_SUBP*s2+s1;s3=CC_SUBP*s3+s2;
             wet-=s3;
             if(fade){g=(float)fade*(1.0f/(float)CC_FADE);--fade;}
             y[i]=xi+mix*(g*wet-xi);

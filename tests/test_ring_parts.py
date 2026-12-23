@@ -10,7 +10,7 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(ROOT/'tools'),str(ROOT/'tests')]
 from host import build
 BBD,TAPE,PING,VERBITY2,CLEARCOAT,DIGI,DUCKVERB,SHIMMER,REVERSE=18,42,60,73,75,17,74,68,71
-SR=44100
+SR=48000
 
 class RingPartsTests(unittest.TestCase):
     @classmethod
@@ -30,7 +30,7 @@ class RingPartsTests(unittest.TestCase):
             self.assertEqual(c.chain_process_block(X,Y,64),1);out+=list(Y)
         return out
     def test_small_kernels_sound_the_same(self):
-        rnd=random.Random(5);x=[(rnd.random()-0.5)*0.6*((i//11025)%2==0)+(0.9 if i%9000==0 else 0.0) for i in range(SR*2)]
+        rnd=random.Random(5);x=[(rnd.random()-0.5)*0.6*((i//12000)%2==0)+(0.9 if i%9000==0 else 0.0) for i in range(SR*2)]
         for t in (BBD,TAPE,PING,CLEARCOAT,DIGI,VERBITY2,DUCKVERB,SHIMMER,REVERSE):
             n=self.full.chain_parameter_count(t)
             for trial in range(4):

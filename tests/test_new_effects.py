@@ -5,8 +5,8 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
 from host import build
 NS,MB,HP,LP,WAH,BOOST,FOXX,TAPE,FUZZ,ACOUSTIC=range(35,45)
-FS=44100
-def sine(f,n=22050,a=.25):return [a*math.sin(2*math.pi*f*i/FS) for i in range(n)]
+FS=48000
+def sine(f,n=24000,a=.25):return [a*math.sin(2*math.pi*f*i/FS) for i in range(n)]
 def rms(x):return math.sqrt(sum(v*v for v in x)/len(x))
 class NewEffectsTests(unittest.TestCase):
     @classmethod
@@ -22,12 +22,12 @@ class NewEffectsTests(unittest.TestCase):
         for i,v in (params or {}).items():self.assertEqual(self.c.ne_set(i,v),1,(t,i,v))
         a=(ct.c_float*len(x))(*x);b=(ct.c_float*len(x))();self.c.ne_render(a,b,len(x));return list(b)
     def gain(self,t,f,p):
-        x=sine(f,a=.01);y=self.render(t,x,p);return rms(y[11025:])/rms(x[11025:])
+        x=sine(f,a=.01);y=self.render(t,x,p);return rms(y[12000:])/rms(x[12000:])
     def test_registry_and_no_new_per_slot_or_large_workspace_memory(self):
         c=self.c;self.assertEqual(c.lib_effect_count(),117);self.assertEqual(c.lib_state_bytes(),160)   # SHIMMER (denser tail, 2026-12-12)
         self.assertEqual([c.lib_workspace(i) for i in range(35,45)],[0]*7+[2,0,0])
         self.assertEqual(c.lib_category(29),5) # existing M102-inspired DYNA retained
-        d=json.loads((ROOT/'web/effects.json').read_text());seen=[]
+        d=json.loads((ROOT/'web/effects-48k.json').read_text());seen=[]
         for cat,g in enumerate(d['picker']):
             for t in g:
                 seen.append(t)
@@ -56,8 +56,8 @@ class NewEffectsTests(unittest.TestCase):
         self.assertEqual(max(map(abs,self.render(NS,loud,{3:2}))),0)
     def test_tape_first_repeat_reset_and_existing_delay_exclusivity(self):
         x=[.5]+[0.0]*12000;p={0:100,1:0,2:100,3:0,4:0,5:0}
-        y=self.render(TAPE,x,p);self.assertEqual(max(map(abs,y[:4409])),0)
-        self.assertGreater(max(map(abs,y[4410:4450])),.05)
+        y=self.render(TAPE,x,p);self.assertEqual(max(map(abs,y[:4799])),0)
+        self.assertGreater(max(map(abs,y[4800:4850])),.05)
         y=self.render(TAPE,[0.0]*12000,p);self.assertEqual(max(map(abs,y)),0)
         self.c.lib_init(0);types=(ct.c_uint*2)(TAPE,5);self.assertEqual(self.c.lib_configure(0,types,2),0)
     def test_treble_boost_rejects_bass_and_boost_control_is_effective(self):
@@ -77,7 +77,7 @@ class NewEffectsTests(unittest.TestCase):
         quiet=sine(220,a=.0001);loud=sine(220,a=.3)
         a=self.render(FUZZ,quiet);b=self.render(FUZZ,loud)
         self.assertGreater(rms(a)/rms(quiet),rms(b)/rms(loud)*3)
-        self.assertLess(abs(sum(b[-11025:])/11025),.005)
+        self.assertLess(abs(sum(b[-12000:])/12000),.005)
     def test_acoustic_modes_and_mix(self):
         x=[a+b for a,b in zip(sine(170),sine(900))]
         ys=[self.render(ACOUSTIC,x,{2:m}) for m in range(3)]

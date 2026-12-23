@@ -16,7 +16,7 @@
  * MIX 50 is full dry and full wet (the original's dry/wet: 0 dry only, 100 wet only).
  *
  * Changed for the pedal:
- *  - the ring is 16,384 int16 words of the delay workspace at the 22,050 Hz delay rate
+ *  - the ring is 16,384 int16 words of the delay workspace at the 24,000 Hz delay rate
  *    (frost_dr_*, delay.h): TIME 100 is 743 ms (the original reaches 2 s), TIME 0 is
  *    35 ms; TIME runs the other way from the original's knob (higher = longer).
  *  - FREQ's band-pass tops out at 9.3 kHz (the half-rate ring's limit).

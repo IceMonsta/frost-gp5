@@ -1141,3 +1141,5 @@ button.ghlink { padding: 0; font: inherit; background: none; cursor: pointer; }
 .inputseg button.on { background: var(--blue); color: #fff; }
 .inputseg button:disabled { cursor: default; opacity: .55; }
 .inputseg button:focus-visible { outline: 2px solid var(--focus, var(--blue)); outline-offset: -3px; }
+#view-live .rig .knobrow > .cabbreak { flex: 0 0 100%; height: 0; margin-top: -22px; }   /* 22px: the row's gap (studio.css) */
+#view-live .rig .knobrow > :is(.cabknob, .cabbreak)[hidden] { display: none; }   /* a NAM without a cab (live.js showCabKnobs) */

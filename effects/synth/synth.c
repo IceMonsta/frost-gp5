@@ -34,7 +34,7 @@ void frost_synth_reset(FrostSynth *s)
 {
     frost_nt_reset(&s->lo);frost_nt_reset(&s->hi);
     s->hp=0.0f;s->ff1=s->ff2=-1.0f;
-    s->inc=1.0f/400.0f;s->phase=0.0f;s->env=0.0f;
+    s->inc=1.0f/435.0f;s->phase=0.0f;s->env=0.0f;
     s->low=s->band=s->f=0.0f;s->tick=0;
 }
 
@@ -57,7 +57,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(synth) void frost_synth_block(void *state,con
         gain=q>=0.7071068f?1.0f:q*1.4142136f,                                   /* tamed resonance, as STEPS */
         mix=frost_clampf(p[7],0.0f,100.0f)*0.01f,
         level=frost_clampf(p[8],0.0f,100.0f)*0.02f,
-        a_hp=0.003549f;                                                         /* frost_onepole(25 Hz) */
+        a_hp=0.00326181807f;                                                         /* frost_onepole(25 Hz) */
     float hp=s->hp,ff1=s->ff1,ff2=s->ff2,inc=s->inc,phase=s->phase,env=s->env,low=s->low,band=s->band,f=s->f;
     unsigned tick=s->tick;
     (void)p_start;

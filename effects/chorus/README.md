@@ -1,6 +1,6 @@
 # Chorus
 
-Status: **implemented experimental**, stable type ID **6**, mono 44.1 kHz. This is an original simple modulated delay, not a named-pedal emulation. The target build stays synthetic-input and hard-muted.
+Status: **implemented experimental**, stable type ID **6**, mono 48 kHz. This is an original simple modulated delay, not a named-pedal emulation. The target build stays synthetic-input and hard-muted.
 
 | Parameter | Range | Default | Pedal detent |
 | --- | --- | --- | --- |

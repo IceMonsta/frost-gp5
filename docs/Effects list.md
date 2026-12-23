@@ -70,7 +70,7 @@ adds. The very top octave (above about 8 kHz) is a touch softer.
 | BBD | Bucket Brigade Delay | RATE, ECHO, INTENS, TAIL | Boss DM-2 |
 | TAPE | Tape Echo; QUALITY HQ (default) or STD, darker for about two thirds of the DSP | TIME, REPEAT, MIX, WOW, AGE, DRIVE, TAIL, QUALITY | — |
 | PING | Ping Pong Delay: stereo, echoes alternate left and right (WIDTH sets the spread); plays as a mono delay with OUTPUT MODE MONO or when an amp, drive, cab, pitch or dynamics block follows it | TIME, F.BACK, E.LEVEL, WIDTH, TAIL | — |
-| DUALECHO | Dual Echo: two separate delays side by side. In stereo A plays only left and B only right; in mono both, each at half level. TIME 20–1000 ms; QUALITY HQ is brighter but stops at 500 ms | TIME A, TIME B, FBACK A, FBACK B, TONE, MIX, TAIL, QUALITY | Valeton GP-200 Dual Echo |
+| DUALECHO | Dual Echo: two separate delays side by side. In stereo A plays only left and B only right; in mono both, each at half level. TIME 20–915 ms; QUALITY HQ is brighter but stops at 457 ms | TIME A, TIME B, FBACK A, FBACK B, TONE, MIX, TAIL, QUALITY | Valeton GP-200 Dual Echo |
 
 **TAIL** (DIGI, BBD, TAPE, DUALECHO, SPACE, SPRING; OFF by default): with TAIL ON the
 echoes or reverb ring out when you switch the effect off; with TAIL OFF it
@@ -99,11 +99,11 @@ including with TAIL ON.
 | SHIMMER | Shimmer Cloud Reverb: a dense reverb whose tail climbs an octave each time round and blooms into a high pad (SHIMMER sets how much octave, 0 = a plain reverb); CLOUD ON turns the octave off for a soft, slowly drifting wash (SHIMMER then sets how far it drifts); uses the delay memory, so it cannot share a chain with DELAY or another reverb on it; DIGI, TAPE, BBD or PING can follow it with TIME up to about 305 ms (QUALITY HQ: 165 ms); about 1.5 TAPEs of DSP (QUALITY HQ: a steadier, cleaner octave, about the same DSP; CLOUD: no more DSP than the octave, not measured on the pedal yet) | DECAY, SHIMMER, MIX, TONE, SIZE, TAIL, QUALITY (STD / HQ), CLOUD (OFF / ON) | — |
 | FREEZE | Freeze Pad: HOLD ON freezes 186 ms of the guitar and plays it as a smooth, sustained pad (random grains, a diffused and gently moving cloud, TONE low-pass, wider in stereo) while you keep playing over it at full level; RISE and FALL fade the pad in and out; STACK layers each new freeze on the one still sounding; uses the delay memory, so it cannot share a chain with DELAY or SHIMMER; DIGI, TAPE, BBD or PING can share it with TIME up to about 200 ms | HOLD (OFF / ON), RISE, FALL, TONE, LEVEL, FOOT (BYPASS / LATCH / MOMENT), STACK (OFF / ON) | — |
 | PAD | Synth Pad: FREEZE's pad at half rate (22 kHz) with two more controls. AUTO ON makes a new pad from every note you pick (100 ms after the attack, crossfading from the last one), so the pad follows your playing with no footswitch; HOLD ON keeps the pad that is sounding. SWEEP moves a resonant low-pass over the pad with an LFO (SPEED 0.05 to 5 Hz); SWEEP 0 is no filter. Uses the delay memory, so no delay can share the chain with it (not even DIGI, TAPE, BBD or PING) | HOLD (OFF / ON), RISE, FALL, TONE, LEVEL, FOOT (BYPASS / LATCH / MOMENT), STACK (OFF / ON), AUTO (OFF / ON), SWEEP, SPEED | Electro-Harmonix Superego |
-| REVERSE | Reverse Reverb: each note comes back as a wash that swells up over TIME (100–700 ms) and stops dead, the dream-pop / shoegaze sound; TIME follows tap tempo (halved on a slow beat, so it stays in time); SHAPE goes from a gated reverb (0) to a steep reverse swell (100); no feedback; QUALITY STD (default, about 0.6 TAPE of DSP) or HQ (denser, brighter, about 1.15 TAPE); uses the delay memory, so it cannot share a chain with DELAY, SHIMMER or FREEZE; DIGI, TAPE, BBD or PING can share it with TIME up to about 630 ms (QUALITY HQ: 258 ms) | TIME (ms), SHAPE, MIX, TONE, QUALITY | — |
+| REVERSE | Reverse Reverb: each note comes back as a wash that swells up over TIME (100–650 ms) and stops dead, the dream-pop / shoegaze sound; TIME follows tap tempo (halved on a slow beat, so it stays in time); SHAPE goes from a gated reverb (0) to a steep reverse swell (100); no feedback; QUALITY STD (default, about 0.6 TAPE of DSP) or HQ (denser, brighter, about 1.15 TAPE); uses the delay memory, so it cannot share a chain with DELAY, SHIMMER or FREEZE; DIGI, TAPE, BBD or PING can share it with TIME up to about 630 ms (QUALITY HQ: 258 ms) | TIME (ms), SHAPE, MIX, TONE, QUALITY | — |
 | LOFI | Lo-Fi Tape Reverb: a dark, warm reverb on a worn tape; WEAR adds wow, flutter, saturation in the tail and (above 30) hiss that follows the tail; TONE from muffled cassette to warm tape; STEREO wide, mono compatible; uses the delay memory, so it cannot share a chain with DELAY, SHIMMER, FREEZE or REVERSE; DIGI, TAPE, BBD or PING can share it with TIME up to about 630 ms; about 1.0 TAPE of DSP in QUALITY STD (the default), 1.1 in HQ | DECAY, WEAR, TONE, MIX, SIZE, TAIL, QUALITY | — |
-| VERBITY2 | Verbity2 Reverb: five serial Householder groups (Airwindows Verbity2 port, MIT) running at 22,050 Hz (11,025 Hz in STD) on the delay memory; SIZE room size, DECAY regeneration, TONE brightness, MIX dry/wet; stereo spread in STEREO output mode; uses the delay memory, so it cannot share a chain with DELAY, SHIMMER, FREEZE, REVERSE or LOFI; DIGI, TAPE, BBD or PING can share it with TIME up to about 605 ms in STD (70 ms in HQ); about 3.8 TAPEs of DSP in HQ, about 1.3 in STD | SIZE, DECAY, TONE, MIX, TAIL, QUALITY (HQ / STD: STD is a lighter tank at 11,025 Hz for about a third of the DSP) | Airwindows Verbity2 |
+| VERBITY2 | Verbity2 Reverb: five serial Householder groups (Airwindows Verbity2 port, MIT) running at 24,000 Hz (12,000 Hz in STD) on the delay memory; SIZE room size, DECAY regeneration, TONE brightness, MIX dry/wet; stereo spread in STEREO output mode; uses the delay memory, so it cannot share a chain with DELAY, SHIMMER, FREEZE, REVERSE or LOFI; DIGI, TAPE, BBD or PING can share it with TIME up to about 605 ms in STD (70 ms in HQ); about 3.8 TAPEs of DSP in HQ, about 1.3 in STD | SIZE, DECAY, TONE, MIX, TAIL, QUALITY (HQ / STD: STD is a lighter tank at 11,025 Hz for about a third of the DSP) | Airwindows Verbity2 |
 | DUCKVERB | Ducking Reverb: a hall reverb that ducks while you play and blooms in the pauses; DECAY the hall's RT60 (0.4 – 12.8 s), TONE its damping, DUCK how far the reverb drops under your playing (100 = about −22 dB, never muted), RELEASE how slowly it comes back (60 ms – 1.5 s), MIX dry/wet; stereo spread in STEREO output mode; uses the delay memory, but with no REVERB, SPACE or SPRING in the chain it moves to the reverb memory beside any other delay-memory effect (same sound); DIGI, TAPE, BBD or PING can share the delay memory with it at their full TIME; about 1.1 TAPE of DSP | DECAY, TONE, DUCK, RELEASE, MIX, TAIL | — |
-| CLEARCOAT | ClearCoat Room: a very dense, short studio room (Airwindows ClearCoat port, MIT): sixteen delay lines in four Householder groups on the delay memory; SELECT picks one of the original's 17 rooms, from a 96 seat room (5 to 51 ms) through clubs and theatres to a 1541 seat hall (24 to 203 ms); MIX dry/wet; stereo spread in STEREO output mode; uses the delay memory, so it cannot share a chain with DELAY, SHIMMER, FREEZE, REVERSE, LOFI or VERBITY2; DIGI, TAPE, BBD or PING can share it with TIME up to about 560 ms in STD (120 ms in HQ); QUALITY STD (default, 22,050 Hz, about 1.6 TAPEs of DSP) or HQ (44,100 Hz, about 3.0 TAPEs) | SELECT, MIX, TAIL, QUALITY (STD / HQ) | Airwindows ClearCoat |
+| CLEARCOAT | ClearCoat Room: a very dense, short studio room (Airwindows ClearCoat port, MIT): sixteen delay lines in four Householder groups on the delay memory; SELECT picks one of the original's 17 rooms, from a 96 seat room (5 to 51 ms) through clubs and theatres to a 1541 seat hall (24 to 203 ms); MIX dry/wet; stereo spread in STEREO output mode; uses the delay memory, so it cannot share a chain with DELAY, SHIMMER, FREEZE, REVERSE, LOFI or VERBITY2; DIGI, TAPE, BBD or PING can share it with TIME up to about 560 ms in STD (120 ms in HQ); QUALITY STD (default, 24,000 Hz, about 1.6 TAPEs of DSP) or HQ (48,000 Hz, about 3.0 TAPEs) | SELECT, MIX, TAIL, QUALITY (STD / HQ) | Airwindows ClearCoat |
 
 ## Modulation
 
@@ -117,7 +117,7 @@ including with TAIL ON.
 | SLICER | Pattern Slicer: a tremolo that opens and closes in a rhythm, one bar of sixteenth notes; RATE is beats a second (2 HZ = 120 BPM), so tap tempo and MIDI clock set it; DEPTH 100 = silence between the pulses, SHAPE from a hard chopper to a soft pulse; in STEREO, WIDTH sends each pulse to the other side, mono compatible | PATTERN (HALF / QUARTER / EIGHTH / 16THS / GALLOP / REV GAL / OFFBEAT / TRESILLO / CLAVE / SYNCO / TRANCE / STUTTER), RATE, DEPTH, SHAPE, WIDTH | — |
 | AUTOPAN | Auto Panner: adapted from Airwindows AutoPan; the guitar swings between the speakers at RATE (tap tempo sets it), and with DRIFT each swing comes a little faster or slower so it never sounds mechanical; PHASE goes from a plain pan (0) through a circling swirl (50) to a tremolo (100); mono output hears only the level, so it needs OUTPUT MODE STEREO | RATE, DEPTH, PHASE, DRIFT | Airwindows AutoPan |
 | PITCHDLY | Pitch Delay: adapted from Airwindows PitchDelay; an echo whose repeats come back pitch shifted, through a filter that sits in the repeats. PITCH 50 keeps the note, about 86 is an octave up, about 24 an octave down, and below about 14 the repeats play backwards. TIME 35 to 743 ms; REGEN can go past unity and growls instead of running away; FREQ and RESO set the filter in the repeats; MIX 50 is full dry plus full echo. Mono, uses the delay memory (one delay per chain; DIGI, TAPE, BBD or PING can share it with TIME up to about 258 ms). |
-| ANTDLY | Ant Delay: a light slapback (TIME 40–165 ms, LEVEL, REPEAT, TONE) in the free end of the delay memory, so it fits after SHIMMER, FREEZE, REVERSE, LOFI, DUCKVERB or PITCHDLY; not with the delays, VERBITY2 or CLEARCOAT. Frost's own code. |
+| ANTDLY | Ant Delay: a light slapback (TIME 40–150 ms, LEVEL, REPEAT, TONE) in the free end of the delay memory, so it fits after SHIMMER, FREEZE, REVERSE, LOFI, DUCKVERB or PITCHDLY; not with the delays, VERBITY2 or CLEARCOAT. Frost's own code. |
 | GRAIN | Granular Delay: plays back small grains of what you played from about TIME ago (tap tempo), up to three at once, at 0.5x, 1x or 2x speed or a random octave, some reversed (REVERSE), scattered (SPRAY) and piled up (FEEDBACK). QUALITY ECO reaches about 1 s at half the cost, HQ 0.5 s; uses the delay memory | TIME, SIZE, DENSITY (1 / 2 / 3), PITCH (0.5X / 1X / 2X / RND OCT), REVERSE, SPRAY, FEEDBACK, QUALITY (ECO / HQ), MIX | Red Panda Particle, Chase Bliss Mood |
 | LADY | Electric Lady Flange | RATE, RANGE, COLOR, MATRIX, INSTR (GTR / BASS) | Electro-Harmonix Electric Mistress |
 | JET | Jet Flanger | MANUAL, WIDTH, SPEED, REGEN, INSTR (GTR / BASS) | MXR M117 Flanger |
@@ -179,7 +179,7 @@ including with TAIL ON.
 
 | Label | Sound / function | Controls | Inspired by |
 |---|---|---|---|
-| NAM | Nam Fcm Capture | MODEL, GAIN, LEVEL, BASS, MIDDLE, TREBLE, QUALITY | — |
+| NAM | NAM A2 Lite: plays a capture and a cab after it | MODEL, CAB, GAIN, LEVEL, BASS, MIDDLE, TREBLE; with a cab: CAB VOL, LOW CUT, HIGH CUT | — |
 | US-DLX | US Deluxe Clean | GAIN, BASS, MID, TREBLE, BRIGHT, MASTER, LEVEL | Fender '65 Deluxe Reverb |
 | US-DBL | US Double Clean | GAIN, BASS, MID, TREBLE, BRIGHT, MASTER, LEVEL | Fender Twin Reverb |
 | CHIME | Brit Chime 30: CUT progressively darkens the upper range | GAIN, BASS, MID, TREBLE, CUT, MASTER, LEVEL | Vox AC30 Top Boost |
@@ -191,8 +191,8 @@ including with TAIL ON.
 | BASSAMP | Bass Preamp: a bass DI preamp with a clean blend and an asymmetric soft drive that keeps the lows tight; BLEND goes from the clean DI (0) to the preamp (100), BASS / MID / TREBLE are the 3-band EQ (50 = flat) and LEVEL is the output (50 = unity) | DRIVE, BLEND, BASS, MID, TREBLE, LEVEL | — |
 
 The amp heads are amps only: add an IR block after them for the cabinet. NAM
-plays a converted capture (FCM) chosen by MODEL; captures are added on the
-website. With single-coil pickups, see [Single coils and humbuckers](User%20Guide.md#single-coils-and-humbuckers).
+plays the original A2 capture chosen by MODEL; captures and cabinets are
+added on the website. With single-coil pickups, see [Single coils and humbuckers](User%20Guide.md#single-coils-and-humbuckers).
 
 UK-800, CALI and BROWN use additional downsampling rejection and
 antiderivative anti-aliasing in their clipping stages to reduce digital
@@ -200,12 +200,7 @@ fold-back at high gain; they cost more DSP than the clean heads. The clean
 heads retain their existing downsampling filter. Amp models remain compact
 approximations, and high-gain aliasing is reduced rather than eliminated.
 
-SL-100 and the NAM-labelled FCM block preserve very quiet signals through
-their clipping stages. This does not change the capture format or make an FCM
-approximation identical to its source NAM. QUALITY STANDARD runs the saturation
-at the normal rate with antiderivative anti-aliasing instead of ENHANCED's 2x
-oversampling filters, with a treble correction that matches ENHANCED's top
-octave. Compare both settings by ear.
+SL-100 preserves very quiet signals through its clipping stages.
 
 ## Pitch
 

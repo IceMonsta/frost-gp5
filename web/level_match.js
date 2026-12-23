@@ -8,7 +8,7 @@
 // AMP models: nothing on the pedal recalibrates an .fcm record, so levelMatchFcm() scales the model's output filter (the
 // b coefficients of its first post section) to bring a standard guitar-like signal to the target level. The record
 // keeps its name and gets a new checksum; the DSP validates a1/a2 only, which are untouched.
-import { irResponseGain } from './ir.js?v=1.18.19';
+import { irResponseGain } from './ir.js?v=1.19.0';
 import { packRecord, crc32, RECORD_BYTES, SOS, AA_TAPS } from './converter/record.js';
 import { runModel } from './converter/model.js';
 import { guitarish } from './converter/signals.js';

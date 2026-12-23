@@ -587,6 +587,7 @@ export default {
     "Your presets section is not overwritten.": "La parte de tus presets no se sobrescribe.",
     "Restore stock firmware": "Restaurar el firmware original",
     "This file is neither Frost nor Valeton's firmware. Only install it if you trust where it came from.": "Este archivo no es ni Frost ni el firmware de Valeton. Instálalo solo si confías en su origen.",
+    "Valeton's firmware erases all NAM files stored in the pedal. Your Frost presets, IRs and settings stay. To keep the NAM files, cancel and use Presets → Back up everything first.": "El firmware de Valeton borra todos los archivos NAM guardados en el pedal. Tus presets de Frost, tus IR y los ajustes se conservan. Para no perder los archivos NAM, cancela y usa antes Presets → Hacer backup de todo.",
     "This replaces the pedal's firmware and takes about 90 seconds. Keep the pedal connected and powered until it restarts.": "Esto reemplaza el firmware del pedal y tarda unos 90 segundos. Mantén el pedal conectado y encendido hasta que se reinicie.",
     "Install stopped.": "Instalación interrumpida.",
     "Putting the pedal into update mode…": "Poniendo el pedal en modo de actualización…",
@@ -1602,6 +1603,7 @@ export default {
   },
 
   patterns: {
+    "{text} This replaces the pedal's firmware and takes about 90 seconds. Keep the pedal connected and powered until it restarts.": "{0} Esto reemplaza el firmware del pedal y tarda unos 90 segundos. Mantén el pedal conectado y encendido hasta que se reinicie.",
     "About {}: what it does and similar pedals": "Acerca de {0}: qué hace y pedales parecidos",
     "Group {}": "Grupo {0}",
     "Footswitch {} in group {} did not match after writing. Choose Write to controller to retry.": "La configuración del botón {0} del grupo {1} no coincidió después de grabar. Elige Grabar en el controlador para volver a intentarlo.",
@@ -1707,6 +1709,7 @@ export default {
     "{}: drag up or down, or scroll (Shift: fine). Double-click: default.": "{0}: arrastra hacia arriba o hacia abajo, o usa la rueda (Shift: ajuste fino). Doble clic: valor por defecto.",
     "Load preset {}?": "¿Cargar el preset {0}?",
     "Preset {} loaded.": "Preset {0} cargado.",
+    "Slot {} is empty: build a sound here and save it.": "El slot {0} está vacío: crea un sonido aquí y guárdalo.",
     "{} of {} slots · select to load or save": "{0} de {1} slots · selecciona para cargar o guardar",
     "{} of {} slots match · select to load or save": "{0} de {1} slots coinciden · selecciona para cargar o guardar",
     "{} of {} presets{} · click to load": "{0} de {1} presets{2} · haz clic para cargar",

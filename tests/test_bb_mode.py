@@ -13,7 +13,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(ROOT/'tools'),str(ROOT/'tests')]
 from host import build
-BB,EMPTY,FS=12,255,44100
+BB,EMPTY,FS=12,255,48000
 GAIN,TONE,VOLUME,MODE=range(4)
 OD,BOOST,DIST=0.,1.,2.
 GTR=0.
@@ -76,10 +76,10 @@ class BbModeTests(unittest.TestCase):
                             y=self.render(x,self.params(gain,tone,vol,mode))
                             self.assertTrue(all(math.isfinite(v) and abs(v)<=8.0 for v in y),(mode,gain,tone,vol))
     def test_no_dc_after_settling(self):
-        """220.5 Hz has an integer period (200 samples), so over whole periods the
+        """240 Hz has an integer period (200 samples), so over whole periods the
         input itself contributes no mean: what is left is the model's own DC."""
         for mode in MODES:
-            y=self.render(sine(16000,220.5,.5),self.params(50.,50.,50.,mode))[8000:]
+            y=self.render(sine(16000,240.,.5),self.params(50.,50.,50.,mode))[8000:]
             self.assertLess(abs(sum(y)/len(y)),1e-3,mode)
     def test_switching_modes_mid_signal_gives_no_click_step(self):
         """No boundary step larger than 1.5x the largest sample-to-sample step of
@@ -116,7 +116,7 @@ class BbModeTests(unittest.TestCase):
     # ---------------- registry / storage ----------------
     def test_mode_follows_the_old_controls_of_the_exported_model(self):
         # MODE comes after the three original knobs; only the GTR / BASS switch (INSTR) is appended after it.
-        e=json.loads((ROOT/'web/effects.json').read_text())['effects'][str(BB)]
+        e=json.loads((ROOT/'web/effects-48k.json').read_text())['effects'][str(BB)]
         self.assertEqual([p['name'] for p in e['params']],['GAIN','TONE','VOLUME','MODE','INSTR'])
         mode=e['params'][MODE]
         self.assertEqual((mode['min'],mode['max'],mode['step'],mode['initial'],mode['labels']),(0,2,1,0,['OD','BOOST','DIST']))

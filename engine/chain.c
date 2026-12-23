@@ -56,7 +56,7 @@ int frost_chain_configure(FrostChain *s,const unsigned *types,unsigned count)
     if(s->started || s->transition || count>FROST_SLOTS || (count && !types))return 0;
     for(i=0;i<count;++i){
         if(types[i]!=FROST_EMPTY && !frost_effect_find(types[i]))return 0;
-        if(types[i]==FROST_IR && ++irs>FROST_IR_WORKSPACES)return 0;
+        {unsigned one=types[i]==FROST_IR?1u:types[i]==FROST_NAM?2u:0u;if(irs&one)return 0;irs|=one;}   /* the controller runs one NAM and one cab */
         if(frost_type_is_delay(types[i]) && (!frost_chain_delay_available(s,types[i]) || ++delays>FROST_DELAY_WORKSPACES))return 0;
         if(frost_type_is_modulation(types[i]) && (!s->modulation_pool || ++mods>FROST_MOD_WORKSPACES))return 0;
         if(frost_type_is_reverb(types[i]) && (!s->reverb_workspace || ++reverbs>FROST_REVERB_WORKSPACES))return 0;
@@ -65,9 +65,6 @@ int frost_chain_configure(FrostChain *s,const unsigned *types,unsigned count)
     }
 #ifndef FROST_ANTDLY_IN_ADMISSION
     if(FROST_ANTDLY_REFUSES(ants))return 0;
-#endif
-#ifdef FROST_CONTROLLER_DELAY
-    if(!frost_chain_audio_streams_fit(irs,delays))return 0;
 #endif
     /* Validate entire route before mutation. Cold replacement resets all slot
      * parameters, enable state and histories; never resets faults. */
@@ -140,7 +137,7 @@ FROST_COLD int frost_chain_request_route(FrostChain *s,const unsigned *types,con
     if(s->transition || !types || !order || pre_count>FROST_SLOTS)return 0;
     for(i=0;i<FROST_SLOTS;++i){
         if(types[i]!=FROST_EMPTY && !frost_effect_find(types[i]))return 0;
-        if(types[i]==FROST_IR && ++irs>FROST_IR_WORKSPACES)return 0;
+        {unsigned one=types[i]==FROST_IR?1u:types[i]==FROST_NAM?2u:0u;if(irs&one)return 0;irs|=one;}   /* the controller runs one NAM and one cab */
         if(frost_type_is_delay(types[i]) && (!frost_chain_delay_available(s,types[i]) || ++delays>FROST_DELAY_WORKSPACES))return 0;
         if(frost_type_is_modulation(types[i]) && (!s->modulation_pool || ++mods>FROST_MOD_WORKSPACES))return 0;
         if(frost_type_is_reverb(types[i]) && (!s->reverb_workspace || ++reverbs>FROST_REVERB_WORKSPACES))return 0;
@@ -154,9 +151,6 @@ FROST_COLD int frost_chain_request_route(FrostChain *s,const unsigned *types,con
     }
 #ifndef FROST_ANTDLY_IN_ADMISSION
     if(FROST_ANTDLY_REFUSES(ants))return 0;
-#endif
-#ifdef FROST_CONTROLLER_DELAY
-    if(!frost_chain_audio_streams_fit(irs,delays))return 0;
 #endif
     if(!changed)return 1;
     /* Stage all source fields before later processing can mutate slot state. */
@@ -201,9 +195,6 @@ FROST_RECALL_COMMIT_RAM FROST_COLD static void frost_chain_commit_route(FrostCha
                 workspace=&s->modulation_pool[j];mod_used|=1u<<j;break;
             }
             frost_instance_init_workspace(&s->slots[i],type,workspace);
-            /* 9-slot work: a new NAM admitted only as LITE starts in LITE (QUALITY, parameter 6). */
-            if(type==FROST_FCM && s->pending_policy_slot>=FROST_SLOTS && ((s->pending_policy_value>>i)&1u))
-                s->slots[i].target[6]=s->slots[i].current[6]=1.0f;
             initialized|=1u<<i;
             s->slots[i].bypass_policy=policy;
         }

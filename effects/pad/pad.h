@@ -7,7 +7,7 @@
  *  - The same pad as FREEZE (effects/freeze/freeze.h): two rings, four grains a quarter apart (two
  *    forwards, two backwards), the level pulled to the capture's, the allpass cloud, TONE, the 100 Hz
  *    high-pass, RISE / FALL, STACK, STEREO side. The dry guitar always passes at unity.
- *  - Half rate: the whole pad runs at 22,050 Hz (frost_dr_*, as DD-3, TAPE and GRAIN ECO), so a ring of
+ *  - Half rate: the whole pad runs at 24,000 Hz (frost_dr_*, as DD-3, TAPE and GRAIN ECO), so a ring of
  *    8,192 samples holds 372 ms and the work is about half of FREEZE's. TONE stops at 11 kHz.
  *  - AUTO ON: the pad stays on, and each new pick attack (a fast follower of the input jumping over
  *    twice a slow one, 200 ms, and over -40 dB) captures again 100 ms later, with the crossfade of a new
@@ -23,7 +23,7 @@
 #define FROST_PAD_LEN 8192u                    /* core samples a ring (power of two): 372 ms */
 #define FROST_PAD_GRAIN 4096u                  /* core samples a grain (power of two) */
 #define FROST_PAD_SPREAD_BITS 12u              /* grain starts: 0 .. 4,095 = LEN - GRAIN */
-#define FROST_PAD_WAIT 2205u                   /* HOLD to capture: 100 ms */
+#define FROST_PAD_WAIT 2400u                   /* HOLD to capture: 100 ms */
 #define FROST_PAD_AP1 241u                     /* 11 ms (prime) */
 #define FROST_PAD_AP2_DELAY 373u               /* 17 ms (prime), swept */
 #define FROST_PAD_AP2 (FROST_PAD_AP2_DELAY+8u) /* its ring, with room for the sweep */

@@ -6,8 +6,8 @@
  *    (engine/stereo.h), so left = A, right = B, and mono = (left + right) / 2 = (A + B) / 2.
  *  - Ring: the delay workspace in two equal halves of 11,024 int16 words (A, B) with one write
  *    index; scale 8192 (+/- 4.0), saturated, truncated toward zero (repeats die to exact zero).
- *  - QUALITY: HQ runs the lines at 22,050 Hz (frost_dr_*, delay.h): TIME tops out at 500 ms.
- *    STD (the default) at 11,025 Hz (two poles at 3.8 kHz, each pair's mean in, back out by
+ *  - QUALITY: HQ runs the lines at 24,000 Hz (frost_dr_*, delay.h): TIME tops out at 500 ms.
+ *    STD (the default) at 12,000 Hz (two poles at 3.8 kHz, each pair's mean in, back out by
  *    linear interpolation and one pole at 5 kHz, as TAPE STD): TIME up to 1,000 ms, darker.
  *  - TONE: one one-pole low-pass in each loop, 1.2 kHz .. 9 kHz (STD 1.2 .. 4.5 kHz).
  *  - TIME glides like TAPE's (a 1/512 slew, at most 2 samples a step in HQ, 1 in STD) with a

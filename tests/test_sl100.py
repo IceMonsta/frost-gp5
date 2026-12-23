@@ -5,9 +5,9 @@ only; no hardware or model-match claims. Pedal DSP cost is measured separately."
 import ctypes as ct,json,math,os,random,unittest
 import test_new_effects as ne
 from test_effect_library import tone_amp,brightness
-SL100,UK800,BROWN,FCM=61,49,51,33
+SL100,UK800,BROWN,NAM=61,49,51,33
 CLEAN,CLEAN_BRT,CRUNCH,CRUNCH_BRT,LEAD=range(5)
-def chord(n=44100,a=.25):
+def chord(n=48000,a=.25):
     out=[]
     for i in range(n):
         t=i/ne.FS;env=math.exp(-1.5*t)
@@ -26,7 +26,7 @@ class Sl100Tests(unittest.TestCase):
         c=self.c
         self.assertEqual(c.lib_name(SL100),b'SL-100');self.assertEqual(c.lib_category(SL100),7);self.assertEqual(c.lib_workspace(SL100),0)
         self.assertEqual(c.lib_parameter_count(SL100),8)
-        d=json.loads((ne.ROOT/'web/effects.json').read_text());e=d['effects'][str(SL100)]
+        d=json.loads((ne.ROOT/'web/effects-48k.json').read_text());e=d['effects'][str(SL100)]
         self.assertEqual([(p['name'],p['initial']) for p in e['params']],
                          [('MODE',4),('GAIN',55),('BASS',45),('MID',60),('TREBLE',55),('PRESENCE',50),('MASTER',50),('LEVEL',70)])
         self.assertEqual(e['params'][0]['labels'],['CLEAN','CLEAN BRT','CRUNCH','CRUNCH BRT','LEAD'])
@@ -38,23 +38,23 @@ class Sl100Tests(unittest.TestCase):
     def test_channels_rise_in_gain_clean_crunch_lead(self):
         # Saturation as compression: how much the output drops when the input
         # drops 20 dB (host, 220 Hz, defaults): CLEAN ~19, CRUNCH ~9, LEAD ~2 dB.
-        r=lambda y:math.sqrt(sum(v*v for v in y[11025:])/11025)
-        def drop(p):return 20*math.log10(r(self.render(ne.sine(220,n=22050,a=.2),p))/r(self.render(ne.sine(220,n=22050,a=.02),p)))
+        r=lambda y:math.sqrt(sum(v*v for v in y[12000:])/12000)
+        def drop(p):return 20*math.log10(r(self.render(ne.sine(220,n=24000,a=.2),p))/r(self.render(ne.sine(220,n=24000,a=.02),p)))
         clean,crunch,lead=(drop({0:m}) for m in (CLEAN,CRUNCH,LEAD))
         self.assertGreater(clean,17.);self.assertTrue(5.<crunch<13.);self.assertLess(lead,3.)
-        x=ne.sine(220,n=22050,a=.2)
+        x=ne.sine(220,n=24000,a=.2)
         def distortion(y):
-            y=y[11025:];return sum(tone_amp(y,f) for f in (440,660,880,1100))/max(tone_amp(y,220),1e-9)
+            y=y[12000:];return sum(tone_amp(y,f) for f in (440,660,880,1100))/max(tone_amp(y,220),1e-9)
         self.assertLess(distortion(self.render(x,{0:CLEAN})),.05)     # clean stays clean at the default GAIN
         for m in (CLEAN,CRUNCH,LEAD):self.assertGreater(distortion(self.render(x,{0:m,1:100})),distortion(self.render(x,{0:m,1:0})),m)
     def test_bright_cap_lifts_treble_mostly_at_low_gain(self):
-        x=ne.sine(2500,n=22050,a=.05)
+        x=ne.sine(2500,n=24000,a=.05)
         low=self.h.gain(SL100,2500,{0:CLEAN_BRT,1:15})/self.h.gain(SL100,2500,{0:CLEAN,1:15})
         high=self.h.gain(SL100,2500,{0:CRUNCH_BRT,1:100})/self.h.gain(SL100,2500,{0:CRUNCH,1:100})
         self.assertGreater(low,1.3);self.assertLess(high,low)
         self.assertAlmostEqual(self.h.gain(SL100,100,{0:CLEAN_BRT,1:15})/self.h.gain(SL100,100,{0:CLEAN,1:15}),1.,delta=.1)   # lows untouched
     def test_presence_brightens_and_tone_controls_work(self):
-        x=chord(22050)
+        x=chord(24000)
         self.assertGreater(brightness(self.render(x,{5:100})),brightness(self.render(x,{5:0})))
         self.assertGreater(self.h.gain(SL100,100,{0:CLEAN,1:0,2:100}),self.h.gain(SL100,100,{0:CLEAN,1:0,2:0})*1.4)
         self.assertGreater(self.h.gain(SL100,4000,{0:CLEAN,1:0,4:100}),self.h.gain(SL100,4000,{0:CLEAN,1:0,4:0})*1.4)

@@ -18,12 +18,13 @@ class SetlistTests(unittest.TestCase):
     def setUpClass(cls):
         c=cls.lib=ct.CDLL(str(W.build(ROOT/('build/setlist_editor.dll' if os.name=='nt' else 'build/setlist_editor.so'),ROOT/'tests/slot_editor_host.c',includes=[ROOT/'tests/stubs'])))
         c.ge_host.argtypes=[ct.POINTER(ct.c_uint8),ct.c_uint,ct.POINTER(ct.c_uint8)]
-        c.ge_fcm_label.restype=ct.c_char_p;c.ge_fcm_label.argtypes=[ct.c_int];c.ge_preset_label.restype=ct.c_char_p
+        c.ge_preset_label.restype=ct.c_char_p
         for name in ('ge_song_name','ge_part_name'):
             getattr(cls.lib,name).restype=ct.c_char_p
     js=W.WebStoreTests.js
     host=W.WebStoreTests.host
     files=W.WebStoreTests.files
+    idle=W.WebStoreTests.idle
     def settle(self,n=500):
         c=self.lib
         for _ in range(n):

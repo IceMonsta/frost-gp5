@@ -1,5 +1,5 @@
 #define _CRT_SECURE_NO_WARNINGS 1
-/* Writes web/effects.json from the firmware's own control catalog (the same
+/* Writes web/effects-48k.json from the firmware's own control catalog (the same
  * names, ranges, steps and labels the pedal screen uses) and its DSP load table
  * (engine/load_budget.h): "dsp" holds the block deadline, the empty chain's cost and
  * the admission limit in cycles; an effect's "load" is what the pedal counts when it is
@@ -16,6 +16,7 @@
 #include "../engine/control_catalog.h"
 #include "../engine/chain.h"
 #include "../engine/load_budget.h"
+#define BLOCK_CYCLES 255808u   /* 64 samples at 48 kHz */
 #ifdef _WIN32
 #define API __declspec(dllexport)
 #else
@@ -36,7 +37,7 @@ API int export_effects(const char *path)
         for(k=frost_picker_start[c];k<frost_picker_start[c+1];++k)fprintf(f,"%s%u",k>frost_picker_start[c]?",":"",(unsigned)frost_picker_types[k]);
         fputc(']',f);
     }
-    fprintf(f,"],\n \"dsp\": {\"block\": 278494, \"base\": %lu, \"limit\": %lu},\n \"rooms\": [0, %u, %u, %u, %u],\n \"effects\": {\n",(unsigned long)FROST_LOAD_BASE_CYCLES,(unsigned long)FROST_LOAD_BUDGET_CYCLES,(unsigned)FROST_IR_WORKSPACES,(unsigned)FROST_DELAY_WORKSPACES,(unsigned)FROST_MOD_WORKSPACES,(unsigned)FROST_REVERB_WORKSPACES);
+    fprintf(f,"],\n \"dsp\": {\"block\": %u, \"base\": %lu, \"limit\": %lu},\n \"rooms\": [0, %u, %u, %u, %u],\n \"effects\": {\n",BLOCK_CYCLES,(unsigned long)FROST_LOAD_BASE_CYCLES,(unsigned long)FROST_LOAD_BUDGET_CYCLES,(unsigned)FROST_IR_WORKSPACES,(unsigned)FROST_DELAY_WORKSPACES,(unsigned)FROST_MOD_WORKSPACES,(unsigned)FROST_REVERB_WORKSPACES);
     for(t=0;t<FROST_EFFECTS;++t){
         const FrostControlEffect *e=&frost_control_effects[t];
         fprintf(f,"  \"%u\": {\"short\": ",t);str(f,e->short_name);fprintf(f,", \"name\": ");str(f,e->name);
@@ -53,6 +54,9 @@ API int export_effects(const char *path)
             for(k=0;k<=(unsigned)(e->p[p].maximum-e->p[p].minimum);++k)fprintf(f,"%s%lu",k?", ":"",100ul*(unsigned long)frost_load_mode_cost(t,k));   /* hundreds of cycles -> cycles, like "load" */
             fprintf(f,"]}");
         }
+        /* NAM: `shaped` cycles once a control in `flat` leaves its [parameter, low, high] (load_budget.h frost_load_nam_mode);
+         * `offDsp`: the model and the cab play on the controller, which the DSP's percent does not count. */
+        if(t==FROST_NAM)fprintf(f,", \"shaped\": %lu, \"flat\": [[3, 0, 0], [4, 0, 0], [5, 0, 0], [7, 0, 19], [8, 19999, 20000]], \"offDsp\": true",100ul*(unsigned long)frost_load_mode_cost(t,1u));
         fprintf(f,", \"params\": [");
         for(p=0;p<e->count;++p){
             const FrostControlParameter *q=&e->p[p];

@@ -1,4 +1,4 @@
-"""Offline mono PCM16/44.1 kHz chain runner. Never accesses the pedal."""
+"""Offline mono PCM16/48.0 kHz chain runner. Never accesses the pedal."""
 import argparse
 import math
 from pathlib import Path
@@ -23,11 +23,11 @@ def run(source,destination,gain=1.,threshold=.001,eq=(1.,1.,1.),ir=None,effects=
     if bypass_policy not in ('keep','cut'):raise ValueError('unknown bypass policy')
     if not math.isfinite(tail_seconds) or not 0.<=tail_seconds<=30.:raise ValueError('tail seconds must be finite in [0,30]')
     with wave.open(str(source),'rb') as wav:
-        if (wav.getnchannels(),wav.getsampwidth(),wav.getframerate(),wav.getcomptype())!=(1,2,44100,'NONE'):
-            raise ValueError('requires mono uncompressed 16-bit PCM at 44100 Hz')
+        if (wav.getnchannels(),wav.getsampwidth(),wav.getframerate(),wav.getcomptype())!=(1,2,48000,'NONE'):
+            raise ValueError('requires mono uncompressed 16-bit PCM at 48000 Hz')
         c=Chain()
         c.configure([ALL_TYPES[name] for name in names])
-        tail=round(tail_seconds*44100)
+        tail=round(tail_seconds*48000)
         values=None
         if ir is not None:
             from convert_ir import coefficients
@@ -41,7 +41,7 @@ def run(source,destination,gain=1.,threshold=.001,eq=(1.,1.,1.),ir=None,effects=
                 c.load_ir(values,slot);tail+=len(values)-1
             c.lib.chain_enable(slot,int(name!='ir' or values is not None))
         with wave.open(str(destination),'wb') as out:
-            out.setparams((1,2,44100,0,'NONE','not compressed'))
+            out.setparams((1,2,48000,0,'NONE','not compressed'))
             while data:=wav.readframes(64):
                 samples=struct.unpack('<'+'h'*(len(data)//2),data)
                 result=c.process([x/32768. for x in samples])
