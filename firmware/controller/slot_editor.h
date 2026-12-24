@@ -1565,7 +1565,7 @@ static void foot_press(uint32_t now)
 #ifdef FROST_BOOT_SPLASH
     if(!boot_complete)return;
 #endif
-    if(preset_client.state || capture_client.state || (ir_file_client.state && view!=PRESET_HOME))return;
+    if((preset_client.state && view!=TUNER) || capture_client.state || (ir_file_client.state && view!=PRESET_HOME))return;
     last_input_ms=now;
     if(view==TUNER){view=tuner_home;tuner_client.want=0;if(tuner_ref_dirty && globals_save(now))tuner_ref_dirty=0;++generation;return;}
     if(!is_home_view(view)){foot_back();++generation;return;}

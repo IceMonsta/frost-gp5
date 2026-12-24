@@ -321,11 +321,12 @@ static void midi_service(void)
      * The one-slot mailbox remains latest-wins while cancellation runs. */
     if(midi_preset<FROST_PRESETS && midi_preset!=current_preset && !preset_client.state &&
        !capture_client.state && ir_file_client.state)(void)ir_file_cancel(&editor);
-    if(midi_preset<FROST_PRESETS && midi_editable() && fw_editor_ready() && !tuner_client.dsp_active && view!=TUNER){
+    if(midi_preset<FROST_PRESETS && midi_editable() && fw_editor_ready()){
         if(fw_flash_load(midi_preset)){
             midi_preset=255;boot_load_done=1;changed=0;   /* last_preset_service saves it */
             midi_tempo_pending=midi_clock_enabled && midi_tempo;
             if(view==SETLIST_HOME)view=CHAIN;
+            else if(view==TUNER && tuner_home==SETLIST_HOME)tuner_home=CHAIN;   /* the tuner stays open; closing it shows this preset */
             ++generation;
         }
     }
@@ -386,6 +387,9 @@ void fw_midi_event(const uint8_t *packet)
         midi_tap_mark=now;return;
     }
     if(cc==0u){midi_bypass=value>=64u;global_client.next_check=now;++generation;return;}
+    if(cc==105u && value<64u){                   /* closing the tuner works while a preset loads too */
+        if(view==TUNER){view=tuner_home;tuner_client.want=0;tuner_client.next_poll=now;++generation;}return;
+    }
     if(!midi_editable())return;
     if(cc>=1u && cc<=9u){
         if(cc<=FROST_MIDI_BLOCKS && editor_queue_enable(&editor,editor.order[cc-1u],value>=64u)){changed=1;++generation;}return;
@@ -394,9 +398,8 @@ void fw_midi_event(const uint8_t *packet)
         if(midi_scene(cc==106u?0u:6u,cc==106u?6u:3u,value)){changed=1;++generation;}return;
     }
     if(cc==105u){
-        if(value>=64u && view!=TUNER){tuner_home=is_home_view(view)?view:home_view();view=TUNER;tuner_client.have=0;tuner_ref_unlocked=0;}
-        else if(value<64u && view==TUNER)view=tuner_home;
-        tuner_client.want=view==TUNER;tuner_client.next_poll=now;++generation;
+        if(view!=TUNER){tuner_home=is_home_view(view)?view:home_view();view=TUNER;tuner_client.have=0;tuner_ref_unlocked=0;}
+        tuner_client.want=1;tuner_client.next_poll=now;++generation;
     }
 }
 #endif

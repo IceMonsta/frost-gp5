@@ -335,6 +335,18 @@ class MidiTests(live_tests.LiveHostTests):
         self.settle();self.assertGreater(self.c.ge_flash_ops(),writes);self.assertEqual(self.c.ge_global(6),2)
         once=self.c.ge_flash_ops();self.settle();self.assertEqual(self.c.ge_flash_ops(),once)
         self.c.ge_reboot();self.settle();self.assertEqual(self.c.ge_current_preset(),2)
+    def test_a_preset_loads_while_the_tuner_is_open(self):
+        """The tuner stays open. test_tuner_exit_audio.py listens to the same."""
+        c=self.c;self.assertEqual(c.ge_type_change(4,68),1);self.settle()      # SHIMMER: uses the delay ring the tuner borrows
+        self.assertEqual(c.ge_flash_save(2),1);self.settle()
+        self.assertEqual(c.ge_type_change(4,2),1);self.settle();self.assertEqual(c.ge_flash_save(5),1);self.settle()
+        self.cc(105,127);self.settle();self.assertEqual((c.ge_view(),c.ge_tuner(3)),(14,1))
+        for preset,kind in ((2,68),(5,2),(2,68)):
+            self.pc(preset);self.settle()
+            self.assertEqual((c.ge_current_preset(),c.ge_actual_type(4)),(preset,kind))
+            self.assertEqual((c.ge_view(),c.ge_tuner(3),c.ge_faults()),(14,1,0))
+        self.cc(105,0);self.settle()
+        self.assertEqual((c.ge_tuner(3),c.ge_current_preset(),c.ge_actual_type(4),c.ge_faults()),(0,2,68,0))
     def test_navigation_programs_wrap_queue_and_work_from_footswitches(self):
         c=self.c
         for preset in (2,5,9):

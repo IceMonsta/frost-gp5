@@ -79,4 +79,27 @@ class TunerExitAudio(unittest.TestCase):
         self.assertEqual(c.ge_tuner(3),0)
         out+=self.play(800,1)
         self.assertLess(max(out),1.1*before);self.assertGreater(max(out[-100:]),0.5*before)
+    def test_a_preset_loaded_while_tuning(self):
+        """Silent while it loads, no louder afterwards than loaded without the tuner, and it does come back."""
+        c=self.c;presets=(DELAY,SHIMMER,FREEZE,VERBITY2)
+        def run(n):
+            top=0.0
+            for _ in range(n):c.ge_advance(6);c.ge_tick();c.ge_tick_draw();top=max(top,c.ge_play(4,AMP,HZ,0))
+            return top
+        def load(p):c.ge_midi(12,0xc0,p,0)
+        c.ge_init();self.settle()
+        for p,type in enumerate(presets):
+            self.assertEqual(c.ge_type_change(4,type),1);self.settle();self.assertEqual(c.ge_enable(4,1),1);self.settle()
+            self.assertEqual(c.ge_flash_save(p),1);self.settle()
+        load(3);run(400)                                                      # from the hand-made chain to a preset
+        for p,type in enumerate(presets):
+            with self.subTest(type=type):
+                load(p);fresh=run(1200);self.assertEqual(c.ge_current_preset(),p);self.assertGreater(fresh,0.05)
+                load((p+1)%4);run(400)
+                c.ge_midi(11,0xb0,105,127);run(100);self.assertEqual(c.ge_tuner(3),1)
+                load(p);self.assertEqual(run(300),0.0)
+                self.assertEqual((c.ge_current_preset(),c.ge_actual_type(4),c.ge_tuner(3)),(p,type,1))
+                c.ge_midi(11,0xb0,105,0);run(5);after=run(1200)
+                self.assertLess(after,1.25*fresh);self.assertGreater(after,0.5*fresh)
+                self.assertEqual((c.ge_tuner(3),c.ge_faults(),c.ge_line_flags()),(0,0,0))
 if __name__=='__main__':unittest.main()

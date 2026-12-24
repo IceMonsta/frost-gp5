@@ -477,7 +477,7 @@ value, and these actions:
 
 - **Open in Editor** (or double-click the row): load the preset and go to the
   Editor. Unsaved live edits are replaced; the page asks first when it knows
-  you edited from this page. Close the tuner and finish file transfers first.
+  you edited from this page. Finish file transfers first.
   Edits made only on the pedal cannot be detected by the page.
 - **Rename** (the pencil beside the name): up to 16 characters.
 - **Export:** save the preset as a `.frostpreset` file, for sharing or

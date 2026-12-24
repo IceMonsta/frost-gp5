@@ -99,7 +99,14 @@ int main(int c,char **v)
   run(150);settle();ops=host_flash_ops;for(i=0;i<30;++i){pc(i&1?20:24);run(i%4);}pc(20);settle();one=ge_current_preset()==20 && ge_type(1)==FROST_EMPTY;check("thirty changes in a row end on the last one",one && !ge_faults());
   check("and wrote nothing to the flash on the way",host_flash_ops==ops);
   cc(108,127);for(i=0;i<50;++i){ge_advance(15);ge_midi(15,0xf8,0,0);}pc(24);settle();run(10);settle();check("a loaded preset takes the clock's tempo",abs(ge_value(7,0)-360)<=2 && on_dsp(7,0));cc(108,0);
-  cc(105,127);run(30);pc(20);run(30);ok=ge_current_preset()==24;cc(105,0);settle();check("a preset asked for while tuning loads afterwards",ok && ge_current_preset()==20);
+  cc(105,127);run(30);pc(20);run(40);check("a preset asked for while tuning loads at once, its capture too",ge_current_preset()==20 && ge_actual_type(0)==FROST_NAM && ge_actual_type(1)==FROST_EMPTY && nam_model_wanted==1);
+  check("  the tuner stays open",ge_view()==TUNER && ge_tuner(3)==1);
+  pc(24);pc(20);pc(24);run(60);check("  the last of several counts",ge_current_preset()==24 && mask()==0x1ffu && ge_tuner(3)==1);
+  cc(105,0);settle();check("  and it is the chain once the tuner closes",ge_view()!=TUNER && !ge_tuner(3) && ge_current_preset()==24 && ge_actual_type(8)==FROST_RV6 && !ge_faults());
+  for(k=0,ok=1;k<2;++k)for(i=0;i<60;++i){unsigned to=i&1?24:20;cc(105,127);run(i%6);pc(to);run(i%10);if(k)ge_foot();else cc(105,0);settle();run(5);settle();
+   ok&=ge_current_preset()==to && ge_actual_type(1)==(to==20?FROST_EMPTY:FROST_AUTOWAH) && !ge_tuner(3) && ge_view()!=TUNER;}
+  check("the tuner closes at any moment of a load, by MIDI and by foot",ok && !ge_faults());
+  {unsigned list=globals.list_mode;globals.list_mode=LIST_SETLIST;view=SETLIST_HOME;cc(105,127);run(30);pc(20);run(40);ok=ge_view()==TUNER && ge_current_preset()==20;cc(105,0);run(5);check("from the song card the tuner closes to the chain",ok && ge_view()==CHAIN && ge_current_preset()==20);globals.list_mode=list;settle();}
   /* during a save */
   pc(24);settle();run(150);settle();fp_slow=40;if(!fw_flash_save(25))bad=1;for(i=0;i<300 && !(store_job.step && !capture_client.state && ge_editable());++i)run(1);
   check("a save is running",store_job.step!=0);cc(4,0);cc(72,33);cc(101,20);run(8);check("switches, knobs and the pedal work during it",store_job.step && mask()==0x1f7u && ge_value(6,2)==33 && on_dsp(6,2) && ge_input_volume()<.1f);

@@ -33,6 +33,8 @@ int main(int c,char **v){char t[120];double d;(void)c;ct_files(v[1],v[2]);static
  check("the DSP knows a cab plays",ds_cab());b0=B;cab=ir=0;run(NAM,400);check("the DSP knows no cab plays",!ds_cab());d=snr(rf_new(f,n,0,1),1,b0-300,200);sprintf(t,"cab NONE: %.1f dB",d);check(t,d>70);
  cab=1;run(NAM,400);check("the DSP knows a cab plays again",ds_cab());d=snr(rf_new(f,n,0,0),1,B-800,200);sprintf(t,"back to the built-in one: %.1f dB",d);check(t,d>70);
  cab=1;run(NAM,50);b0=B;run(NONE,100);check("no block: link stays in step",ds_stat(7)&&!ds_stat(2));cab=1;ir=1;run(NONE,20);check("cab change without any block completes",ct_stage()==0);
+ model=0;run(NAM,400);model=1;run(NONE,200);check("a capture change without any block (the tuner is open) completes",ct_stage()==0&&!ds_stat(2));
+ b0=B;ir=0;run(NAM,800);d=snr(rf_new(f,n,0,0),1,b0,300);sprintf(t,"and plays afterwards: %.1f dB",d);check(t,d>70);b0=B;ir=1;run(NONE,100);
  run(IR,300);d=snr(rf_new(0,0,ct_taps(),0),0,b0+120,150);sprintf(t,"IR block, 44.1 kHz file: %.1f dB",d);check(t,d>70);
  {const float *w=ct_taps();float s=0,m=0;for(int i=0;i<512;++i){s+=w[i];m+=w[i]*i;}sprintf(t,"its tap 40 lands at %.2f (43.54), gain %.4f (1)",m/s,s);check(t,fabsf(m/s-43.54f)<.05f&&fabsf(s-1.0f)<.002f);}
  ir=0;run(IR,200);check("IR cab change completes, sound on",ct_stage()==0&&ds_stat(8));

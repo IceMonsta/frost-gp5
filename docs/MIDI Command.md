@@ -354,7 +354,8 @@ controller's switches; save the resulting state as a normal preset if needed.
 Program Change ignores empty preset positions. Preset up/down stops at them, with an
 empty chain, and wraps from 60 to 01. Recall uses one latest-request mailbox: if several recalls arrive
 while busy, the newest replaces the queued request. A queued recall waits for
-the tuner to close and current storage/asset/editor work to finish. A manual
+current storage/asset/editor work to finish. With the tuner open the preset loads silently, the tuner stays
+open, and the preset plays when it closes. A manual
 MIDI/website recall leaves the song card (LIST: SETLIST) for the chain to avoid automatic song-part recall.
 
 Parameter, scene and individual switch messages received during startup,
