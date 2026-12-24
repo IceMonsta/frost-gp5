@@ -63,14 +63,22 @@ __attribute__((pure)) int frost_ovl_fits_cached(const unsigned *types);
 #include "firmware/protocol/expression_wire.h"
 #include "firmware/protocol/tuner_wire.h"
 #include "effects/common/frost_dsp.h"
+unsigned frost_tuner_route(float *wet);
 #include "global_eq.h"
 #include "effects/tuner/tuner.c"
 /* Stage 2c tuner: active = output muted, chain skipped, delay line borrowed. */
 static FrostTuner frost_tuner;
 /* External linkage (boot-adjacent layout rule); flash code, runs only while tuning. */
+void frost_tuner_work(const float *dry,float *wet);
 void frost_tuner_run(const float *dry,float *wet);
 FROST_NOINLINE void frost_tuner_run(const float *dry,float *wet)
-{unsigned k;frost_tuner_block(&frost_tuner,dry,GP5_BLOCK);for(k=0;k<GP5_BLOCK;++k)wet[k]=0.0f;}
+{
+    FROST_FAR(frost_tuner_work)(dry,wet);
+#if defined(__arm__) && defined(GP5_FIRMWARE)
+    /* Keeps this function at its 44 bytes: later DSP flash code must not move. */
+    __asm__ volatile(".rept 15\n\tnop\n\t.endr");
+#endif
+}
 #ifdef FROST_FLASH_PROBE
 #include "flash_probe.h"
 #endif
@@ -1236,3 +1244,22 @@ FROST_XCODE_AFTER_RODATA FROST_NOINLINE FROST_COLD unsigned frost_route_commit_s
     return FROST_FAR(frost_ovl_copy_step)(0u);
 }
 #endif
+/* Tuner on: the chain stands still, so a route change (an effect changed or moved from the website) would never finish
+ * its fade, and every later edit would be refused as busy until the tuner closed. The output is muted: skip the fades
+ * and run only the silent commit blocks, as in a normal route change. 1 = this block did route work. Last in
+ * dsp-data flash, so no existing address moves. */
+FROST_XCODE_AFTER_RODATA FROST_NOINLINE unsigned frost_tuner_route(float *wet)
+{
+    unsigned phase=frost_chain.transition;
+    if(phase==FROST_ROUTE_IDLE || frost_chain.faults)return 0;
+    if(phase==FROST_ROUTE_OUT){frost_chain.fade_position=0;frost_chain.transition=frost_chain.recall_token?FROST_ROUTE_QUIET:FROST_ROUTE_COMMIT;}
+    else if(phase==FROST_ROUTE_QUIET || phase==FROST_ROUTE_COMMIT)(void)frost_chain_silent_step(&frost_chain,wet,GP5_BLOCK,0);
+    else {frost_chain.fade_position=0;frost_chain.transition=FROST_ROUTE_IDLE;frost_chain.recall_token=0;}   /* WARM, IN */
+    return 1;
+}
+/* A block of route work skips the pitch detection, so the two never add up in one block. */
+FROST_XCODE_AFTER_RODATA FROST_NOINLINE void frost_tuner_work(const float *dry,float *wet)
+{
+    unsigned k;for(k=0;k<GP5_BLOCK;++k)wet[k]=0.0f;
+    if(!frost_tuner_route(wet))frost_tuner_block(&frost_tuner,dry,GP5_BLOCK);
+}
