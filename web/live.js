@@ -1479,7 +1479,7 @@ export class LiveView extends EventTarget {
     // Left: the amp's input jack, or what picks a model (NAM capture, cabinet). Middle: the knobs. Right: name, category and the switch.
     const left = el('div', 'stripleft');
     let cabNow = null;
-    if (!eff) left.append(el('span', 'typeinfo', 'Choose an effect to fill this block. A new block starts switched off.'));
+    if (!eff) left.append(el('span', 'typeinfo', 'Choose an effect to fill this block.'));
     else if (kind === 'amp') { const jack = el('div', 'stripinput'); jack.innerHTML = '<svg viewBox="0 0 40 40" aria-hidden="true" focusable="false"><circle cx="20" cy="20" r="15" fill="#0c0c0e" stroke="#ffffff30" stroke-width="2"/><circle cx="20" cy="20" r="10" fill="#d9dce0"/><circle cx="20" cy="20" r="5.5" fill="#0c0c0e"/></svg>'; jack.append(el('span', 'inputlabel', 'Input')); left.append(jack); }
     if (eff && d.type === 33) left.appendChild(this.modelField(s, d.values[0] ?? eff.params[0].initial));
     if (eff && hasCab(d.type)) {
@@ -1557,7 +1557,7 @@ export class LiveView extends EventTarget {
       box.append(knobs);
       if (qualityControl) box.append(qualityControl);
       if (!eff.params.length) box.append(el('p', 'noparams', 'This effect has no settings.'));
-    } else box.append(el('p', 'noparams', 'Choose an effect to fill this block. A new block starts switched off.'));
+    } else box.append(el('p', 'noparams', 'Choose an effect to fill this block.'));
     this.inspector.append(head);
     if (eff && effectInfo(d.type)) this.inspector.append(this.aboutBlock(d.type));
     this.inspector.append(box);

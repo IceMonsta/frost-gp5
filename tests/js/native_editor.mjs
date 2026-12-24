@@ -86,7 +86,8 @@ let chain = await live.chain(), s = chain.types.indexOf(33);
 for (let i = 0; i < 9; i++) if (chain.types[i] === 3) { await live.setType(i, 255); await idle(); }
 if (s < 0) { s = 0; assert.ok(await live.setType(0, 33)); await idle(); }
 assert.equal((await live.cab(s)).number, 0); assert.equal(await live.setCab(s, 1), false, 'a NAM takes no cab: the IR block is the cabinet');
-const ir = chain.types.findIndex((t, i) => i !== s && (t === 255 || t === 3)); assert.ok(await live.setType(ir, 3)); await idle();
+const ir = chain.types.findIndex((t, i) => i !== s && (t === 255 || t === 3)); assert.ok(await live.setType(ir, 255)); await idle(); assert.ok(await live.setType(ir, 3)); await idle();
+assert.equal((await live.slot(ir)).enabled, true, 'a new effect starts on');
 { const c = await live.chain(), order = c.order.filter(x => x !== ir); order.splice(order.indexOf(s), 0, ir); assert.equal(await live.setOrder(order), true); await idle();
   const now = await live.chain(); assert.equal(now.order.indexOf(ir), now.order.indexOf(s) + 1, 'the pedal puts it after the NAM');
   assert.deepEqual(now.order, pairOrder(catalog, now.types, order), 'as the page expects'); }

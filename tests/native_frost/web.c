@@ -53,13 +53,13 @@ int main(int c,char **v)
     memset(web_store,0xff,sizeof web_store);ge_init();host_load_budget=211000u;frost_store_scan();settle();settle();
     if(c>3 && !strcmp(v[c-1],"serve"))return serve();
     for(i=0;i<9;++i)if(ge_type(i)!=FROST_EMPTY){(void)ge_type_change(i,FROST_EMPTY);settle();}
-    check("the NAM goes in over USB",ask4(0x17,0,FROST_NAM));settle();
+    check("the NAM goes in over USB",ask4(0x17,0,FROST_NAM));settle();check("  and starts on",editor.desired_enabled[0] && editor.enabled[0]);
     check("it has no cab of its own and takes none",!ask4(0x1a,0,1) && ask3(0x19,0)==25 && out[4]==0);ir_cabs[0]=1;   /* one of a full old preset */
     check("such a cab is read: built in",ask3(0x19,0)==25 && out[2]==1 && out[3]==0 && out[4]==1 && !out[6] && out[7]==1 && !strcmp((char *)out+8,"BUILT-IN"));
     check("no cab",ask4(0x1a,0,0));settle();check("  comes back",ask3(0x19,0)==25 && out[4]==0 && out[7]==1 && !strcmp((char *)out+8,"NONE") && ir_cabs[0]==0);
     ir_cabs[0]=1;check("another cab there is refused",!ask4(0x1a,0,2) && ir_cabs[0]==1);
     check("another block has no cab",ask3(0x19,1)==3 && !out[2] && !ask4(0x1a,1,1));
-    check("a second NAM is refused",!ask4(0x17,1,FROST_NAM));check("  an IR beside the NAM is not",ask4(0x17,3,FROST_IR));settle();check("  stands right after it, with its cab",ge_type(3)==FROST_IR && ge_order(3)==3 && !ir_cabs[3] && !ir_cabs[0]);check("  a second IR is",!ask4(0x17,1,FROST_IR));(void)ask4(0x17,3,FROST_EMPTY);settle();
+    check("a second NAM is refused",!ask4(0x17,1,FROST_NAM));check("  an IR beside the NAM is not",ask4(0x17,3,FROST_IR));settle();check("  stands right after it, with its cab",ge_type(3)==FROST_IR && ge_order(3)==3 && !ir_cabs[3] && !ir_cabs[0] && editor.enabled[3]);check("  a second IR is",!ask4(0x17,1,FROST_IR));(void)ask4(0x17,3,FROST_EMPTY);settle();
     check("  another effect is not",ask4(0x17,1,FROST_TS));settle();check("the NAM's place takes an IR",ask4(0x17,0,FROST_IR));settle();
     check("  whose files go to 42",ask4(0x1a,0,42) && !ask4(0x1a,0,43) && ask3(0x19,0)==25 && out[4]==42 && !out[7] && !strcmp((char *)out+8,"EMPTY"));settle();
     check("captures are readable, nothing around them",readable(0x060000,64) && readable(0x13bfc0,64) && !readable(0x05fff0,16) && !readable(0x13bff0,32) && !readable(0x13c000,4) && !readable(0x13eff0,16) && readable(0x13f000,64) && !readable(0x160000,4));

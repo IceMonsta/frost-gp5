@@ -55,7 +55,7 @@ export function simulatedPedal(catalog, store = null) {
       if (op === 0x20) return q.length === 2 ? Uint8Array.from([0x7e, 0x20, 1, 0, 0, 255, 0, 0]) : Uint8Array.from([0x7e, 0x20, 0]);   // the demo cannot save
       if (op === 0x17 && ok && native && hasCab(a) && types.some((t, i) => i !== s && t === a)) return Uint8Array.from([0x7e, 0x17, 0]);   // one NAM and one IR
       if (op === 0x17 && ok && !ringAdmits(catalog, types.map((t, i) => i === s ? a : t))) { refusals++; return Uint8Array.from([0x7e, 0x17, 0]); }   // refused at once, as live_host.h / editor_queue_route
-      if (op === 0x17 && ok) { types[s] = a; cabs[s] = 0; { const nam = types.indexOf(33); if (a === 3 && nam >= 0 && cabs[nam]) { cabs[nam] = 0; } } order.splice(0, N, ...pairOrder(catalog, types, order)); ctl &= ~(1 << s); values[s] = (catalog.effects[a]?.params || []).map(p => p.initial); enabled[s] = 0; revision++; rebuilding = 2; return Uint8Array.from([0x7e, 0x17, 1]); }
+      if (op === 0x17 && ok) { types[s] = a; cabs[s] = 0; { const nam = types.indexOf(33); if (a === 3 && nam >= 0 && cabs[nam]) { cabs[nam] = 0; } } order.splice(0, N, ...pairOrder(catalog, types, order)); ctl &= ~(1 << s); values[s] = (catalog.effects[a]?.params || []).map(p => p.initial); enabled[s] = a === 255 ? 0 : 1; revision++; rebuilding = 2; return Uint8Array.from([0x7e, 0x17, 1]); }
       return null;
     },
   };

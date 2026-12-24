@@ -271,7 +271,7 @@ export default {
     "Move this block one place later": "Mover este bloque una posición hacia adelante",
     "Replace effect": "Cambiar efecto",
     "Add Effect": "Agregar efecto",
-    "Choose an effect to fill this block. A new block starts switched off.": "Elige un efecto para este bloque. Un bloque nuevo empieza apagado.",
+    "Choose an effect to fill this block.": "Elige un efecto para este bloque.",
     "This effect has no settings.": "Este efecto no tiene ajustes.",
     "Cabinet selection requires the IR-control firmware update.": "Elegir el gabinete requiere la actualización de firmware con control de IR.",
     "Drag a knob up or down or scroll on it (Shift: fine), double-click for the default, or use the arrow keys.": "Arrastra una perilla hacia arriba o hacia abajo, o usa la rueda sobre ella (Shift: ajuste fino); doble clic para el valor por defecto, o usa las flechas.",

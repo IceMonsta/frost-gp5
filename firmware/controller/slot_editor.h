@@ -1384,10 +1384,10 @@ unsigned fw_bank_read(const uint8_t *request,unsigned bytes,uint8_t *reply)
 {return bank_read_command(request,bytes,reply);}
 /* GLOBAL SETTINGS > AUDIO > INSTRUMENT: the INSTR a newly added effect starts with. Picking an effect for a
  * block (here or from the website, 7E 17) arms new_effect; once the pedal's chain shows that effect there, INSTR
- * (a guitar model's trailing switch, engine/library.h) is set to BASS when INSTRUMENT is BASS. Effects already in
- * the chain or in presets keep their own INSTR. */
+ * (a guitar model's trailing switch, engine/library.h) is set to BASS when INSTRUMENT is BASS, and the block is
+ * switched on. Effects already in the chain or in presets keep their own INSTR and switch. */
 static unsigned new_effect_slot,new_effect_type;
-static void arm_new_effect(unsigned slot,unsigned type){new_effect_slot=globals.bass_input && type<FROST_EFFECTS?slot+1u:0u;new_effect_type=type;}
+static void arm_new_effect(unsigned slot,unsigned type){new_effect_slot=type<FROST_EFFECTS?slot+1u:0u;new_effect_type=type;}
 #include "live_host.h"
 unsigned fw_files_host(const uint8_t *request,unsigned bytes,uint8_t *reply,unsigned max)
 {
@@ -1492,14 +1492,15 @@ static unsigned instr_index(unsigned type)
     for(p=0;p<e->count;++p){const char *s=e->p[p].name;if(s[0]=='I' && s[1]=='N' && s[2]=='S' && s[3]=='T' && s[4]=='R' && !s[5])return p;}
     return FROST_PARAMETERS;
 }
-static void instrument_default(void)
+static void new_effect_defaults(void)
 {
     unsigned s=new_effect_slot-1u,p;
     if(!new_effect_slot)return;
     if(!editor_editable(&editor))return;   /* also while the route is on its way: the chain read after it settles */
     if(editor.types[s]!=new_effect_type){new_effect_slot=0;return;}   /* the route was refused or replaced */
-    if((p=instr_index(new_effect_type))<FROST_PARAMETERS &&
+    if(globals.bass_input && (p=instr_index(new_effect_type))<FROST_PARAMETERS &&
        editor_integer(&editor,s,p)!=1 && !editor_queue_parameter(&editor,s,p,1))return;   /* refused now: try at the next reply */
+    if(!editor.desired_enabled[s] && !editor_queue_enable(&editor,s,1))return;
     new_effect_slot=0;
 }
 static unsigned join_slot;
@@ -1536,7 +1537,7 @@ int fw_editor_reply(const uint8_t *p,unsigned n)
     if(quick && !preset_client.quick){unsigned i;for(i=0;i<FROST_SLOT_COUNT;++i)ir_file_client.held_cab[i]=64;ir_file_client.next_check=0;}
     if(had_snapshot && editor.ready && (view==PARAMETERS || view==VALUE) && old_type!=editor.types[selected]){view=PARAMETERS;parameter=0;param_head=0;}
     if(had_snapshot && editor.ready && editor.revision!=old_revision)changed=1;
-    join_levels();instrument_default();
+    join_levels();new_effect_defaults();
     ++generation;return result;
 }
 static void settings_leave(void);static void settings_up(void);

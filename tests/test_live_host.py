@@ -40,6 +40,24 @@ class LiveHostTests(unittest.TestCase):
         self.assertEqual(self.slot(4)['values'][0],1);self.assertAlmostEqual(self.c.ge_actual_value(4,0),1.0,places=5)
         self.assertEqual(self.host([0x7e,0x15,4,1,*struct.pack('<h',999)]),b'\x7e\x15\x01');self.settle()  # clamped to 100
         self.assertEqual(self.slot(4)['values'][1],100)
+    def test_a_new_effect_starts_on_and_can_be_switched_off(self):
+        """Adding or replacing an effect switches its block on; nothing else changes a switch."""
+        on=lambda s:(self.slot(s)['enabled'],self.c.ge_actual_enabled(s))
+        for s in (4,5):self.assertEqual(self.host([0x7e,0x17,s,255]),b'\x7e\x17\x01');self.settle();self.assertEqual(on(s),(0,0))
+        others=[on(s) for s in range(4)]
+        self.assertEqual(self.host([0x7e,0x17,4,34]),b'\x7e\x17\x01');self.settle();self.assertEqual(on(4),(1,1))      # added
+        self.assertEqual(self.host([0x7e,0x16,4,0]),b'\x7e\x16\x01');self.settle();self.assertEqual(on(4),(0,0))       # stays off
+        self.assertEqual(self.host([0x7e,0x17,4,34]),b'\x7e\x17\x01');self.settle();self.assertEqual(on(4),(0,0))      # same effect: kept
+        order=self.chain()[1];self.assertEqual(self.host([0x7e,0x1f,*order[1:],order[0]]),b'\x7e\x1f\x01');self.settle()
+        self.assertEqual(on(4),(0,0))                                                                                 # a move keeps it
+        self.assertEqual(self.host([0x7e,0x17,4,10]),b'\x7e\x17\x01');self.settle();self.assertEqual(on(4),(1,1))      # replaced
+        self.assertEqual([on(s) for s in range(4)],others);self.assertEqual(on(5),(0,0))
+        self.assertEqual(self.host([0x7e,0x17,5,34]),b'\x7e\x17\x01')   # Compare, undo: off as soon as the pedal allows an edit
+        for _ in range(300):
+            self.settle(1);r=self.host([0x7e,0x18])
+            if r[2] and r[REV+4]:break
+        self.assertEqual((r[3+5],r[3+2*N+5]),(34,1))                      # never reported settled and still off
+        self.assertEqual(self.host([0x7e,0x16,5,0]),b'\x7e\x16\x01');self.settle();self.assertEqual(on(5),(0,0))
     def test_instrument_bass_sets_instr_of_new_effects_only(self):
         """GLOBAL SETTINGS > AUDIO > INSTRUMENT BASS: an effect added to a block starts with INSTR BASS (its last
         switch), on the pedal and in the DSP. Effects already in the chain keep their INSTR, a model without INSTR

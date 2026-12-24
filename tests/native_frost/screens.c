@@ -43,7 +43,8 @@ int main(int c,char **v){(void)c;FILE *h=fopen(v[1],"rb");ts_capn=(unsigned)frea
   {static const uint8_t m[9]={1,2,0,3,4,5,6,7,8};ge_web_order(m,9);settle();check("the IR block follows the NAM",ge_order(0)==2&&ge_order(1)==0&&ge_order(2)==1);}
   ge_web_order((const uint8_t[9]){0,1,2,3,4,5,6,7,8},9);settle();put(2,FROST_EMPTY);}
  {static const unsigned char set[]={FROST_GATE,FROST_AUTOWAH,FROST_DYNACOMP,FROST_TS,FROST_EQ,FROST_CHORUS,FROST_DELAY,FROST_RV6,FROST_REVERB};unsigned i;
-  for(i=0;i<sizeof set;++i){char t[80];put(1,set[i]);{snprintf(t,sizeof t,"%s can be added next to the NAM",frost_control_find(set[i])->name);check(t,ge_type(1)==set[i]);}}}
+  for(i=0;i<sizeof set;++i){char t[80];put(1,set[i]);{snprintf(t,sizeof t,"%s can be added next to the NAM",frost_control_find(set[i])->name);check(t,ge_type(1)==set[i]);check("  and starts on",editor.desired_enabled[1]&&editor.enabled[1]);}}
+  (void)editor_queue_enable(&editor,1,0);settle();put(1,FROST_REVERB);check("the same effect picked again stays off",ge_type(1)==FROST_REVERB&&!editor.enabled[1]);}
  {unsigned n=0,i;for(i=0;i<FROST_CATEGORIES;++i)n+=picker_count(i);sprintf((char[80]){0},"%u",n);slot(1);ge_press();settle();ge_press();settle();view=TYPE_CATEGORY;pick_category=0;snap("categories");
   int empty=0;for(i=0;i<30;++i){ge_turn(i&1?1:3);if(pick_category<FROST_CATEGORIES&&!picker_count(pick_category))empty=1;if(ge_paint())empty=1;}for(i=0;i<20;++i){ge_turn(-1);if(pick_category<FROST_CATEGORIES&&!picker_count(pick_category))empty=1;}check("empty categories are skipped both ways",!empty);}
  put(1,FROST_GATE);put(2,FROST_AUTOWAH);put(3,FROST_DYNACOMP);put(4,FROST_TS);put(5,FROST_EQ);put(6,FROST_CHORUS);put(7,FROST_DELAY);
